@@ -153,6 +153,9 @@
                 <a href="{% url 'soporte:lista_reportes' %}"
                    class="orb-acordeon-sublink {% if request.resolver_match.view_name == 'soporte:lista_reportes' %}activo{% endif %}">
                   <i class="bx bx-bug"></i><span>Reportes de Problemas</span>
+                  {% if reportes_pendientes %}
+                    <span class="badge bg-danger rounded-pill ms-auto" title="Reportes pendientes de atender">{{ reportes_pendientes }}</span>
+                  {% endif %}
                 </a>
                 {% endif %}
 

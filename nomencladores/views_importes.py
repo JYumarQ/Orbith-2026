@@ -88,7 +88,7 @@ IMPORTES = {
         'titulo': 'CNCI',
         'singular': 'Pago de CNCI',
         'icono': 'fas fa-certificate',
-        'color': 'icon-green',
+        'color': 'icon-emerald',
         'evento': 'pagosCnciActualizado',
     },
 }

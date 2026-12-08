@@ -393,3 +393,23 @@ class ActualizacionOrbithTests(TestCase):
         self.assertTrue(actualizacion.ensayo_en_curso())
         self.assertTrue(EventoAuditoria.objects.filter(accion=AccionAuditoria.ACTUALIZACION,
                                                        descriptor__contains='Lanzó').exists())
+
+
+class ContadorReportesPendientesTests(TestCase):
+    """Contador de «Reportes de Problemas» en el menú lateral (08-12-2026): cuenta los
+    pendientes y solo para el Administrador."""
+
+    def test_cuenta_los_pendientes_solo_para_el_administrador(self):
+        from core.context_processors import _contar_reportes_pendientes
+
+        admin = CustomUser.objects.create_user(username='adm_rep', password='x', es_admin=True)
+        moderador = CustomUser.objects.create_user(username='mod_rep', password='x', es_moderador=True)
+        ReporteProblema.objects.create(mensaje='Uno')
+        ReporteProblema.objects.create(mensaje='Dos')
+        ReporteProblema.objects.create(mensaje='Ya visto', estado=ReporteProblema.ESTADO_ATENDIDO)
+        self.assertEqual(_contar_reportes_pendientes(admin), 2)
+        self.assertEqual(_contar_reportes_pendientes(moderador), 0)
+
+        self.client.force_login(admin)
+        html = self.client.get(reverse('soporte:lista_reportes')).content.decode()
+        self.assertIn('title="Reportes pendientes de atender">2</span>', html)

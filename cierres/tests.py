@@ -3,8 +3,10 @@
 Dos bloques con intención distinta:
 
 * `ReglasDeCalendario` no toca la base de datos. Cubre los bordes que se rompen en
-  silencio (el día 25 sí y el 26 no, el salto de diciembre a enero, la cola FIFO)
-  y es la red que protege cualquier retoque futuro de `periodos.py`.
+  silencio (en plazo el 25 y fuera el 26, el salto de diciembre a enero, los días
+  1 a 3 para actualizar) y es la red que protege cualquier retoque futuro de
+  `periodos.py`. Ciclo vigente desde el 08-12-2026: se declara del 20 a fin de mes,
+  Orbith cierra sola a fin de mes y el cierre automático se actualiza del 1 al 3.
 * El resto verifica que la fotografía es **realmente** inmutable. Ese es el motivo
   por el que existe el módulo: si cambiar un nomenclador moviera un cierre ya
   declarado, todo lo demás sobraría.
@@ -14,11 +16,13 @@ pasa cualquier cambio de estado.
 """
 
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, datetime
 from unittest import mock
 
+from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
+from django.utils import timezone
 
 from bolsa.models import Aspirante
 from cierres import integracion, servicios
@@ -26,9 +30,11 @@ from cierres.constantes import (COLOR_AZUL, COLOR_NARANJA, COLOR_ROJO,
                                 COLOR_SIN_HIJAS, COLOR_VERDE)
 from cierres.models import (CierreCargo, CierreUnidad, EstadoCierreUnidad,
                             EstadoUnidad)
-from cierres.periodos import (Periodo, desde_clave, en_ventana, fue_en_plazo,
-                              periodo_declarable, periodos_pendientes,
-                              puede_reabrirse)
+from cierres.periodos import (Periodo, desde_clave, en_plazo_ordinario, en_ventana,
+                              fue_en_plazo, periodo_a_cerrar_automaticamente,
+                              periodo_actualizable, periodo_declarable,
+                              periodos_pendientes, puede_reabrirse,
+                              ultimo_dia_del_mes)
 from contratos.models import CAlta
 from nomencladores.models import (NCargo, NGrupoEscala, NMunicipio, NProvincia,
                                   NTipoContrato, NTipoUnidadOrganizativa)
@@ -40,22 +46,25 @@ JULIO = Periodo(2026, 7)
 JUNIO = Periodo(2026, 6)
 SEPTIEMBRE = Periodo(2026, 9)
 OCTUBRE = Periodo(2026, 10)
+NOVIEMBRE = Periodo(2026, 11)
+DICIEMBRE = Periodo(2026, 12)
 
 
 class ReglasDeCalendario(SimpleTestCase):
     """Aritmética de períodos. Sin base de datos, así que corre en milisegundos."""
 
-    def test_la_ventana_incluye_el_dia_25_y_excluye_el_26(self):
-        """El requisito se contradecía aquí: el 25 es válido para declarar, y es el
-        barrido del 26 el que marca desactualizada."""
+    def test_se_declara_del_20_a_fin_de_mes_y_en_plazo_hasta_el_25(self):
         self.assertFalse(en_ventana(date(2026, 8, 19)))
         self.assertTrue(en_ventana(date(2026, 8, 20)))
-        self.assertTrue(en_ventana(date(2026, 8, 25)))
-        self.assertFalse(en_ventana(date(2026, 8, 26)))
+        self.assertTrue(en_ventana(date(2026, 8, 26)))
+        self.assertTrue(en_ventana(date(2026, 8, 31)))
+        self.assertTrue(en_plazo_ordinario(date(2026, 8, 25)))
+        self.assertFalse(en_plazo_ordinario(date(2026, 8, 26)))
 
-    def test_sin_primera_declaracion_no_se_reclama_nada(self):
-        """Regla 4: la obligación empieza tras la primera declaración."""
-        self.assertEqual(periodos_pendientes(None, date(2026, 8, 26)), [])
+    def test_tambien_se_reclama_a_quien_nunca_declaro(self):
+        """Desde el 08-12-2026 todas las unidades están obligadas."""
+        self.assertEqual(periodos_pendientes(None, date(2026, 8, 26)), [AGOSTO])
+        self.assertEqual(periodos_pendientes(None, date(2026, 8, 10)), [])
 
     def test_antes_del_dia_20_no_se_puede_declarar(self):
         self.assertIsNone(periodo_declarable(JULIO, date(2026, 8, 5)))
@@ -63,22 +72,40 @@ class ReglasDeCalendario(SimpleTestCase):
     def test_declaracion_ordinaria_dentro_de_la_ventana(self):
         self.assertEqual(periodo_declarable(JULIO, date(2026, 8, 22)), AGOSTO)
 
-    def test_pasado_el_25_regulariza_su_propio_mes(self):
-        """El 26 de agosto la unidad ya está desactualizada, pero lo que declara
-        sigue siendo agosto, no septiembre (regla 7)."""
+    def test_pasado_el_25_aun_declara_su_mes_hasta_fin_de_mes(self):
         self.assertEqual(periodo_declarable(JULIO, date(2026, 8, 26)), AGOSTO)
-        self.assertEqual(periodo_declarable(JULIO, date(2026, 9, 10)), AGOSTO)
+        self.assertEqual(periodo_declarable(JULIO, date(2026, 8, 31)), AGOSTO)
+
+    def test_un_mes_pasado_ya_no_se_declara(self):
+        """Ya no hay regularización: agosto lo cierra Orbith sola."""
+        self.assertIsNone(periodo_declarable(JULIO, date(2026, 9, 10)))
+        self.assertEqual(periodo_declarable(JULIO, date(2026, 9, 22)), SEPTIEMBRE)
 
     def test_quien_ya_cerro_el_mes_no_puede_volver_a_declarar(self):
         self.assertIsNone(periodo_declarable(AGOSTO, date(2026, 8, 24)))
         self.assertIsNone(periodo_declarable(AGOSTO, date(2026, 9, 1)))
 
-    def test_la_cola_es_fifo(self):
-        """Regla 8: no se puede saltar un mes declarando el actual."""
-        self.assertEqual(periodo_declarable(JUNIO, date(2026, 10, 15)), JULIO)
-        self.assertEqual(
-            periodos_pendientes(JUNIO, date(2026, 10, 15)),
-            [JULIO, AGOSTO, SEPTIEMBRE])
+    def test_no_se_arrastran_meses(self):
+        self.assertIsNone(periodo_declarable(JUNIO, date(2026, 10, 15)))
+        self.assertEqual(periodos_pendientes(JUNIO, date(2026, 10, 15)), [])
+        self.assertEqual(periodos_pendientes(JUNIO, date(2026, 10, 22)), [OCTUBRE])
+
+    def test_el_cierre_automatico_se_actualiza_del_dia_1_al_3(self):
+        self.assertEqual(periodo_actualizable(date(2026, 9, 1)), AGOSTO)
+        self.assertEqual(periodo_actualizable(date(2026, 9, 3)), AGOSTO)
+        self.assertIsNone(periodo_actualizable(date(2026, 9, 4)))
+        self.assertEqual(periodo_actualizable(date(2027, 1, 2)), DICIEMBRE)
+
+    def test_orbith_cierra_sola_desde_diciembre_de_2026(self):
+        """Noviembre de 2026 y los anteriores se quedan como estaban."""
+        self.assertIsNone(periodo_a_cerrar_automaticamente(date(2026, 12, 1)))
+        self.assertEqual(periodo_a_cerrar_automaticamente(date(2027, 1, 1)), DICIEMBRE)
+        self.assertEqual(periodo_a_cerrar_automaticamente(date(2027, 1, 15)), DICIEMBRE)
+
+    def test_ultimo_dia_del_mes(self):
+        self.assertEqual(ultimo_dia_del_mes(date(2027, 2, 10)), 28)
+        self.assertEqual(ultimo_dia_del_mes(date(2028, 2, 10)), 29)
+        self.assertEqual(ultimo_dia_del_mes(date(2026, 11, 1)), 30)
 
     def test_el_mes_en_curso_solo_cuenta_tras_abrirse_su_ventana(self):
         self.assertNotIn(OCTUBRE, periodos_pendientes(JUNIO, date(2026, 10, 15)))
@@ -96,8 +123,8 @@ class ReglasDeCalendario(SimpleTestCase):
         self.assertFalse(fue_en_plazo(AGOSTO, date(2026, 8, 26)))
         self.assertFalse(fue_en_plazo(AGOSTO, date(2026, 9, 10)))
 
-    def test_solo_se_reabre_dentro_de_la_ventana(self):
-        """Pasado el 25 el cierre es definitivo: los cambios son del mes siguiente."""
+    def test_solo_se_reabre_del_20_al_25(self):
+        """Pasado el 25 lo declarado queda fijo (decidido el 08-12-2026)."""
         self.assertTrue(puede_reabrirse(AGOSTO, date(2026, 8, 22)))
         self.assertFalse(puede_reabrirse(AGOSTO, date(2026, 8, 26)))
         self.assertFalse(puede_reabrirse(AGOSTO, date(2026, 9, 22)))
@@ -541,46 +568,29 @@ class CicloDeDeclaracion(BaseCierres):
         with self.assertRaises(servicios.ErrorDeCierre):
             self.declarar()
 
-    def test_regularizar_marca_fuera_de_plazo_y_conserva_el_mes(self):
-        """Declarar el 10 de septiembre cierra AGOSTO, no septiembre (regla 7)."""
-        self.declarar(hoy=date(2026, 7, 22))
-        cierre = self.declarar(hoy=date(2026, 9, 10))
-
+    def test_del_26_a_fin_de_mes_se_declara_fuera_de_plazo(self):
+        cierre = self.declarar(hoy=date(2026, 8, 28))
         self.assertEqual(cierre.periodo, AGOSTO)
         self.assertFalse(cierre.en_plazo)
+        self.assertFalse(cierre.automatico)
+        self.assertEqual(cierre.estado_plazo, 'Fuera de plazo')
 
-    def test_la_regularizacion_respeta_la_cola_fifo(self):
-        self.declarar(hoy=date(2026, 6, 22))
-
-        primero = self.declarar(hoy=date(2026, 10, 15))
-        self.assertEqual(primero.periodo, JULIO)
-
-        segundo = self.declarar(hoy=date(2026, 10, 15))
-        self.assertEqual(segundo.periodo, AGOSTO)
-
-    def test_la_fotografia_de_un_mes_regularizado_es_del_momento_de_declarar(self):
-        """Contraintuitivo pero deliberado: solo la etiqueta es de agosto."""
+    def test_un_mes_pasado_ya_no_se_puede_declarar(self):
         self.declarar(hoy=date(2026, 7, 22))
-        # NCargo nuevo: los dos de la base ya ocupan este departamento dentro de
-        # la plantilla y no se pueden repetir del mismo lado.
-        tercer_ncargo = NCargo.objects.create(
-            descripcion='Auxiliar', cat_ocupacional='SER',
-            grupo_escala=self.grupo, salario_basico=2500)
-        CargoPlantilla.objects.create(
-            ncargo=tercer_ncargo, departamento=self.departamento,
-            cant_aprobada=99, orden_informe=3)
-
-        cierre = self.declarar(hoy=date(2026, 9, 10))
-        self.assertEqual(cierre.periodo, AGOSTO)
-        self.assertEqual(cierre.cargos.count(), 3)
+        with self.assertRaises(servicios.ErrorDeCierre):
+            self.declarar(hoy=date(2026, 9, 10))
 
 
 class EstadoDeLaUnidad(BaseCierres):
 
-    def test_una_unidad_que_nunca_declaro_esta_pendiente_sin_arrastre(self):
+    def test_una_unidad_que_nunca_declaro_tambien_queda_desactualizada(self):
         calculo = servicios.calcular_estado(self.unidad, date(2026, 8, 26))
-        self.assertEqual(calculo['estado'], EstadoUnidad.PENDIENTE)
-        self.assertEqual(calculo['pendientes'], [])
+        self.assertEqual(calculo['estado'], EstadoUnidad.DESACTUALIZADA)
+        self.assertEqual(calculo['pendientes'], [AGOSTO])
+
+    def test_antes_del_20_esta_actualizada(self):
+        calculo = servicios.calcular_estado(self.unidad, date(2026, 8, 10))
+        self.assertEqual(calculo['estado'], EstadoUnidad.ACTUALIZADA)
 
     def test_tras_declarar_queda_actualizada(self):
         self.declarar()
@@ -598,13 +608,10 @@ class EstadoDeLaUnidad(BaseCierres):
         calculo = servicios.calcular_estado(self.unidad, date(2026, 8, 26))
         self.assertEqual(calculo['estado'], EstadoUnidad.DESACTUALIZADA)
 
-    def test_regularizar_uno_de_varios_meses_no_la_pone_al_dia(self):
-        self.declarar(hoy=date(2026, 6, 22))
-        self.declarar(hoy=date(2026, 10, 15))
-
-        calculo = servicios.calcular_estado(self.unidad, date(2026, 10, 15))
-        self.assertEqual(calculo['estado'], EstadoUnidad.DESACTUALIZADA)
-        self.assertEqual(calculo['declarable'], AGOSTO)
+    def test_una_unidad_sin_cargos_nunca_queda_desactualizada(self):
+        calculo = servicios.calcular_estado(self.otra_unidad, date(2026, 8, 26))
+        self.assertEqual(calculo['estado'], EstadoUnidad.ACTUALIZADA)
+        self.assertEqual(calculo['pendientes'], [])
 
 
 class Reapertura(BaseCierres):
@@ -672,6 +679,7 @@ class ConsultasParaInformes(BaseCierres):
 
     def test_senala_las_unidades_que_faltan_por_cerrar(self):
         """Decisión de diseño: el informe excluye y avisa, nunca mezcla períodos."""
+        UnidadOrganizativa.objects.update(created_at=timezone.make_aware(datetime(2026, 1, 1)))
         self.declarar(hoy=date(2026, 7, 22), unidad=self.unidad)
         self.declarar(hoy=date(2026, 7, 22), unidad=self.otra_unidad)
         self.declarar(hoy=date(2026, 8, 22), unidad=self.unidad)
@@ -684,6 +692,21 @@ class ConsultasParaInformes(BaseCierres):
         en el informe de agosto (regla 4)."""
         self.declarar(hoy=date(2026, 8, 22), unidad=self.unidad)
         self.declarar(hoy=date(2026, 9, 22), unidad=self.otra_unidad)
+
+        self.assertEqual(servicios.unidades_sin_cierre(AGOSTO), [])
+
+    def test_tambien_falta_la_unidad_con_cargos_que_nunca_declaro(self):
+        """Noviembre de 2026: el aviso decía 3 unidades y faltaban 28, porque solo
+        contaba las que ya habían declarado alguna vez."""
+        UnidadOrganizativa.objects.update(created_at=timezone.make_aware(datetime(2026, 1, 1)))
+        self.declarar(hoy=date(2026, 8, 22), unidad=self.otra_unidad)
+
+        self.assertEqual(servicios.unidades_sin_cierre(AGOSTO), ['UEB Central'])
+
+    def test_no_reclama_una_unidad_creada_despues_del_mes(self):
+        self.declarar(hoy=date(2026, 8, 22), unidad=self.otra_unidad)
+        UnidadOrganizativa.objects.filter(pk=self.unidad.pk).update(
+            created_at=timezone.make_aware(datetime(2026, 9, 15)))
 
         self.assertEqual(servicios.unidades_sin_cierre(AGOSTO), [])
 
@@ -818,122 +841,54 @@ class PermisosDeDeclaracion(BaseCierres):
 
 
 class HabilitacionDeclararYReabrir(BaseCierres):
-    """La habilitación de los botones NO es «¿hoy está en 20-25?».
+    """Qué botón se ofrece cada día: declarar del 20 a fin de mes, reabrir del
+    20 al 25 y actualizar el cierre automático del 1 al 3."""
 
-    Es una función del **estado de la unidad** (nunca declarada / al día /
-    desactualizada / con meses pendientes) cruzado con la fecha. Cada test
-    aquí prueba un cruce concreto de esos dos ejes, usando `periodo_declarable`
-    y `puede_reabrirse` directamente — la misma lógica que consume
-    `integracion.acciones_por_unidad` para pintar los botones del gestor.
-    """
-
-    # --- Eje 1: unidad ACTUALIZADA (ya declaró el mes en curso) ---
-
-    def test_actualizada_no_puede_redeclarar_ni_dentro_ni_fuera_de_ventana(self):
-        """Una vez declarado el mes, «Declarar» no vuelve a ofrecerse: para
-        corregirlo hay que pasar por «Reabrir» primero (regla 11)."""
+    def test_actualizada_no_puede_redeclarar_sin_reabrir(self):
         self.declarar(hoy=date(2026, 8, 22))
-
         for dia in (23, 25, 26, 31):
             with self.subTest(dia=dia):
-                hoy = date(2026, 8, dia)
-                declarable = periodo_declarable(JULIO.siguiente(), hoy)
-                # JULIO.siguiente() == AGOSTO == último cerrado tras declarar
-                self.assertIsNone(declarable,
-                    f'día {dia}: no debería poder redeclarar agosto sin reabrir')
+                self.assertIsNone(periodo_declarable(AGOSTO, date(2026, 8, dia)))
 
-    def test_actualizada_dentro_de_ventana_si_puede_reabrir(self):
+    def test_actualizada_dentro_del_plazo_si_puede_reabrir(self):
         self.declarar(hoy=date(2026, 8, 22))
         self.assertTrue(puede_reabrirse(AGOSTO, date(2026, 8, 25)))
 
-    def test_actualizada_fuera_de_ventana_ya_no_puede_reabrir(self):
-        """Pasado el día 25 el cierre es definitivo (regla 10): un cambio el
-        27 de agosto pertenece a septiembre, no puede reescribir agosto."""
+    def test_desde_el_26_ya_no_puede_reabrir(self):
         self.declarar(hoy=date(2026, 8, 22))
         self.assertFalse(puede_reabrirse(AGOSTO, date(2026, 8, 26)))
         self.assertFalse(puede_reabrirse(AGOSTO, date(2026, 8, 31)))
 
-    # --- Eje 2: unidad DESACTUALIZADA (arrastra meses) ---
-
-    def test_desactualizada_puede_declarar_cualquier_dia_incluso_antes_del_20(self):
-        """El punto central que pedías verificar: una unidad atrasada NO espera
-        a que se abra una nueva ventana. Julio quedó sin cerrar; en octubre debe
-        poder regularizarlo el día 3, el 15 o el 22 — da igual."""
-        self.declarar(hoy=date(2026, 7, 22))
-        # Agosto y septiembre se dejan pasar sin declarar → octubre, desactualizada.
-
-        for dia in (1, 3, 15, 19):
-            with self.subTest(dia=dia):
-                hoy = date(2026, 10, dia)
-                calculo = servicios.calcular_estado(self.unidad, hoy)
-                self.assertEqual(calculo['estado'], EstadoUnidad.DESACTUALIZADA,
-                    f'día {dia}: debería seguir desactualizada')
-                self.assertEqual(calculo['declarable'], AGOSTO,
-                    f'día {dia}: debería poder regularizar agosto ya mismo, '
-                    f'sin esperar al día 20')
-
-    def test_desactualizada_regulariza_el_mas_antiguo_no_el_mes_en_curso(self):
-        """No se puede saltar un mes pendiente declarando el actual (regla 8)."""
-        self.declarar(hoy=date(2026, 6, 22))
-        calculo = servicios.calcular_estado(self.unidad, date(2026, 10, 5))
-        self.assertEqual(calculo['declarable'], JULIO)
-        self.assertNotEqual(calculo['declarable'], Periodo(2026, 10))
-
-    # --- Eje 3: NUNCA declarada (sin obligación previa) ---
-
-    def test_nunca_declarada_no_puede_antes_del_dia_20(self):
+    def test_antes_del_20_no_se_declara_aunque_no_haya_declarado_nunca(self):
         for dia in (1, 10, 19):
             with self.subTest(dia=dia):
-                self.assertIsNone(
-                    periodo_declarable(None, date(2026, 8, dia)),
-                    f'día {dia}: primera declaración no debería habilitarse aún')
+                self.assertIsNone(periodo_declarable(None, date(2026, 8, dia)))
 
-    def test_nunca_declarada_no_arrastra_ningun_mes_anterior(self):
-        """Regla 4: antes de la primera declaración no hay historial que
-        regularizar, aunque hayan pasado varios meses desde que existe la unidad."""
-        calculo = servicios.calcular_estado(self.unidad, date(2026, 11, 15))
-        self.assertEqual(calculo['estado'], EstadoUnidad.PENDIENTE)
-        self.assertEqual(calculo['pendientes'], [])
-
-    # --- Eje 4: reabrir no aplica a una regularización de mes pasado ---
-
-    def test_reabrir_no_aplica_a_una_regularizacion_de_mes_pasado(self):
-        """Julio se regulariza en septiembre (fuera de plazo). Eso NO es
-        reabribre: `puede_reabrirse` compara contra el mes en curso, y el mes
-        en curso ya es septiembre, no julio."""
-        self.declarar(hoy=date(2026, 6, 22))          # cierra junio
-        self.declarar(hoy=date(2026, 9, 10))            # regulariza julio, fuera de plazo
-
-        self.assertFalse(puede_reabrirse(JULIO, date(2026, 9, 10)))
-        self.assertFalse(puede_reabrirse(JULIO, date(2026, 9, 15)))
-
-    def test_el_gestor_no_ofrece_reabrir_sobre_un_mes_regularizado(self):
-        self.declarar(hoy=date(2026, 6, 22))
-        self.declarar(hoy=date(2026, 9, 10))
-
+    def test_el_gestor_ofrece_declarar_del_26_a_fin_de_mes(self):
         acciones = integracion.acciones_por_unidad([self.unidad], self.admin,
-                                                    hoy=date(2026, 9, 12))
-        self.assertFalse(acciones[self.unidad.pk]['puede_reabrir'])
-
-    # --- Eje 5: la habilitación del gestor refleja todo esto junto ---
-
-    def test_el_gestor_habilita_declarar_para_una_desactualizada_un_dia_5(self):
-        """Prueba de extremo a extremo del punto pedido: la fila del gestor debe
-        mostrar el botón habilitado un día 5, si la unidad está desactualizada."""
-        self.declarar(hoy=date(2026, 7, 22))
-
-        acciones = integracion.acciones_por_unidad([self.unidad], self.admin,
-                                                    hoy=date(2026, 10, 5))
+                                                    hoy=date(2026, 8, 28))
         self.assertTrue(acciones[self.unidad.pk]['puede_declarar'])
-        self.assertEqual(acciones[self.unidad.pk]['etiqueta_declarable'], 'Agosto 2026')
+        self.assertFalse(acciones[self.unidad.pk]['actualizar'])
+        self.assertEqual(acciones[self.unidad.pk]['color'], COLOR_ROJO)
 
-    def test_el_gestor_no_habilita_declarar_para_una_actualizada_fuera_de_ventana(self):
+    def test_el_gestor_no_ofrece_un_mes_pasado(self):
+        self.declarar(hoy=date(2026, 7, 22))
+        acciones = integracion.acciones_por_unidad([self.unidad], self.admin,
+                                                    hoy=date(2026, 9, 10))
+        self.assertFalse(acciones[self.unidad.pk]['puede_declarar'])
+
+    def test_el_gestor_no_habilita_nada_a_una_actualizada_tras_el_25(self):
         self.declarar(hoy=date(2026, 8, 22))
-
         acciones = integracion.acciones_por_unidad([self.unidad], self.admin,
                                                     hoy=date(2026, 8, 28))
         self.assertFalse(acciones[self.unidad.pk]['puede_declarar'])
         self.assertFalse(acciones[self.unidad.pk]['puede_reabrir'])
+
+    def test_el_gestor_no_ofrece_declarar_una_unidad_sin_cargos(self):
+        acciones = integracion.acciones_por_unidad([self.otra_unidad], self.admin,
+                                                    hoy=date(2026, 8, 22))
+        self.assertFalse(acciones[self.otra_unidad.pk]['puede_declarar'])
+        self.assertEqual(acciones[self.otra_unidad.pk]['color'], COLOR_SIN_HIJAS)
 
 
 class PadresEHijasNoSeCascadean(BaseCierres):
@@ -1089,12 +1044,17 @@ class PadresEHijasNoSeCascadean(BaseCierres):
         self.assertEqual(acciones[self.hija_b.pk]['color'], COLOR_AZUL)
         self.assertEqual(acciones[self.padre.pk]['color'], COLOR_AZUL)
 
-    def test_padre_rojo_si_ninguna_hija_ha_declarado_nunca(self):
-        acciones = integracion.acciones_por_unidad(
+    def test_hijas_que_nunca_declararon_siguen_el_calendario(self):
+        """Naranja en plazo y rojo desde el 26, como cualquier otra."""
+        en_plazo = integracion.acciones_por_unidad(
             [self.padre, self.hija_a, self.hija_b], self.admin, hoy=date(2026, 8, 22))
+        self.assertEqual(en_plazo[self.hija_a.pk]['color'], COLOR_NARANJA)
+        self.assertEqual(en_plazo[self.padre.pk]['color'], COLOR_NARANJA)
 
-        self.assertEqual(acciones[self.hija_a.pk]['color'], COLOR_ROJO)
-        self.assertEqual(acciones[self.padre.pk]['color'], COLOR_ROJO)
+        atrasadas = integracion.acciones_por_unidad(
+            [self.padre, self.hija_a, self.hija_b], self.admin, hoy=date(2026, 8, 27))
+        self.assertEqual(atrasadas[self.hija_a.pk]['color'], COLOR_ROJO)
+        self.assertEqual(atrasadas[self.padre.pk]['color'], COLOR_ROJO)
 
     def test_padre_gris_sin_ninguna_hija(self):
         tipo_solo = NTipoUnidadOrganizativa.objects.create(
@@ -1106,14 +1066,17 @@ class PadresEHijasNoSeCascadean(BaseCierres):
             [padre_solo], self.admin, hoy=date(2026, 8, 22))
         self.assertEqual(acciones[padre_solo.pk]['color'], COLOR_SIN_HIJAS)
 
-    def test_procesar_barrido_no_avisa_a_los_padres(self):
+    def test_el_barrido_no_avisa_ni_cierra_a_los_padres(self):
         """Un padre nunca podrá declarar, así que reclamarle un cierre sería
-        ruido: `procesar_barrido` debe saltárselo en el bucle de avisos."""
+        ruido: el barrido diario se lo salta en los avisos y en el cierre."""
         from notificaciones.models import Notificacion
         from django.contrib.contenttypes.models import ContentType
         from strorganizativa.models import UnidadOrganizativa as UO
 
-        servicios.procesar_barrido(usuario=self.admin, hoy=date(2026, 8, 26))
+        servicios.barrido_diario(hoy=date(2026, 12, 31))
+        servicios.barrido_diario(hoy=date(2027, 1, 1))
+        self.assertFalse(CierreUnidad.objects.filter(unidad=self.padre).exists())
+        self.assertTrue(CierreUnidad.objects.filter(unidad=self.hija_a, automatico=True).exists())
 
         ct_unidad = ContentType.objects.get_for_model(UO)
         avisos_al_padre = Notificacion.objects.filter(
@@ -1163,12 +1126,10 @@ class ToolbarDelGestor(BaseCierres):
         acciones = self._acciones(self.admin, date(2026, 8, 26))
         self.assertFalse(acciones[self.unidad.pk]['puede_reabrir'])
 
-    def test_una_unidad_desactualizada_puede_regularizar_cualquier_dia(self):
+    def test_un_mes_atrasado_ya_no_se_ofrece(self):
         self.declarar(hoy=date(2026, 7, 22))
         acciones = self._acciones(self.admin, date(2026, 9, 10))
-
-        self.assertTrue(acciones[self.unidad.pk]['puede_declarar'])
-        self.assertEqual(acciones[self.unidad.pk]['etiqueta_declarable'], 'Agosto 2026')
+        self.assertFalse(acciones[self.unidad.pk]['puede_declarar'])
 
     def test_las_subunidades_tambien_reciben_sus_acciones(self):
         # Una subunidad solo puede colgar de una Dirección Principal
@@ -1182,6 +1143,10 @@ class ToolbarDelGestor(BaseCierres):
             descripcion='Subunidad', es_subunidad=True, tipo_padre=tipo_padre)
         hija = UnidadOrganizativa.objects.create(
             descripcion='Sub Norte', tipo=tipo_sub, padre=padre, orden_informe=9)
+        departamento = Departamento.objects.create(
+            descripcion='Depto Norte', unidad_organizativa=hija, orden_informe=1)
+        CargoPlantilla.objects.create(
+            ncargo=self.ncargo, departamento=departamento, cant_aprobada=1, orden_informe=1)
 
         acciones = self._acciones(self.admin, date(2026, 8, 22))
         self.assertIn(hija.pk, acciones)
@@ -1196,75 +1161,193 @@ class ToolbarDelGestor(BaseCierres):
         self.assertContains(respuesta, 'data-url-declarar')
         self.assertContains(respuesta, 'data-puede-declarar="true"')
         self.assertContains(respuesta, 'data-periodo-declarable="Agosto 2026"')
+        self.assertContains(respuesta, 'data-actualizar-cierre="false"')
 
 
-class ProcesamientoManual(BaseCierres):
-    """El barrido es una acción manual del Administrador, no una tarea del sistema."""
+class BarridoDiario(BaseCierres):
+    """Estados y avisos se calculan solos cada día; ya no hay botón (08-12-2026)."""
+
+    def _codigos(self):
+        from notificaciones.models import Notificacion
+        return set(Notificacion.objects.filter(object_id=str(self.unidad.pk))
+                   .values_list('codigo_regla', flat=True))
+
+    def test_ya_no_existe_el_boton_de_procesar(self):
+        with self.assertRaises(NoReverseMatch):
+            reverse('procesar_cierres')
 
     def test_no_existe_ningun_comando_de_gestion(self):
-        """Se eliminó a propósito: no debe poder programarse con schtasks."""
         from django.core.management import get_commands
         self.assertNotIn('procesar_cierres', get_commands())
 
-    def test_solo_el_administrador_puede_lanzarlo(self):
-        self.client.force_login(self.moderador)
-        respuesta = self.client.post(reverse('procesar_cierres'))
-        self.assertEqual(respuesta.status_code, 403)
-
-    def test_el_observador_tampoco(self):
-        observador = CustomUser.objects.create_user(
-            username='obs_procesa', password='x', es_observador=True)
-        self.client.force_login(observador)
-        respuesta = self.client.post(reverse('procesar_cierres'))
-        self.assertEqual(respuesta.status_code, 403)
-
-    def test_el_administrador_lo_lanza_y_recibe_el_resumen(self):
-        self.client.force_login(self.admin)
-        respuesta = self.client.post(reverse('procesar_cierres'))
-
-        self.assertEqual(respuesta.status_code, 200)
-        self.assertEqual(respuesta.json()['status'], 'ok')
-        self.assertIn('actualizada(s)', respuesta.json()['message'])
-
-    def test_no_se_lanza_por_GET(self):
-        self.client.force_login(self.admin)
-        self.assertEqual(
-            self.client.get(reverse('procesar_cierres')).status_code, 405)
-
-    def test_marca_desactualizada_a_quien_dejo_pasar_el_plazo(self):
-        self.declarar(hoy=date(2026, 7, 22))
-
-        servicios.procesar_barrido(usuario=self.admin, hoy=date(2026, 8, 26))
-
+    def test_marca_desactualizada_a_quien_paso_el_25_aunque_nunca_declarase(self):
+        servicios.barrido_diario(hoy=date(2026, 8, 26))
         estado = EstadoCierreUnidad.objects.get(unidad=self.unidad)
         self.assertEqual(estado.estado, EstadoUnidad.DESACTUALIZADA)
 
-    def test_no_reclama_a_quien_nunca_declaro(self):
-        """Regla 4: sin primera declaración no hay obligación que incumplir."""
-        servicios.procesar_barrido(usuario=self.admin, hoy=date(2026, 8, 26))
+    def test_una_unidad_sin_cargos_no_se_reclama(self):
+        servicios.barrido_diario(hoy=date(2026, 8, 26))
+        estado = EstadoCierreUnidad.objects.get(unidad=self.otra_unidad)
+        self.assertEqual(estado.estado, EstadoUnidad.ACTUALIZADA)
 
-        estado = EstadoCierreUnidad.objects.get(unidad=self.unidad)
-        self.assertEqual(estado.estado, EstadoUnidad.PENDIENTE)
-        self.assertEqual(estado.meses_pendientes, 0)
+    def test_los_avisos_de_cada_dia(self):
+        casos = (
+            (date(2026, 8, 20), 'CIE-VENTANA'),
+            (date(2026, 8, 24), 'CIE-ULTIMO-DIA'),
+            (date(2026, 8, 25), 'CIE-HOY-PLAZO'),
+            (date(2026, 8, 31), 'CIE-ESTA-NOCHE'),
+        )
+        for dia, codigo in casos:
+            with self.subTest(dia=dia):
+                servicios.barrido_diario(hoy=dia)
+                self.assertIn(codigo, self._codigos())
+
+    def test_el_26_y_antes_del_20_no_hay_aviso(self):
+        servicios.barrido_diario(hoy=date(2026, 8, 10))
+        servicios.barrido_diario(hoy=date(2026, 8, 26))
+        self.assertEqual(self._codigos(), set())
+
+    def test_quien_ya_declaro_no_recibe_avisos(self):
+        self.declarar(hoy=date(2026, 8, 22))
+        servicios.barrido_diario(hoy=date(2026, 8, 25))
+        self.assertNotIn('CIE-HOY-PLAZO', self._codigos())
 
     def test_repetirlo_no_duplica_avisos(self):
         from notificaciones.models import Notificacion
-        self.declarar(hoy=date(2026, 7, 22))
-
-        servicios.procesar_barrido(usuario=self.admin, hoy=date(2026, 8, 26))
+        servicios.barrido_diario(hoy=date(2026, 8, 20))
         tras_una = Notificacion.objects.count()
-        servicios.procesar_barrido(usuario=self.admin, hoy=date(2026, 8, 26))
-
+        servicios.barrido_diario(hoy=date(2026, 8, 20))
         self.assertEqual(Notificacion.objects.count(), tras_una)
 
-    def test_queda_registrado_en_auditoria(self):
+    def test_corre_una_sola_vez_al_dia(self):
+        cache.clear()
+        with mock.patch('cierres.servicios.barrido_diario') as barrido:
+            servicios.barrido_si_toca()
+            servicios.barrido_si_toca()
+        self.assertEqual(barrido.call_count, 1)
+
+    def test_un_fallo_no_rompe_la_peticion(self):
+        cache.clear()
+        with mock.patch('cierres.servicios.barrido_diario', side_effect=RuntimeError):
+            self.assertIsNone(servicios.barrido_si_toca())
+
+    def test_lo_lanza_la_campana(self):
+        cache.clear()
+        self.client.force_login(self.admin)
+        with mock.patch('cierres.servicios.barrido_diario') as barrido:
+            self.client.get(reverse('notificaciones_json'))
+        self.assertEqual(barrido.call_count, 1)
+
+
+class CierreAutomatico(BaseCierres):
+    """Fin de mes: Orbith cierra a quien no declaró; del 1 al 3 se actualiza."""
+
+    PRIMERO_DE_ENERO = date(2027, 1, 1)
+
+    def test_cierra_el_mes_anterior_de_quien_no_declaro(self):
+        self.assertEqual(servicios.cerrar_automaticamente(self.PRIMERO_DE_ENERO), 1)
+
+        cierre = CierreUnidad.objects.get(unidad=self.unidad, anno=2026, mes=12)
+        self.assertTrue(cierre.automatico)
+        self.assertFalse(cierre.en_plazo)
+        self.assertEqual(cierre.estado_plazo, 'Automático')
+        self.assertEqual(cierre.declarado_por_nombre, 'Orbith (cierre automático)')
+        hora = timezone.localtime(cierre.fecha_declaracion)
+        self.assertEqual((hora.date(), hora.hour, hora.minute), (date(2026, 12, 31), 23, 59))
+        self.assertEqual(cierre.cargos.count(), 2)
+        self.assertEqual(cierre.contratos.count(), 1)
+
+    def test_no_cierra_unidades_sin_cargos(self):
+        servicios.cerrar_automaticamente(self.PRIMERO_DE_ENERO)
+        self.assertFalse(CierreUnidad.objects.filter(unidad=self.otra_unidad).exists())
+
+    def test_no_toca_a_quien_declaro(self):
+        self.declarar(hoy=date(2026, 12, 22))
+        self.assertEqual(servicios.cerrar_automaticamente(self.PRIMERO_DE_ENERO), 0)
+        self.assertFalse(CierreUnidad.objects.get(unidad=self.unidad).automatico)
+
+    def test_noviembre_de_2026_no_se_cierra_solo(self):
+        self.assertEqual(servicios.cerrar_automaticamente(date(2026, 12, 1)), 0)
+
+    def test_es_idempotente(self):
+        servicios.cerrar_automaticamente(self.PRIMERO_DE_ENERO)
+        self.assertEqual(servicios.cerrar_automaticamente(self.PRIMERO_DE_ENERO), 0)
+        self.assertEqual(CierreUnidad.objects.filter(unidad=self.unidad).count(), 1)
+
+    def test_si_nadie_entra_el_dia_1_lo_hace_el_siguiente(self):
+        self.assertEqual(servicios.cerrar_automaticamente(date(2027, 1, 2)), 1)
+
+    def test_avisa_a_la_unidad(self):
+        from notificaciones.models import Notificacion
+        servicios.cerrar_automaticamente(self.PRIMERO_DE_ENERO)
+        self.assertTrue(Notificacion.objects.filter(
+            destinatario=self.moderador, codigo_regla='CIE-AUTOMATICO',
+            clave_extra='2026-12').exists())
+
+    def test_queda_en_auditoria(self):
         from auditoria.models import EventoAuditoria
-
-        servicios.procesar_barrido(usuario=self.admin, hoy=date(2026, 8, 26))
-
+        servicios.cerrar_automaticamente(self.PRIMERO_DE_ENERO)
         evento = EventoAuditoria.objects.filter(modulo='cierres').latest('fecha')
-        self.assertIn('Procesamiento manual', evento.descriptor)
-        self.assertEqual(evento.usuario, self.admin)
+        self.assertIn('Cierre automático de Diciembre 2026', evento.descriptor)
+        self.assertIsNone(evento.usuario)
+
+    # --- Actualizar del 1 al 3 ---
+
+    def _cargo_nuevo(self):
+        ncargo = NCargo.objects.create(
+            descripcion='Auxiliar', cat_ocupacional='SER',
+            grupo_escala=self.grupo, salario_basico=2500)
+        CargoPlantilla.objects.create(
+            ncargo=ncargo, departamento=self.departamento, cant_aprobada=1, orden_informe=3)
+
+    def test_del_1_al_3_se_actualiza_con_los_datos_de_ese_momento(self):
+        servicios.cerrar_automaticamente(self.PRIMERO_DE_ENERO)
+        original = CierreUnidad.objects.get(unidad=self.unidad)
+        self._cargo_nuevo()
+
+        cierre = self.declarar(hoy=date(2027, 1, 3), usuario=self.moderador)
+
+        self.assertEqual(cierre.pk, original.pk)
+        self.assertEqual(cierre.periodo, DICIEMBRE)
+        self.assertTrue(cierre.automatico)
+        self.assertIsNotNone(cierre.fecha_actualizacion)
+        self.assertEqual(cierre.cargos.count(), 3)
+        self.assertEqual(cierre.declarado_por, self.moderador)
+        self.assertTrue(cierre.estado_plazo.startswith('Automático · actualizado el'))
+
+    def test_el_dia_4_ya_no_se_actualiza(self):
+        servicios.cerrar_automaticamente(self.PRIMERO_DE_ENERO)
+        with self.assertRaises(servicios.ErrorDeCierre):
+            self.declarar(hoy=date(2027, 1, 4))
+
+    def test_un_cierre_declarado_no_se_actualiza(self):
+        self.declarar(hoy=date(2026, 12, 22))
+        with self.assertRaises(servicios.ErrorDeCierre):
+            self.declarar(hoy=date(2027, 1, 2))
+
+    def test_el_gestor_ofrece_actualizar_solo_del_1_al_3(self):
+        servicios.cerrar_automaticamente(self.PRIMERO_DE_ENERO)
+
+        dia_2 = integracion.acciones_por_unidad([self.unidad], self.admin, hoy=date(2027, 1, 2))
+        self.assertTrue(dia_2[self.unidad.pk]['puede_declarar'])
+        self.assertTrue(dia_2[self.unidad.pk]['actualizar'])
+        self.assertEqual(dia_2[self.unidad.pk]['etiqueta_declarable'], 'Diciembre 2026')
+
+        dia_4 = integracion.acciones_por_unidad([self.unidad], self.admin, hoy=date(2027, 1, 4))
+        self.assertFalse(dia_4[self.unidad.pk]['puede_declarar'])
+        self.assertFalse(dia_4[self.unidad.pk]['actualizar'])
+
+    def test_actualizar_por_http_no_suma_xp_de_cierre_en_plazo(self):
+        from ranking.models import Actividad, ActividadXP
+        servicios.cerrar_automaticamente(self.PRIMERO_DE_ENERO)
+        self.client.force_login(self.moderador)
+        with fingir_hoy(date(2027, 1, 2)):
+            respuesta = self.client.post(reverse('declarar_cierre', args=[self.unidad.pk]))
+
+        self.assertEqual(respuesta.json()['status'], 'ok')
+        self.assertIn('actualizado', respuesta.json()['message'])
+        self.assertFalse(ActividadXP.objects.filter(
+            usuario=self.moderador, actividad=Actividad.CIERRE_EN_PLAZO).exists())
 
 
 class PantallaDeConsulta(BaseCierres):
@@ -1295,13 +1378,16 @@ class PantallaDeConsulta(BaseCierres):
         self.assertNotContains(respuesta, 'Declarar Agosto 2026')
         self.assertContains(respuesta, 'Gestor de Plantilla')
 
-    def test_el_boton_de_procesar_es_solo_para_el_administrador(self):
+    def test_ya_no_hay_boton_de_procesar(self):
         with fingir_hoy(date(2026, 8, 22)):
             self.client.force_login(self.admin)
-            self.assertContains(self.client.get(reverse('list_cierres')), 'btn-procesar')
-
-            self.client.force_login(self.moderador)
             self.assertNotContains(self.client.get(reverse('list_cierres')), 'btn-procesar')
+
+    def test_el_historial_marca_los_cierres_automaticos(self):
+        servicios.cerrar_automaticamente(date(2027, 1, 1))
+        self.client.force_login(self.admin)
+        respuesta = self.client.get(reverse('historial_cierres', args=[self.unidad.pk]))
+        self.assertContains(respuesta, 'Automático')
 
     def test_el_historial_muestra_los_cierres(self):
         self.declarar(hoy=date(2026, 8, 22))

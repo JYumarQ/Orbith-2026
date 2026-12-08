@@ -50,6 +50,7 @@ def orbith(request):
         contexto.update(_distincion_ranking(usuario, preferencias))
         contexto['advertencias_pendientes'] = _contar_advertencias_pendientes(usuario)
         contexto['solicitudes_pendientes'] = _contar_solicitudes_pendientes(usuario)
+        contexto['reportes_pendientes'] = _contar_reportes_pendientes(usuario)
         contexto.update(_progreso_guia(usuario))
         # Permisos especiales (25-10-2026): `permisos.nomencladores`, etc. Verdadero
         # para el Administrador y para el Moderador cuyo perfil lo lleva.
@@ -131,6 +132,18 @@ def _contar_advertencias_pendientes(usuario):
 
     from notificaciones.campana import accionables
     return accionables(usuario).count()
+
+
+def _contar_reportes_pendientes(usuario):
+    """Reportes de Problemas sin atender ni descartar, para su contador dentro de
+    «Administración» en `sidebar.html` (08-12-2026). Solo el Administrador ve ese
+    menú, así que solo para él se cuenta."""
+    if not getattr(usuario, 'es_admin', False):
+        return 0
+
+    from soporte.models import ReporteProblema
+
+    return ReporteProblema.objects.filter(estado=ReporteProblema.ESTADO_PENDIENTE).count()
 
 
 def _contar_solicitudes_pendientes(usuario):

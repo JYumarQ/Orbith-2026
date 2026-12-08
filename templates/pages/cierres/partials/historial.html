@@ -30,11 +30,7 @@
                                     <td>{{ cierre.fecha_declaracion|date:"d/m/Y H:i" }}</td>
                                     <td>{{ cierre.declarado_por_nombre|default:"—" }}</td>
                                     <td class="text-center">
-                                        {% if cierre.en_plazo %}
-                                            <span class="inf-estado inf-estado--ok">En plazo</span>
-                                        {% else %}
-                                            <span class="inf-estado inf-estado--aviso">Fuera de plazo</span>
-                                        {% endif %}
+                                        <span class="{{ cierre.clase_plazo }}">{{ cierre.estado_plazo }}</span>
                                     </td>
                                     <td class="text-end">
                                         {{ cierre.total_plazas_cubiertas }}/{{ cierre.total_plazas_aprobadas }}

@@ -111,46 +111,50 @@
         <table class="data-table" repeat="1">
             <thead>
                 <tr>
-                    <th class="th-main th-main-dark" style="width: 8%;">Exp.</th>
-                    <th class="th-main th-main-dark" style="width: 23%;">Nombre y Apellidos</th>
-                    <th class="th-main th-main-blue" style="width: 16%;">Unidad</th>
-                    <th class="th-main th-main-dark" style="width: 21%;">Cargo u Ocupación</th>
-                    <th class="th-main th-main-blue" style="width: 6%;">Sexo</th>
-                    <th class="th-main th-main-blue" style="width: 6%;">Cat.</th>
-                    <th class="th-main th-main-blue" style="width: 8%;">G. Escala</th>
+                    <th class="th-main th-main-dark" style="width: 6%;">Exp.</th>
+                    <th class="th-main th-main-dark" style="width: 19%;">Nombre y Apellidos</th>
+                    <th class="th-main th-main-blue" style="width: 13%;">Unidad</th>
+                    <th class="th-main th-main-blue" style="width: 4%;">Sexo</th>
+                    <th class="th-main th-main-dark" style="width: 18%;">Cargo u Ocupación</th>
+                    <th class="th-main th-main-blue" style="width: 4%;">Cat.</th>
+                    <th class="th-main th-main-blue" style="width: 6%;">G. Escala</th>
                     <th class="th-main th-main-orange" style="width: 8%;">F. Alta</th>
-                    <th class="th-main th-main-orange" style="width: 8%;">T. Restante</th>
+                    <th class="th-main th-main-orange" style="width: 7%;">Duración</th>
+                    <th class="th-main th-main-orange" style="width: 6%;">T. Restante</th>
+                    <th class="th-main th-main-orange" style="width: 8%;">Renovación</th>
                 </tr>
             </thead>
             <tbody>
                 {% for tipo_nombre, tipo_data in datos_agrupados.items %}
                     <tr class="row-tipo">
-                        <td colspan="9">{{ tipo_nombre|upper }} &mdash; total {{ tipo_data.total }}</td>
+                        <td colspan="11">{{ tipo_nombre|upper }} &mdash; total {{ tipo_data.total }}</td>
                     </tr>
                     {% for motivo_nombre, motivo_data in tipo_data.motivos.items %}
                         <tr class="row-motivo">
-                            <td colspan="9">Motivo: {{ motivo_nombre }} &mdash; total {{ motivo_data.total }}</td>
+                            <td colspan="11">Motivo: {{ motivo_nombre }} &mdash; total {{ motivo_data.total }}</td>
                         </tr>
                         {% for f in motivo_data.contratos %}
                         <tr class="row-cargo">
                             <td>{{ f.contrato.no_expediente }}</td>
                             <td class="td-nombre">{{ f.contrato.aspirante_nombre }}</td>
                             <td class="td-nombre">{{ f.unidad }}</td>
-                            <td class="td-nombre">{{ f.contrato.ncargo_descripcion|default:"-" }}</td>
                             <td class="sexo-{{ f.contrato.sexo }}">{{ f.contrato.sexo }}</td>
+                            <td class="td-nombre">{{ f.contrato.ncargo_descripcion|default:"-" }}</td>
                             <td class="bold">{{ f.contrato.cat_ocupacional|slice:":1" }}</td>
                             <td class="bold">{{ f.contrato.grupo_escala_nivel|default:"-" }}</td>
                             <td>{{ f.contrato.fecha_alta|date:"d/m/Y"|default:"-" }}</td>
+                            <td>{{ f.contrato.duracion|default:"0" }}&nbsp;d</td>
                             <td class="bold">{{ f.contrato.dias_restantes|default_if_none:"-" }}</td>
+                            <td>{{ f.contrato.fecha_vencimiento|date:"d/m/Y"|default:"-" }}</td>
                         </tr>
                         {% endfor %}
                     {% endfor %}
                 {% empty %}
-                    <tr class="row-cargo"><td colspan="9">No hay contratos determinados en el alcance de este informe.</td></tr>
+                    <tr class="row-cargo"><td colspan="11">No hay contratos determinados en el alcance de este informe.</td></tr>
                 {% endfor %}
 
                 <tr class="row-total">
-                    <td colspan="7" class="td-nombre">Total de contratos determinados</td>
+                    <td colspan="9" class="td-nombre">Total de contratos determinados</td>
                     <td colspan="2">{{ total_contratos }}</td>
                 </tr>
             </tbody>
@@ -159,49 +163,53 @@
         <table class="data-table" repeat="1">
             <thead>
                 <tr>
-                    <th class="th-main th-main-dark" style="width: 9%;">Exp.</th>
-                    <th class="th-main th-main-dark" style="width: 26%;">Nombre y Apellidos</th>
-                    <th class="th-main th-main-dark" style="width: 25%;">Cargo u Ocupación</th>
-                    <th class="th-main th-main-blue" style="width: 7%;">Sexo</th>
-                    <th class="th-main th-main-blue" style="width: 7%;">Cat.</th>
-                    <th class="th-main th-main-blue" style="width: 9%;">G. Escala</th>
-                    <th class="th-main th-main-orange" style="width: 9%;">F. Alta</th>
-                    <th class="th-main th-main-orange" style="width: 8%;">T. Restante</th>
+                    <th class="th-main th-main-dark" style="width: 6%;">Exp.</th>
+                    <th class="th-main th-main-dark" style="width: 23%;">Nombre y Apellidos</th>
+                    <th class="th-main th-main-blue" style="width: 5%;">Sexo</th>
+                    <th class="th-main th-main-dark" style="width: 24%;">Cargo u Ocupación</th>
+                    <th class="th-main th-main-blue" style="width: 5%;">Cat.</th>
+                    <th class="th-main th-main-blue" style="width: 6%;">G. Escala</th>
+                    <th class="th-main th-main-orange" style="width: 8%;">F. Alta</th>
+                    <th class="th-main th-main-orange" style="width: 7%;">Duración</th>
+                    <th class="th-main th-main-orange" style="width: 7%;">T. Restante</th>
+                    <th class="th-main th-main-orange" style="width: 8%;">Renovación</th>
                 </tr>
             </thead>
             <tbody>
                 {% for tipo_nombre, tipo_data in datos_agrupados.items %}
                     <tr class="row-tipo">
-                        <td colspan="8">{{ tipo_nombre|upper }} &mdash; total {{ tipo_data.total }}</td>
+                        <td colspan="10">{{ tipo_nombre|upper }} &mdash; total {{ tipo_data.total }}</td>
                     </tr>
                     {% for motivo_nombre, motivo_data in tipo_data.motivos.items %}
                         <tr class="row-motivo">
-                            <td colspan="8">Motivo: {{ motivo_nombre }} &mdash; total {{ motivo_data.total }}</td>
+                            <td colspan="10">Motivo: {{ motivo_nombre }} &mdash; total {{ motivo_data.total }}</td>
                         </tr>
                         {% for ueb_nombre, ueb_data in motivo_data.uebs.items %}
                             <tr class="row-unidad">
-                                <td colspan="8">{{ ueb_nombre }} &mdash; {{ ueb_data.contratos|length }}</td>
+                                <td colspan="10">{{ ueb_nombre }} &mdash; {{ ueb_data.contratos|length }}</td>
                             </tr>
                             {% for c in ueb_data.contratos %}
                             <tr class="row-cargo">
                                 <td>{{ c.no_expediente }}</td>
                                 <td class="td-nombre">{{ c.aspirante_nombre }}</td>
-                                <td class="td-nombre">{{ c.ncargo_descripcion|default:"-" }}</td>
                                 <td class="sexo-{{ c.sexo }}">{{ c.sexo }}</td>
+                                <td class="td-nombre">{{ c.ncargo_descripcion|default:"-" }}</td>
                                 <td class="bold">{{ c.cat_ocupacional|slice:":1" }}</td>
                                 <td class="bold">{{ c.grupo_escala_nivel|default:"-" }}</td>
                                 <td>{{ c.fecha_alta|date:"d/m/Y"|default:"-" }}</td>
+                                <td>{{ c.duracion|default:"0" }}&nbsp;d</td>
                                 <td class="bold">{{ c.dias_restantes|default_if_none:"-" }}</td>
+                                <td>{{ c.fecha_vencimiento|date:"d/m/Y"|default:"-" }}</td>
                             </tr>
                             {% endfor %}
                         {% endfor %}
                     {% endfor %}
                 {% empty %}
-                    <tr class="row-cargo"><td colspan="8">No hay contratos determinados en el alcance de este informe.</td></tr>
+                    <tr class="row-cargo"><td colspan="10">No hay contratos determinados en el alcance de este informe.</td></tr>
                 {% endfor %}
 
                 <tr class="row-total">
-                    <td colspan="6" class="td-nombre">Total de contratos determinados</td>
+                    <td colspan="8" class="td-nombre">Total de contratos determinados</td>
                     <td colspan="2">{{ total_contratos }}</td>
                 </tr>
             </tbody>

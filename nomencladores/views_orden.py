@@ -29,6 +29,7 @@ ORDENABLES = {
     'provincia': ('nomencladores.NProvincia', {}, None),
     'municipio': ('nomencladores.NMunicipio', {}, 'provincia_id'),
     'causa': ('nomencladores.NCausaAltaBaja', {}, None),
+    'registro-militar': ('nomencladores.NRegistroMilitar', {}, None),
     'especialidad': ('nomencladores.NEspecialidad', {}, None),
     'nivel-preparacion': ('nomencladores.NNivelPreparacion', {}, None),
     'tipo-contrato': ('nomencladores.NTipoContrato', {}, None),

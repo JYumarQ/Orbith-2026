@@ -20,7 +20,4 @@ urlpatterns = [
     # Acciones que invoca la toolbar del Gestor de Plantilla (responden JSON)
     path('<int:unidad_id>/declarar/', views.declarar, name='declarar_cierre'),
     path('<int:unidad_id>/reabrir/', views.reabrir, name='reabrir_cierre'),
-
-    # Procesamiento manual, solo Administrador
-    path('procesar/', views.procesar, name='procesar_cierres'),
 ]

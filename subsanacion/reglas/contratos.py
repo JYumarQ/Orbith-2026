@@ -340,7 +340,7 @@ class ContratoSinRegistroMilitar(ReglaContratos):
         'El campo es opcional a nivel de base de datos, así que puede quedar vacío '
         'si no se completó al crear el contrato.')
     impacto = (
-        'El registro militar (MTT, Imprescindible, BPD o No Incorporado) es un '
+        'El registro militar (uno de los del nomenclador Registro Militar) es un '
         'dato que se exige en el modelo impreso del contrato y en los informes '
         'que lo agrupan por esta condición.')
     solucion = (
@@ -349,7 +349,7 @@ class ContratoSinRegistroMilitar(ReglaContratos):
 
     def ejecutar(self, contexto):
         filas = (self.base_queryset()
-                 .filter(Q(reg_militar__isnull=True) | Q(reg_militar=''))
+                 .filter(reg_militar__isnull=True)
                  .values(*self.COLUMNAS_BASE)
                  .iterator(chunk_size=TAMANO_LOTE))
 

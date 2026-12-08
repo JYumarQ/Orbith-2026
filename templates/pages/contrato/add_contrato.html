@@ -26,6 +26,7 @@
             <h5 class="modal-title" id="contractModalLabel">Registrar Contrato: {{aspirante.nombre}} {{aspirante.papellido}} {{aspirante.sapellido}}</h5>
         </div>
         <div class="modal-body">
+            {% include 'pages/contrato/partials/aviso_carnet_siglo.html' %}
             <form method="POST" action="{% url 'add_contrato' aspirante.doc_identidad %}" id="contratoForm"
               {% comment %} `data-validacion-visual` activa el ayudante común
                (`static/js/validacion_visual.js`), que se encarga del amarillo y del

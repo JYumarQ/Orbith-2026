@@ -6,9 +6,8 @@ tabla, que es exactamente para lo que existe.
 
 POR QUÉ NO ES UNA DUPLICIDAD DEL AVISO QUE YA HAY
 --------------------------------------------------
-`cierres.servicios.procesar_barrido()` ya envía notificaciones a las unidades
-desactualizadas. Pero es una **acción manual** del Administrador —hay que
-acordarse de pulsar el botón— y una notificación se lee y desaparece.
+El barrido diario de Cierres (`cierres.servicios.barrido_diario`) ya avisa a las
+unidades que no declaran. Pero una notificación se lee y desaparece.
 
 Un hallazgo de Subsanación es otra cosa: persiste hasta que se resuelve, sale en
 el panel sin que nadie lo lance, se puede silenciar con motivo y queda en el
@@ -21,15 +20,13 @@ from .base import HallazgoDetectado, ReglaBase
 
 
 class UnidadSinDeclararElCierre(ReglaBase):
-    """Unidades que se pasaron de plazo sin declarar su cierre mensual.
+    """Unidades que pasaron el día 25 sin declarar el cierre del mes en curso.
 
-    DOS EXCLUSIONES, las mismas que aplica el barrido de avisos:
-
-    * Las Direcciones Principales no declaran: su estado se deriva del de sus
-      hijas, así que reclamarles un cierre sería pedirles algo que
-      estructuralmente no pueden hacer.
-    * Las unidades que nunca declararon no tienen obligación todavía. Una unidad
-      recién creada aparecería como incumplidora desde el primer día.
+    Las Direcciones Principales no declaran (su estado se deriva del de sus
+    hijas) y las unidades sin cargos nunca quedan Desactualizadas
+    (`cierres.servicios.calcular_estado`). Desde el 08-12-2026 todas las demás
+    están obligadas, hayan declarado alguna vez o no. El hallazgo desaparece al
+    declarar o cuando Orbith cierra el mes automáticamente.
     """
 
     codigo = 'CIE-001'
@@ -41,20 +38,18 @@ class UnidadSinDeclararElCierre(ReglaBase):
     modelo = 'strorganizativa.UnidadOrganizativa'
 
     descripcion = (
-        'Busca las unidades organizativas cuyo plazo para declarar el cierre del '
-        'mes ya venció sin que lo declararan.')
+        'Busca las unidades organizativas que pasaron el día 25 sin declarar el '
+        'cierre del mes en curso.')
     causa_probable = (
-        'Nadie de esa unidad entró a declarar dentro de la ventana mensual. El '
-        'aviso del módulo de Cierres solo se envía cuando un Administrador lanza '
-        'el barrido a mano, así que puede pasar desapercibido.')
+        'Nadie de esa unidad entró a declarar entre los días 20 y 25, aunque '
+        'Orbith avisa a sus moderadores.')
     impacto = (
-        'Sin cierre no hay fotografía de ese mes: la unidad queda FUERA de todos '
-        'los informes históricos de ese período, y sus cifras no se pueden '
-        'reconstruir después. El total de la empresa sale incompleto.')
+        'El cierre queda fuera de plazo. Si no se declara antes de que termine el '
+        'mes, Orbith la cierra automáticamente con los datos que tenga, aunque no '
+        'estén al día.')
     solucion = (
-        'Abra el módulo de Cierres y declare la información al día de esa unidad. '
-        'Si el mes ya pasó, declárelo igualmente: es la única forma de que la '
-        'unidad aparezca en los informes de ese período.')
+        'Revise la plantilla de esa unidad y declárela desde el Gestor de '
+        'Plantilla antes de que termine el mes.')
 
     def ejecutar(self, contexto):
         from cierres.models import EstadoUnidad
@@ -62,7 +57,6 @@ class UnidadSinDeclararElCierre(ReglaBase):
         estados = (self.obtener_modelo()._default_manager
                    .select_related('estado_cierre', 'tipo')
                    .filter(estado_cierre__estado=EstadoUnidad.DESACTUALIZADA)
-                   .exclude(estado_cierre__primer_cierre__isnull=True)
                    .exclude(tipo__es_principal=True)
                    .iterator(chunk_size=TAMANO_LOTE))
 
@@ -80,8 +74,8 @@ class UnidadSinDeclararElCierre(ReglaBase):
                 titulo=f'{unidad.descripcion} · sin declarar el cierre de {periodo.etiqueta}',
                 detalle=(
                     f'La unidad no declaró su cierre de {periodo.etiqueta} y el '
-                    f'plazo ya venció, así que queda fuera de los informes '
-                    f'históricos de ese mes.'),
+                    f'plazo ya venció. Si no lo declara antes de fin de mes, '
+                    f'Orbith la cerrará automáticamente.'),
                 # `meses_pendientes` NO entra en `datos`: crece cada mes que pasa y
                 # movería la huella del hallazgo, devolviendo a Pendiente uno ya
                 # silenciado sin que el problema haya cambiado.

@@ -7,7 +7,6 @@ pruebas cubren el "escudo" de `save()`, que es la última línea de defensa para
 cualquier guardado que no pase por el formulario (admin de Django, scripts).
 """
 
-import unittest
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -25,6 +24,13 @@ from nomencladores.models import (NCargo, NGrupoEscala, NImporteGradoCientifico,
                                    NTipoContrato, NTipoUnidadOrganizativa, NTridente)
 from strorganizativa.models import CargoPlantilla, Departamento, UnidadOrganizativa
 from usuarios.models import CustomUser
+
+def _reg_militar(nombre='No Incorporado'):
+    """pk de un valor del Registro Militar: los crea la migración `nomencladores.0016`
+    (antes eran las siglas fijas 'NIN', 'IMP'…)."""
+    from nomencladores.models import NRegistroMilitar
+    return NRegistroMilitar.objects.get(descripcion=nombre).pk
+
 
 
 def _crear_provincia_municipio():
@@ -1604,28 +1610,41 @@ class FechaEfectivaDeFirmaTests(TestCase):
         import re
         return ''.join(re.findall(r'<w:t[^>]*>([^<]*)</w:t>', xml))
 
-    @unittest.skip('Plantillas nuevas de Contrato y Modificación: entran en la 3.10.1, '
-                   'cuando RRHH las mande corregidas (las de la 3.9.2 siguen en uso).')
     def test_contrato_segun_el_procedimiento_nuevo(self):
-        """Procedimiento OC-PH 0503 nuevo (18-11-2026): empresa con domicilio, lugar de
-        trabajo, «persona trabajadora», sin Cuadro y con Trabajador de Confianza."""
+        """Procedimiento OC-PH 0503 que mandó la empresa (30-11-2026): empresa con
+        domicilio, lugar de trabajo, «persona trabajadora», la modalidad como TERCERO
+        b), «período» con tilde y Trabajador de Confianza."""
         texto = self._documento('creacion')
         self.assertIn('DE UNA PARTE: Empresa Eléctrica Camagüey, con domicilio legal en Circunvalación Norte', texto)
         self.assertIn('PRIMERO: El lugar de trabajo donde la persona trabajadora desempeñará sus funciones será: '
                       'Contabilidad, UEB Central', texto)
         self.assertIn('PERSONA TRABAJADORA', texto)
+        self.assertIn('b) La modalidad del trabajo será: Trabajo a Distancia (), Teletrabajo (), '
+                      'Pluriempleo (), Presencial (X) o Semipresencial', texto)
+        self.assertIn('c) La jornada de trabajo será de:', texto)
+        self.assertIn('f) Responsabilidades como usuario de la RED', texto)
+        self.assertIn('la suscripción del nuevo contrato.', texto)
+        self.assertNotIn('nuevo contrato al Empleador', texto)
+        self.assertNotIn('periodo', texto)
         self.assertIn('DECIMOSEXTO', texto)
         self.assertIn('Impuesto sobre Ingresos Personales', texto)
-        self.assertIn('Modalidad de trabajo: Trabajo a Distancia () Teletrabajo () Pluriempleo () Presencial (X)', texto)
         self.assertIn('Trabajador de Confianza', texto)
-        self.assertNotIn('Cuadro', texto)
         self.assertNotIn('{{', texto)
 
-    @unittest.skip('Plantillas nuevas de Contrato y Modificación: entran en la 3.10.1, '
-                   'cuando RRHH las mande corregidas (las de la 3.9.2 siguen en uso).')
+    def test_el_contrato_marca_cuadro(self):
+        """Vuelve «Cuadro ( )» entre las categorías (30-11-2026): Directivo o Ejecutivo."""
+        self.assertIn('Cuadro (  )', self._documento('creacion'))
+        NCargo.objects.filter(pk=self.contrato.cargo.ncargo_id).update(cat_ocupacional='CDI')
+        self.assertIn('Cuadro ( X )', self._documento('creacion'))
+
     def test_modificacion_marca_la_modalidad_del_contrato(self):
-        texto = self._documento('modificacion')
-        self.assertIn('Teletrabajo () Pluriempleo () Presencial (X)', texto)
+        """La Modificación (30-11-2026): «Motivo del cambio» es el texto de la ventana (en
+        una línea) y la modalidad va aparte, con cada interruptor activo del contrato."""
+        texto = self._documento('modificacion', observaciones='Cambio de cargo\r\npor reestructuración')
+        self.assertIn('Motivo del cambio:  Cambio de cargo por reestructuración', texto)
+        self.assertIn('Modalidad del Trabajo será:  Trabajo a Distancia () Teletrabajo () Pluriempleo () '
+                      'Presencial (X)', texto)
+        self.assertIn('El período de pago será Quincenal (', texto)
         CAlta.objects.filter(pk=self.contrato.pk).update(teletrabajo=True, pluriempleo=True)
         texto = self._documento('modificacion')
         self.assertIn('Teletrabajo (X) Pluriempleo (X) Presencial ()', texto)
@@ -1837,7 +1856,7 @@ class AsistenteDeContratacionErroresTests(TestCase):
         unidad = self.cargo_libre.departamento.unidad_organizativa_id
         paso1 = self.client.post(reverse('add_contrato', args=[self.aspirante.doc_identidad]), {
             'no_expediente': '00902', 'fecha_alta_entidad': '2026-10-01', 'fecha_alta': '2026-10-01',
-            'cargo': self.cargo_libre.pk, 'reg_militar': 'NIN', 'tipo_salario': 'FIJ',
+            'cargo': self.cargo_libre.pk, 'reg_militar': _reg_militar(), 'tipo_salario': 'FIJ',
             'unidad': unidad, 'departamento': self.cargo_libre.departamento_id,
             'tipo': self.indeterminado.pk}, **xhr)
         self.assertTrue(paso1.json().get('redirect_to_wizard'), paso1.content[:300])
@@ -1892,7 +1911,7 @@ class ResolucionesEnElAltaInicialTests(TestCase):
         self.client.force_login(self.admin)
         self.datos = {
             'no_expediente': '00911', 'fecha_alta_entidad': '2026-10-01', 'fecha_alta': '2026-10-01',
-            'cargo': self.cargo.pk, 'reg_militar': 'NIN', 'tipo_salario': 'FIJ',
+            'cargo': self.cargo.pk, 'reg_militar': _reg_militar(), 'tipo_salario': 'FIJ',
             'unidad': self.cargo.departamento.unidad_organizativa_id,
             'departamento': self.cargo.departamento_id, 'tipo': self.indeterminado.pk,
             'c_formal': 'on', **extra}
@@ -2127,7 +2146,7 @@ class CronologiaDelHistoricoTests(TestCase):
             'no_expediente': '01401',
             'fecha_alta_entidad': (self.hace_10 - timedelta(days=30)).isoformat(),
             'fecha_alta': self.hace_10.isoformat(), 'cargo': self.cargo.pk,
-            'reg_militar': 'NIN', 'tipo_salario': 'FIJ', 'unidad': unidad,
+            'reg_militar': _reg_militar(), 'tipo_salario': 'FIJ', 'unidad': unidad,
             'departamento': self.cargo.departamento_id, 'tipo': self.tipo.pk}, **self.xhr)
         self.assertTrue(paso1.json().get('redirect_to_wizard'), paso1.content[:300])
         return self.client.post(reverse('finalizar_contrato_wizard', args=[doc]), {
@@ -2480,7 +2499,7 @@ class EdicionBloqueaCamposDelMovimientoTests(TestCase):
             'unidad': self.cargo.departamento.unidad_organizativa_id,
             'departamento': self.cargo.departamento_id, 'tipo_salario': 'DIN',
             'fecha_alta': (hace_un_mes - timedelta(days=5)).isoformat(),
-            'fecha_alta_entidad': hace_un_mes.isoformat(), 'reg_militar': 'NIN', 'duracion': 120,
+            'fecha_alta_entidad': hace_un_mes.isoformat(), 'reg_militar': _reg_militar(), 'duracion': 120,
         }, HTTP_HX_REQUEST='true')
         contrato.refresh_from_db()
         self.assertEqual(contrato.duracion, 120)

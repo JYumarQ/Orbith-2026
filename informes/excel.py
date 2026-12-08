@@ -24,6 +24,7 @@ que el otro escribiera encima de la cabecera.
 """
 import os
 from copy import copy
+from datetime import date
 
 from cierres.constantes import MESES
 from django.conf import settings
@@ -351,11 +352,13 @@ def _poner_logo(hoja, config, ancla='A1'):
     Un fichero de imagen que falte o este corrupto NO puede tumbar la exportacion
     entera: el informe sin logo sigue sirviendo, y el fallo se ve como un hueco.
     """
-    if not (config and getattr(config, 'logo', None)):
+    from configuracion.models import ruta_del_logo
+    ruta = ruta_del_logo(config)          # el de Parámetros, o el de respaldo
+    if not ruta:
         return False
     try:
         from openpyxl.drawing.image import Image
-        imagen = Image(config.logo.path)
+        imagen = Image(ruta)
         proporcion = (imagen.width / imagen.height) if imagen.height else 1
         imagen.height = ALTO_DEL_LOGO
         imagen.width = int(ALTO_DEL_LOGO * proporcion)
@@ -404,6 +407,11 @@ def _escribir_portada(hoja, context, periodo, titulo='Altas y Bajas del Mes',
         ('Exportado por', context.get('cab_exportado_por') or '—'),
         ('Generado', context.get('fecha_generacion') or '—'),
     ]
+    # Mismo aviso que en pantalla y en PDF/Word (08-12-2026).
+    from .fuentes import texto_sin_cierre
+    aviso = texto_sin_cierre(context)
+    if aviso:
+        datos.append(('Atención', aviso))
     # Cada informe pasa las suyas; «Altas y Bajas» las tiene fijas por historia.
     if cifras is None:
         cifras = [
@@ -702,6 +710,9 @@ class LibroDeInforme:
         for columna, valor in enumerate(valores, start=1):
             celda = hoja.cell(row=numero, column=columna)
             celda.value = valor
+            if isinstance(valor, date):
+                # Fecha de verdad (se ordena y se filtra como fecha), vista a la cubana.
+                celda.number_format = 'DD/MM/YYYY'
             celda.font = Font(name='Calibri', size=tamano, bold=negrita,
                               color=color)
             celda.border = REJILLA

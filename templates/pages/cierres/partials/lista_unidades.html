@@ -23,20 +23,17 @@
         </td>
 
         <td class="text-center">
-            {% if fila.estado and not fila.estado.nunca_declarada %}
+            {% if fila.unidad.tipo.es_principal %}
+                {# Las Principales no declaran: su plantilla vive en sus subunidades. #}
+                <span class="inf-estado inf-estado--neutro">No declara</span>
+            {% elif not fila.tiene_cargos %}
+                <span class="inf-estado inf-estado--neutro">Sin cargos</span>
+            {% elif fila.estado %}
                 <span class="badge {{ fila.estado.color_badge }}">
                     {{ fila.estado.get_estado_display }}
                 </span>
-                {% if fila.estado.meses_pendientes > 1 %}
-                    <small class="d-block text-orange-500 fw-bold mt-1">
-                        Arrastra {{ fila.estado.meses_pendientes }} meses
-                    </small>
-                {% endif %}
             {% else %}
-                {% comment %} Sin primera declaración no hay incumplimiento: no se le
-                   puede reclamar ningún mes anterior (regla 4).
-                {% endcomment %}
-                <span class="inf-estado inf-estado--neutro">Nunca declarada</span>
+                <span class="inf-estado inf-estado--neutro">—</span>
             {% endif %}
         </td>
 
@@ -45,7 +42,9 @@
                 <span class="fw-bold text-slate-700">{{ fila.ultimo_cierre.periodo.etiqueta }}</span>
                 <small class="d-block text-slate-400">
                     {{ fila.ultimo_cierre.fecha_declaracion|date:"d/m/Y" }} ·
-                    {% if fila.ultimo_cierre.en_plazo %}
+                    {% if fila.ultimo_cierre.automatico %}
+                        <span class="text-danger fw-bold">{{ fila.ultimo_cierre.estado_plazo }}</span>
+                    {% elif fila.ultimo_cierre.en_plazo %}
                         <span class="text-emerald-600 fw-bold">En plazo</span>
                     {% else %}
                         <span class="text-orange-500 fw-bold">Fuera de plazo</span>
@@ -57,8 +56,8 @@
         </td>
 
         <td class="text-center">
-            {% if fila.calculo.periodo_pendiente %}
-                <span class="fw-bold text-slate-700">{{ fila.calculo.periodo_pendiente.etiqueta }}</span>
+            {% if fila.tiene_cargos and fila.estado.periodo_pendiente %}
+                <span class="fw-bold text-slate-700">{{ fila.estado.periodo_pendiente.etiqueta }}</span>
             {% else %}
                 <span class="text-slate-400">—</span>
             {% endif %}

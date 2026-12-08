@@ -17,7 +17,8 @@ from datetime import date
 from .constantes import (COLOR_AZUL, COLOR_NARANJA, COLOR_ROJO, COLOR_SIN_HIJAS,
                          COLOR_VERDE)
 from .models import CierreUnidad
-from .periodos import Periodo, color_por_calendario, en_ventana, periodo_de, periodo_declarable
+from .periodos import (Periodo, color_por_calendario, en_plazo_ordinario, periodo_actualizable,
+                       periodo_de, periodo_declarable)
 from .permisos import es_principal, puede_declarar
 
 # Para agregar el color de un padre a partir de sus hijas: el peor gana.
@@ -41,16 +42,16 @@ _CLASE_POR_COLOR = {
 # explícito para no sugerir que el padre mismo declaró algo.
 _ETIQUETA_POR_COLOR = {
     COLOR_VERDE: 'Actualizada para el cierre actual',
-    COLOR_AZUL: 'Al día — el período de actualización aún no ha comenzado',
-    COLOR_NARANJA: 'Período de actualización abierto — pendiente de declarar',
-    COLOR_ROJO: 'Desactualizada o nunca declarada',
-    COLOR_SIN_HIJAS: 'Sin subunidades todavía',
+    COLOR_AZUL: 'Al día — el plazo de este mes empieza el día 20',
+    COLOR_NARANJA: 'En plazo (días 20 a 25) — pendiente de declarar',
+    COLOR_ROJO: 'Atrasada — pasó el día 25 sin declarar; a fin de mes la cierra Orbith',
+    COLOR_SIN_HIJAS: 'Sin cargos: no tiene nada que declarar',
 }
 _ETIQUETA_PADRE_POR_COLOR = {
     COLOR_VERDE: 'Todas sus subunidades están actualizadas',
     COLOR_AZUL: 'Sus subunidades están al día, ninguna ha entrado en período de actualización',
     COLOR_NARANJA: 'Alguna subunidad tiene el período de actualización abierto sin declarar',
-    COLOR_ROJO: 'Alguna subunidad está desactualizada o nunca ha declarado',
+    COLOR_ROJO: 'Alguna subunidad pasó el día 25 sin declarar',
     COLOR_SIN_HIJAS: 'Sin subunidades todavía',
 }
 
@@ -102,14 +103,30 @@ def acciones_por_unidad(unidades, usuario, hoy=None):
     if not ids:
         return {}
 
+    from strorganizativa.models import CargoPlantilla
+
     ultimos = _ultimos_periodos(ids)
     actual = periodo_de(hoy)
     con_cierre_actual = set(
         CierreUnidad.objects
         .filter(unidad_id__in=ids, anno=actual.anno, mes=actual.mes)
         .values_list('unidad_id', flat=True))
+    con_cargos = set(
+        CargoPlantilla.objects
+        .filter(departamento__unidad_organizativa_id__in=ids)
+        .values_list('departamento__unidad_organizativa_id', flat=True))
 
-    ventana_abierta = en_ventana(hoy)
+    # Días 1 a 3: los cierres automáticos del mes anterior se pueden actualizar.
+    anterior = periodo_actualizable(hoy)
+    automaticos_anteriores = set()
+    if anterior is not None:
+        automaticos_anteriores = set(
+            CierreUnidad.objects
+            .filter(unidad_id__in=ids, anno=anterior.anno, mes=anterior.mes,
+                    automatico=True)
+            .values_list('unidad_id', flat=True))
+
+    plazo_ordinario = en_plazo_ordinario(hoy)
     acciones = {}
     padres_pendientes = []
 
@@ -125,6 +142,7 @@ def acciones_por_unidad(unidades, usuario, hoy=None):
                 'puede_reabrir': False,
                 'periodo_declarable': None,
                 'etiqueta_declarable': '',
+                'actualizar': False,
                 'ultimo_cerrado': None,
                 'color': None,          # placeholder, se resuelve abajo
                 'color_badge': None,
@@ -134,16 +152,22 @@ def acciones_por_unidad(unidades, usuario, hoy=None):
 
         autorizado = puede_declarar(usuario, unidad)
         ultimo_cerrado = ultimos.get(unidad.pk)
-        declarable = periodo_declarable(ultimo_cerrado, hoy)
+        tiene_cargos = unidad.pk in con_cargos
+        declarable = periodo_declarable(ultimo_cerrado, hoy) if tiene_cargos else None
+        actualizar = unidad.pk in automaticos_anteriores
+        if actualizar:
+            declarable = anterior
         tiene_cierre_actual = unidad.pk in con_cierre_actual
-        color = color_por_calendario(ultimo_cerrado, hoy)
+        color = color_por_calendario(ultimo_cerrado, hoy) if tiene_cargos else COLOR_SIN_HIJAS
 
         acciones[unidad.pk] = {
             'autorizado': autorizado,
             'puede_declarar': autorizado and declarable is not None,
-            'puede_reabrir': autorizado and tiene_cierre_actual and ventana_abierta,
+            'puede_reabrir': autorizado and tiene_cierre_actual and plazo_ordinario,
             'periodo_declarable': declarable,
             'etiqueta_declarable': declarable.etiqueta if declarable else '',
+            # Días 1 a 3: «Declarar» actualiza el cierre automático del mes anterior.
+            'actualizar': autorizado and actualizar,
             'ultimo_cerrado': ultimo_cerrado,
             'color': color,
             'color_badge': _CLASE_POR_COLOR[color],

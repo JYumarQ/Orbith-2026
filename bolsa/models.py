@@ -136,24 +136,12 @@ class Aspirante(Contacto):
     def _calcular_fecha_nacimiento(doc_identidad):
         """
         Extrae la fecha de nacimiento del Carnet de Identidad cubano.
-        El 7º dígito indica el siglo de nacimiento sin ambigüedad:
-          0-5 -> 1900-1999
-          6-8 -> 2000-2099
-        (El carné siempre es cubano; no se contempla el caso 9=extranjero).
+        El 7º dígito indica el siglo: 0-5 -> 1900-1999, 6-8 -> 2000-2099. Si el
+        siglo que marca da una fecha imposible (futura, o 9 = siglo XIX) se toma el
+        XX: ver `bolsa.carnet.leer_carnet` (23-11-2026), que es la única lectura.
         """
-        ci = (doc_identidad or "").strip()
-        if len(ci) < 7 or not ci[:7].isdigit():
-            return None
-
-        yy, mm, dd = int(ci[0:2]), int(ci[2:4]), int(ci[4:6])
-        digito_siglo = int(ci[6])
-
-        century = 1900 if digito_siglo <= 5 else 2000
-
-        try:
-            return date(century + yy, mm, dd)
-        except ValueError:
-            return None
+        from .carnet import leer_carnet
+        return leer_carnet(doc_identidad).fecha_nacimiento
 
     @staticmethod
     def _normalizar_serie_ci(serie):
@@ -240,6 +228,23 @@ class Aspirante(Contacto):
         return hoy.year - self.fecha_nacimiento.year - (
             (hoy.month, hoy.day) < (self.fecha_nacimiento.month, self.fecha_nacimiento.day)
         )
+
+    @property
+    def aviso_siglo_carnet(self):
+        """Aviso del dígito del siglo para los formularios: `{'texto', 'comprobado'}`,
+        o None si el carnet cuadra. Ver `bolsa.carnet`."""
+        from .carnet import carne_comprobado, leer_carnet, texto_siglo_no_cuadra
+        lectura = leer_carnet(self.doc_identidad)
+        if not lectura.siglo_no_cuadra:
+            return None
+        comprobado = carne_comprobado(self.pk, self.doc_identidad)
+        return {'texto': texto_siglo_no_cuadra(lectura, comprobado), 'comprobado': comprobado}
+
+    @property
+    def aviso_edad_rara(self):
+        """Aviso naranja del formulario si la edad sale menor de 18 o mayor de 75."""
+        from .carnet import texto_edad_rara
+        return texto_edad_rara(self.get_edad)
 
     @staticmethod
     def _proximo_aniversario(fecha_base, hoy, anios):

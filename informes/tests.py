@@ -202,6 +202,63 @@ class FuenteHistorica(BaseInformes):
 class UnidadesSinCierre(BaseInformes):
     """La regla decidida al planificar: excluir y avisar, nunca mezclar períodos."""
 
+    def setUp(self):
+        super().setUp()
+        # Las unidades ya existían en agosto (si no, no se echan en falta).
+        from datetime import datetime
+        from django.utils import timezone
+        UnidadOrganizativa.objects.update(created_at=timezone.make_aware(datetime(2026, 1, 1)))
+
+    def _solo_cierra_una(self):
+        servicios_cierres.declarar_actualizada(self.unidad, self.admin, hoy=date(2026, 7, 22))
+        servicios_cierres.declarar_actualizada(self.otra_unidad, self.admin, hoy=date(2026, 7, 22))
+        servicios_cierres.declarar_actualizada(self.unidad, self.admin, hoy=EN_VENTANA)
+
+    def test_el_pdf_lleva_el_aviso(self):
+        from unittest import mock
+        self._solo_cierra_una()
+        capturado = {}
+
+        def falso_pdf(html, dest):
+            capturado['html'] = html
+            return mock.Mock(err=0)
+
+        with mock.patch('informes.views.pisa.CreatePDF', side_effect=falso_pdf):
+            respuesta = self.client.get(reverse('exportar_consolidado_pdf'),
+                                        {'fuente': 'cierre', 'periodo': '2026-08'})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn('no incluye 1 unidad(es)', capturado['html'])
+        self.assertIn('UEB Norte', capturado['html'])
+
+    def test_el_word_lleva_el_aviso(self):
+        import io
+        from docx import Document
+        self._solo_cierra_una()
+        respuesta = self.client.get(reverse('exportar_consolidado_word'),
+                                    {'fuente': 'cierre', 'periodo': '2026-08'})
+        self.assertEqual(respuesta.status_code, 200)
+        texto = '\n'.join(p.text for p in Document(io.BytesIO(respuesta.content)).paragraphs)
+        self.assertIn('no incluye 1 unidad(es)', texto)
+        self.assertIn('UEB Norte', texto)
+
+    def test_el_excel_lleva_el_aviso(self):
+        import io
+        from openpyxl import load_workbook
+        self._solo_cierra_una()
+        respuesta = self.client.get(reverse('exportar_consolidado_excel'),
+                                    {'fuente': 'cierre', 'periodo': '2026-08'})
+        self.assertEqual(respuesta.status_code, 200)
+        portada = load_workbook(io.BytesIO(respuesta.content))['Portada']
+        valores = ' '.join(str(c.value) for fila in portada.iter_rows() for c in fila if c.value)
+        self.assertIn('no incluye 1 unidad(es)', valores)
+
+    def test_con_datos_actuales_no_hay_aviso_en_el_word(self):
+        import io
+        from docx import Document
+        respuesta = self.client.get(reverse('exportar_consolidado_word'))
+        texto = '\n'.join(p.text for p in Document(io.BytesIO(respuesta.content)).paragraphs)
+        self.assertNotIn('no incluye', texto)
+
     def test_se_avisa_de_la_unidad_que_no_cerro(self):
         servicios_cierres.declarar_actualizada(self.unidad, self.admin, hoy=date(2026, 7, 22))
         servicios_cierres.declarar_actualizada(self.otra_unidad, self.admin, hoy=date(2026, 7, 22))
@@ -1177,6 +1234,49 @@ class ModoDeAgrupacionMotivos(BaseInformes):
                 self.assertEqual(pdf.status_code, 200)
                 self.assertEqual(pdf['Content-Type'], 'application/pdf')
 
+    def test_pdf_word_y_excel_llevan_las_columnas_de_la_pantalla(self):
+        """Queja de la empresa (08-12-2026): al PDF le faltaba la Renovación. Las
+        tres salidas llevan ahora Duración, T. Restante y Renovación."""
+        import io
+        import re
+        import zipfile
+        from unittest import mock
+
+        from openpyxl import load_workbook
+
+        for modo in ('desglosado', 'consolidado'):
+            with self.subTest(modo=modo):
+                with mock.patch('informes.views.pisa.CreatePDF') as crear:
+                    crear.return_value.err = 0
+                    self.client.get(reverse('exportar_motivos_pdf'), {'agrupar': modo})
+                html = crear.call_args.args[0]
+
+                word = self.client.get(reverse('exportar_motivos_word'), {'agrupar': modo})
+                xml = zipfile.ZipFile(io.BytesIO(word.content)).read('word/document.xml').decode('utf-8')
+                texto_word = ''.join(re.findall(r'<w:t[^>]*>([^<]*)</w:t>', xml))
+
+                excel = self.client.get(reverse('exportar_motivos_excel'), {'agrupar': modo})
+                hoja = load_workbook(io.BytesIO(excel.content))['Contratos Determinados']
+                cabecera = [c.value for c in hoja[4]]
+
+                for columna in ('F. Alta', 'Duración', 'T. Restante', 'Renovación'):
+                    self.assertIn(columna, html)
+                    self.assertIn(columna, texto_word)
+                    self.assertTrue(any(columna in (c or '') for c in cabecera), columna)
+                self.assertNotIn('{{', texto_word)
+
+    def test_el_word_sale_aunque_falte_el_fichero_del_logo(self):
+        """Error del servidor (03-12-2026): el logo de Parámetros no estaba en el disco
+        y TODOS los Word de los informes daban error 500. Ahora salen sin logo."""
+        from configuracion.models import Configuracion
+
+        config = Configuracion.objects.first() or Configuracion.objects.create(
+            nombre_empresa='Empresa Eléctrica Camagüey')
+        Configuracion.objects.filter(pk=config.pk).update(logo='img/empr/no_existe.png')
+        word = self.client.get(reverse('exportar_motivos_word'))
+        self.assertEqual(word.status_code, 200)
+        self.assertTrue(word.content.startswith(b'PK'))
+
 
 class RegistroDiarioExportaYPlan(BaseInformes):
     """El Registro Diario: sus cifras del plan y sus dos exportaciones.
@@ -1497,6 +1597,14 @@ class ExportacionesAExcel(BaseInformes):
             no_expediente = '00777'
             aspirante_nombre = 'Ana Pérez'
             sexo = 'F'
+            # Las columnas que el Excel lleva desde el 08-12-2026, como la pantalla.
+            ncargo_descripcion = 'Especialista'
+            cat_ocupacional = 'TEC'
+            grupo_escala_nivel = 'XV'
+            fecha_alta = date(2026, 9, 1)
+            duracion = 180
+            dias_restantes = 82
+            fecha_vencimiento = date(2027, 2, 28)
 
         contrato = ContratoFalso()
         agrupados = {
@@ -1816,6 +1924,29 @@ class ConsolidadoInteractivo(BaseInformes):
     def test_una_columna_desconocida_no_rompe(self):
         respuesta = self.client.get(reverse('informe_consolidado_detalle'), {'columna': 'x'})
         self.assertEqual(respuesta.status_code, 400)
+
+    def test_pdf_y_word_sin_el_resumen_repetido(self):
+        """Queja de la empresa (08-12-2026): el «Resumen» de abajo repetía las cifras de
+        las tarjetas de arriba y se pasaba solo a una segunda hoja. Ya no lo llevan."""
+        import io
+        import re
+        import zipfile
+        from unittest import mock
+
+        with mock.patch('informes.views.pisa.CreatePDF') as crear:
+            crear.return_value.err = 0
+            self.client.get(reverse('exportar_consolidado_pdf'))
+        html = crear.call_args.args[0]
+        self.assertIn('Total de trabajadores', html)       # las tarjetas de arriba siguen
+        self.assertNotIn('Plazas vacantes', html)
+        self.assertNotIn('burbujas-title">Resumen', html)
+
+        word = self.client.get(reverse('exportar_consolidado_word'))
+        xml = zipfile.ZipFile(io.BytesIO(word.content)).read('word/document.xml').decode('utf-8')
+        texto = ''.join(re.findall(r'<w:t[^>]*>([^<]*)</w:t>', xml))
+        self.assertIn('Plantilla aprobada', texto)
+        self.assertNotIn('Plazas vacantes', texto)
+        self.assertNotIn('De ellos, mujeres', texto)
 
 
 class TrabajadoresUEBInteractivo(BaseInformes):

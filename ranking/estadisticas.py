@@ -21,7 +21,7 @@ from collections import defaultdict
 from datetime import datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 
@@ -247,37 +247,39 @@ def datos_pagina(anno, mes, hoy=None):
 # Unidades sin cierre en plazo
 # ----------------------------------------------------------------------
 def unidades_sin_cierre_en_plazo(anno, mes, hoy=None):
-    """Unidades que no declararon el cierre del mes o lo declararon fuera de
-    plazo. Del mes en curso solo a partir del día siguiente al fin del plazo.
+    """Unidades que no declararon el cierre del mes, lo declararon fuera de plazo
+    o lo cerró Orbith automáticamente. Del mes en curso solo a partir del día
+    siguiente al fin del plazo.
 
-    Solo las que ya tenían obligación: hicieron su primera declaración en ese
-    mes o antes (mismo criterio que `cierres.servicios.unidades_sin_cierre`).
-    Las Direcciones Principales no declaran.
+    Las que debían declarar: mismo criterio que
+    `cierres.servicios.unidades_sin_cierre` (no Principales, que ya existían, con
+    cargos o que ya habían declarado alguna vez). El recordatorio solo se ofrece
+    para el mes en curso: los anteriores ya no se pueden declarar (los cierra
+    Orbith sola, 08-12-2026).
     """
     from cierres.constantes import DIA_FIN_VENTANA
     from cierres.models import CierreUnidad
-    from cierres.permisos import es_principal
-    from strorganizativa.models import UnidadOrganizativa
+    from cierres.periodos import Periodo
+    from cierres.servicios import unidades_sin_cierre_objetos
 
     hoy = hoy or timezone.localdate()
-    if (anno, mes) == (hoy.year, hoy.month) and hoy.day <= DIA_FIN_VENTANA:
+    es_actual = (anno, mes) == (hoy.year, hoy.month)
+    if es_actual and hoy.day <= DIA_FIN_VENTANA:
         return []
 
-    cierres = {c.unidad_id: c for c in CierreUnidad.objects.filter(anno=anno, mes=mes)}
-    primeros = {}
-    for fila in CierreUnidad.objects.values('unidad_id', 'anno', 'mes').order_by('anno', 'mes'):
-        primeros.setdefault(fila['unidad_id'], (fila['anno'], fila['mes']))
-
     resultado = []
-    for unidad in UnidadOrganizativa.objects.select_related('tipo').order_by('descripcion'):
-        if es_principal(unidad) or unidad.pk not in primeros or primeros[unidad.pk] > (anno, mes):
-            continue
-        cierre = cierres.get(unidad.pk)
-        if cierre is None:
-            resultado.append({'unidad': unidad, 'estado': 'Sin declarar', 'puede_recordar': True})
-        elif not cierre.en_plazo:
-            resultado.append({'unidad': unidad, 'estado': 'Declarada fuera de plazo', 'puede_recordar': False})
-    return resultado
+    for cierre in (CierreUnidad.objects.filter(anno=anno, mes=mes)
+                   .select_related('unidad')
+                   .filter(Q(en_plazo=False) | Q(automatico=True))):
+        resultado.append({'unidad': cierre.unidad,
+                          'estado': ('Cierre automático' if cierre.automatico
+                                     else 'Declarada fuera de plazo'),
+                          'puede_recordar': False})
+
+    for unidad in unidades_sin_cierre_objetos(Periodo(anno, mes)):
+        resultado.append({'unidad': unidad, 'estado': 'Sin declarar',
+                          'puede_recordar': es_actual})
+    return sorted(resultado, key=lambda f: f['unidad'].descripcion)
 
 
 # ----------------------------------------------------------------------

@@ -65,7 +65,8 @@
                        servidor por el mismo fetch que valida el duplicado. {% endcomment %}
                     <div class="col-md-2">
                         <label for="edad_calculada">Edad:</label>
-                        <input type="text" id="edad_calculada" class="form-control"
+                        <input type="text" id="edad_calculada"
+                               class="form-control{% if object.aviso_siglo_carnet and not object.aviso_siglo_carnet.comprobado %} edad-siglo-no-cuadra{% endif %}"
                                value="{% if object.get_edad is not None %}{{ object.get_edad }} años{% else %}—{% endif %}"
                                readonly tabindex="-1"
                                title="Calculada a partir del carnet de identidad. No se guarda: se actualiza sola.">
@@ -78,6 +79,8 @@
                             <i class="fas fa-exclamation-triangle"></i> No coincide CI.
                         </small>
                     </div>
+
+                    {% include 'pages/aspirante/partials/avisos_edad.html' with aviso=object.aviso_siglo_carnet rara=object.aviso_edad_rara %}
                     <div class="col-md-4">
                         {{ form.nombre.label_tag }}  
                         {{ form.nombre }}

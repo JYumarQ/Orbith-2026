@@ -77,6 +77,7 @@ OrbithFormularioAspirante.iniciar = function (opciones) {
   var sexInput = formulario.querySelector('#id_sexo');
   var edadOutput = formulario.querySelector('#edad_calculada');
   var warningSexo = formulario.querySelector('#warning_sexo');
+  var avisosEdad = formulario.querySelector('#avisos_edad');
 
   // ---------------------------------------------------------------------------
   // Consultas al servidor
@@ -300,6 +301,27 @@ OrbithFormularioAspirante.iniciar = function (opciones) {
       ' (deducido del carnet). La edad no se guarda: se actualiza sola.';
   }
 
+  /* Avisos de la edad (23-11-2026, `bolsa/carnet.py`): los textos los da el servidor.
+   * Rojo si el 7º dígito del carnet (el siglo) no cuadra con el año —gris si RRHH ya
+   * comprobó el carné físico— y naranja si la edad sale rara. Ninguno bloquea Guardar. */
+  function pintarAvisosEdad(data) {
+    if (!avisosEdad) return;
+    var siglo = avisosEdad.querySelector('#aviso_siglo_carnet');
+    var rara = avisosEdad.querySelector('#aviso_edad_rara');
+    var textoSiglo = (data && data.aviso_siglo) || '';
+    var textoRara = (data && data.aviso_edad_rara) || '';
+    var comprobado = !!(data && data.siglo_comprobado);
+
+    siglo.querySelector('span').textContent = textoSiglo;
+    siglo.classList.toggle('d-none', !textoSiglo);
+    siglo.classList.toggle('alert-danger', !comprobado);
+    siglo.classList.toggle('alert-secondary', comprobado);
+    rara.querySelector('span').textContent = textoRara;
+    rara.classList.toggle('d-none', !textoRara);
+    avisosEdad.classList.toggle('d-none', !textoSiglo && !textoRara);
+    if (edadOutput) edadOutput.classList.toggle('edad-siglo-no-cuadra', !!textoSiglo && !comprobado);
+  }
+
   // ---------------------------------------------------------------------------
   // Carnet de identidad: longitud, sexo, edad y duplicado
   // ---------------------------------------------------------------------------
@@ -336,6 +358,7 @@ OrbithFormularioAspirante.iniciar = function (opciones) {
         marcarError(ciInput, '#error_ci_len', true);
         if (warningSexo) warningSexo.classList.add('d-none');
         pintarEdad(null, '');
+        pintarAvisosEdad(null);
         return;
       }
 
@@ -345,6 +368,7 @@ OrbithFormularioAspirante.iniciar = function (opciones) {
       // registrado y qué edad codifica.
       consultar('ci', { doc_identidad: val }, function (data) {
         pintarEdad(data.edad, data.fecha_nacimiento);
+        pintarAvisosEdad(data);
 
         if (data.ci_existe) {
           marcarError(ciInput, '#error_ci_exist', true, data.ci_error_msg);

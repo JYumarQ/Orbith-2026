@@ -534,19 +534,33 @@ class UnidadesSinCierreTests(TestCase):
         cierre(self.al_dia, *self.anterior, True)
         cierre(self.tarde, *self.anterior, False)
         cierre(self.nueva, hoy.year, hoy.month, True)  # su obligación empieza este mes
+        # Las unidades existían antes del mes que se consulta.
+        UnidadOrganizativa.objects.update(created_at=timezone.now().replace(year=hoy.year - 1))
 
     def test_sin_cierre_o_fuera_de_plazo(self):
         from .estadisticas import unidades_sin_cierre_en_plazo
         resultado = {u['unidad'].descripcion: u for u in unidades_sin_cierre_en_plazo(*self.anterior)}
         self.assertEqual(set(resultado), {'UEB Tarde', 'UEB Sin declarar'})
-        self.assertTrue(resultado['UEB Sin declarar']['puede_recordar'])
+        # Un mes pasado ya no se puede declarar (lo cierra Orbith): no hay a quién recordar.
+        self.assertFalse(resultado['UEB Sin declarar']['puede_recordar'])
         self.assertFalse(resultado['UEB Tarde']['puede_recordar'])
+
+    def test_el_cierre_automatico_sale_como_tal(self):
+        from cierres.models import CierreUnidad
+        from .estadisticas import unidades_sin_cierre_en_plazo
+        CierreUnidad.objects.filter(unidad=self.tarde, anno=self.anterior[0],
+                                    mes=self.anterior[1]).update(automatico=True)
+        resultado = {u['unidad'].descripcion: u for u in unidades_sin_cierre_en_plazo(*self.anterior)}
+        self.assertEqual(resultado['UEB Tarde']['estado'], 'Cierre automático')
 
     def test_mes_en_curso_solo_tras_el_plazo(self):
         from .estadisticas import unidades_sin_cierre_en_plazo
         anno, mes = self.anterior
         self.assertEqual(unidades_sin_cierre_en_plazo(anno, mes, hoy=date(anno, mes, 25)), [])
-        self.assertTrue(unidades_sin_cierre_en_plazo(anno, mes, hoy=date(anno, mes, 26)))
+        tras_el_plazo = {u['unidad'].descripcion: u
+                         for u in unidades_sin_cierre_en_plazo(anno, mes, hoy=date(anno, mes, 26))}
+        # En el mes en curso todavía puede declarar: ahí sí se ofrece el recordatorio.
+        self.assertTrue(tras_el_plazo['UEB Sin declarar']['puede_recordar'])
 
     def test_enviar_recordatorio(self):
         from notificaciones.models import Notificacion

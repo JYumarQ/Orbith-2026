@@ -763,15 +763,27 @@
         // esta unidad no puede declararse ahora (fuera de plazo, ya declarada, o
         // no es del moderador), el botón queda deshabilitado.
         if (type === 'unit') {
+            // Días 1 a 3: si Orbith cerró automáticamente el mes anterior, este
+            // mismo botón lo ACTUALIZA con la situación de hoy (08-12-2026).
+            const actualizar = data.actualizarCierre === 'true';
             _configurarBotonCierre(
                 'btn-declarar-unit', data.urlDeclarar, data.puedeDeclarar === 'true',
-                `¿Declarar "${data.desc}" actualizada para el cierre de ${data.periodoDeclarable}?\n\n` +
-                `Se generará la fotografía de ese mes. Los cambios que haga una vez cerrado el plazo pertenecerán al mes siguiente.`);
+                actualizar
+                    ? `Orbith ya cerró automáticamente "${data.desc}" el último día de ${data.periodoDeclarable}, ` +
+                      `porque la unidad no lo declaró a tiempo.\n\n` +
+                      `¿Actualizar ese cierre con la situación de HOY? Los cambios que ya haya hecho este mes ` +
+                      `también entrarán en ${data.periodoDeclarable}. Puede hacerlo hasta el día 3.`
+                    : `¿Declarar "${data.desc}" actualizada para el cierre de ${data.periodoDeclarable}?\n\n` +
+                      `Se generará la fotografía de ese mes. Del día 20 al 25 queda en plazo; después, fuera de plazo.`);
+            const btnDeclarar = document.getElementById('btn-declarar-unit');
+            if (btnDeclarar) {
+                btnDeclarar.title = actualizar ? 'Actualizar el cierre automático' : 'Declarar actualizada';
+            }
 
             _configurarBotonCierre(
                 'btn-reabrir-unit', data.urlReabrir, data.puedeReabrir === 'true',
                 `¿Volver "${data.desc}" a Pendiente?\n\n` +
-                `Se descartará la fotografía ya declarada y deberá volver a declarar antes de que termine el plazo.`);
+                `Se descartará la fotografía ya declarada y deberá volver a declarar. Solo se puede reabrir hasta el día 25.`);
         }
     }
 

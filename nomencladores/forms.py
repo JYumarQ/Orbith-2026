@@ -2,7 +2,7 @@ from django import forms
 from django.forms import widgets
 from .models import (NCargo, NGrupoEscala, NRol, NTridente, NTipoUnidadOrganizativa,
                      NTipoFamilia, NFamiliaCargo, NImporteGradoCientifico,
-                     NPagoAdicional)
+                     NPagoAdicional, NRegistroMilitar)
 from django.db.models import Count
 from django.urls import reverse_lazy
 
@@ -140,6 +140,23 @@ class NImporteGradoCientificoForm(forms.ModelForm):
                 'class': 'form-control', 'step': '0.01', 'min': '0',
                 'placeholder': '0.00'}),
         }
+
+
+class NRegistroMilitarForm(forms.ModelForm):
+    """Un valor del Registro Militar (08-12-2026). Los repetidos los rechaza el modelo
+    (`SinRepetidos`): da igual mayúsculas, acentos o espacios."""
+
+    class Meta:
+        model = NRegistroMilitar
+        fields = ('descripcion',)
+        labels = {'descripcion': 'Nombre'}
+        widgets = {
+            'descripcion': forms.TextInput(attrs={
+                'class': 'form-control', 'maxlength': 50, 'placeholder': 'Ej.: Imprescindible'}),
+        }
+
+    def clean_descripcion(self):
+        return ' '.join((self.cleaned_data.get('descripcion') or '').split())
 
 
 class NPagoAdicionalForm(forms.ModelForm):

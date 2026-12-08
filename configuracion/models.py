@@ -98,4 +98,35 @@ class Configuracion(Base):
             raise ValueError('Ya existe una configuracion')
         super().save(*args, **kwargs)
 
+    @property
+    def ruta_logo(self):
+        """Ruta en disco del logo de los documentos. Ver `ruta_del_logo`."""
+        return ruta_del_logo(self)
+
+
+#: Logo de respaldo: el de la UNE que viaja dentro de Orbith (static/), así que no
+#: se pierde al actualizar. Se usa solo si en Parámetros Generales no hay logo o su
+#: fichero falta en el disco (pasó en el servidor en diciembre de 2026).
+LOGO_DE_RESPALDO = 'img/logo_une.png'
+
+
+def ruta_del_logo(config):
+    """Ruta en disco del logo de PDF, Word y Excel (08-12-2026).
+
+    Manda el que el Administrador sube en Parámetros Generales. Si no hay ninguno,
+    o su fichero no está en el disco, el de respaldo. Vacío solo si tampoco está ese.
+    """
+    import os
+
+    from django.contrib.staticfiles import finders
+
+    if config is not None and config.logo:
+        try:
+            ruta = config.logo.path
+        except Exception:
+            ruta = ''
+        if ruta and os.path.isfile(ruta):
+            return ruta
+    return finders.find(LOGO_DE_RESPALDO) or ''
+
     

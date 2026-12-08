@@ -753,6 +753,27 @@ class NCausaAltaBaja(SinRepetidos, Ordenable, Base):
         return self.descripcion
 
 
+class NRegistroMilitar(SinRepetidos, Ordenable, Base):
+    """Registro Militar del contrato (08-12-2026).
+
+    Era una lista fija en el código (MTT, Imprescindible, BPD, No Incorporado); la
+    migración `nomencladores.0016` la trae aquí con esos cuatro valores y la empresa
+    la mantiene en Nomencladores. Uno que usen contratos o bajas no se borra
+    (`PROTECT` en `reg_militar`): todo contrato debe tener su Registro Militar.
+    """
+    descripcion = models.CharField(max_length=50, verbose_name='Registro Militar')
+
+    campo_unico = 'descripcion'
+
+    class Meta:
+        verbose_name = 'Registro Militar'
+        verbose_name_plural = 'Registros Militares'
+        ordering = ['orden', 'descripcion']
+
+    def __str__(self):
+        return self.descripcion
+
+
 #?TIEMPO DE TRABAJO
 # `NHorario` y `NJornada` se eliminaron: sus tarjetas se habían retirado del
 # acordeón «Tiempo de Trabajo» hacía tiempo, ninguna plantilla las usaba, las

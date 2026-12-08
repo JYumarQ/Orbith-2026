@@ -1,4 +1,5 @@
 # 1. Librerías Estándar de Python
+import io
 import json
 import os
 import calendar
@@ -423,6 +424,7 @@ class ExportarConsolidadoWordView(InformeEconomiaView):
             doc = DocxTemplate(template_path)
             context['logo'] = _logo_para_word(doc, context.get('config'))
             doc.render(context)
+            _aviso_sin_cierre_word(doc, context)
 
             response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
             response['Content-Disposition'] = (
@@ -602,6 +604,7 @@ class ExportarResumenUEBWordView(InformeTrabajadoresUEBView):
             'anno': anno
         }
         doc.render(context)
+        _aviso_sin_cierre_word(doc, context)
         
         response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
         response['Content-Disposition'] = 'attachment; filename="%s"' % nombre_de_informe(
@@ -1006,6 +1009,35 @@ class InformePuestosClaveView(GuiaInformeRRHHMixin, TemplateView):
         return context
 
 
+def _aviso_sin_cierre_word(doc, context):
+    """Pone bajo el título del Word el aviso de unidades sin cierre del mes
+    (`fuentes.texto_sin_cierre`), en rojo. No hace nada si no falta ninguna.
+    Se llama después de `doc.render()`, sobre el documento ya rellenado."""
+    texto = fuentes.texto_sin_cierre(context)
+    if not texto:
+        return
+    from docx.shared import Pt, RGBColor
+
+    documento = doc.docx
+    cuerpo = documento.element.body
+    parrafo = documento.add_paragraph()
+    letra = parrafo.add_run(texto)
+    letra.font.size = Pt(9)
+    letra.font.bold = True
+    letra.font.color.rgb = RGBColor(0xB9, 0x1C, 0x1C)
+    # Va tras el título y el subtítulo (los dos primeros párrafos), o antes de
+    # la primera tabla si el documento empieza antes con una.
+    hijos = list(cuerpo)
+    hijos.remove(parrafo._p)
+    posicion = 2
+    for indice, hijo in enumerate(hijos[:2]):
+        if hijo.tag.endswith('}tbl'):
+            posicion = indice
+            break
+    cuerpo.remove(parrafo._p)
+    cuerpo.insert(min(posicion, len(hijos)), parrafo._p)
+
+
 def _logo_para_word(doc, config):
     """El logo de la empresa como imagen incrustada en un .docx.
 
@@ -1013,12 +1045,20 @@ def _logo_para_word(doc, config):
     leer: la etiqueta queda vacía y la cabecera no se descuadra, que es mejor que
     tumbar la exportación por una imagen.
     """
-    if not (config and config.logo):
+    from configuracion.models import ruta_del_logo
+    ruta = ruta_del_logo(config)          # el de Parámetros, o el de respaldo
+    if not ruta:
         return ''
+    # Se lee AQUÍ y no se le pasa la ruta: `InlineImage` no abre el fichero hasta
+    # `doc.render()`, así que un logo que falta en el disco (pasó en el servidor el
+    # 03-12-2026: la carpeta media/ de la versión nueva no lo traía) tumbaba la
+    # exportación entera con un error 500 en vez de salir sin logo.
     try:
-        return InlineImage(doc, config.logo.path, width=Mm(28))
+        with open(ruta, 'rb') as fichero:
+            imagen = io.BytesIO(fichero.read())
     except Exception:
         return ''
+    return InlineImage(doc, imagen, width=Mm(28))
 
 
 def _nombre_de_fichero(context, extension, informe='Puestos_Clave'):
@@ -1142,6 +1182,7 @@ class ExportarPuestosClaveWordView(InformePuestosClaveView):
             context['logo'] = _logo_para_word(doc, context.get('config'))
 
             doc.render(context)
+            _aviso_sin_cierre_word(doc, context)
 
             response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
             filename = _nombre_de_fichero(context, 'docx')
@@ -1333,6 +1374,7 @@ class ExportarMisionesWordView(ExportarMisionesMixin, InformeMisionesView):
             doc = DocxTemplate(template_path)
             context['logo'] = _logo_para_word(doc, context.get('config'))
             doc.render(context)
+            _aviso_sin_cierre_word(doc, context)
 
             response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
             response['Content-Disposition'] = (
@@ -1538,6 +1580,7 @@ class ExportarRegistroDiarioWordView(RegistroDiarioView):
             doc = DocxTemplate(template_path)
             context['logo'] = _logo_para_word(doc, context.get('config'))
             doc.render(context)
+            _aviso_sin_cierre_word(doc, context)
 
             response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
             response['Content-Disposition'] = (
@@ -1785,6 +1828,7 @@ class ExportarMotivosWordView(InformeMotivosContratoView):
             doc = DocxTemplate(template_path)
             context['logo'] = _logo_para_word(doc, context.get('config'))
             doc.render(context)
+            _aviso_sin_cierre_word(doc, context)
 
             response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
             response['Content-Disposition'] = (
@@ -1801,6 +1845,8 @@ class ExportarMotivosPDFView(InformeMotivosContratoView):
 
     def get(self, request, *args, **kwargs):
         context = self.get_context_data(**kwargs)
+        # 11 columnas, como la pantalla: márgenes de 0,5 cm (08-12-2026).
+        context['pdf_casi_al_borde'] = True
         html = get_template('pages/reportes/motivos_pdf.html').render(context)
 
         response = HttpResponse(content_type='application/pdf')
@@ -1985,6 +2031,7 @@ class ExportarAltasBajasWordView(InformeAltasBajasView):
             doc = DocxTemplate(template_path)
             context['logo'] = _logo_para_word(doc, context.get('config'))
             doc.render(context)
+            _aviso_sin_cierre_word(doc, context)
 
             response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
             response['Content-Disposition'] = (
@@ -2327,11 +2374,14 @@ class ExportarMotivosExcelView(InformeMotivosContratoView):
             context['datos_agrupados'],
             consolidado=context.get('agrupacion') == 'consolidado')
 
+        # Mismas columnas que la pantalla y el PDF (08-12-2026), más Tipo y Motivo.
         libro.datos('Contratos Determinados',
                     ('Tipo de Contrato', 'Motivo', 'Unidad', 'Expediente',
-                     'Nombre y Apellidos', 'Sexo'),
-                    planas, anchos=[26, 34, 30, 12, 36, 8],
-                    centradas=(4, 6))
+                     'Nombre y Apellidos', 'Sexo', 'Cargo u Ocupación', 'Cat.',
+                     'G. Escala', 'F. Alta', 'Duración (días)',
+                     'T. Restante (días)', 'Renovación'),
+                    planas, anchos=[24, 30, 26, 12, 34, 7, 34, 6, 9, 12, 11, 12, 12],
+                    centradas=(4, 6, 8, 9, 10, 11, 12, 13))
         libro.por_niveles('Por niveles',
                           ('Tipo / Motivo / Unidad / Trabajador', 'Expediente',
                            'Sexo', 'Total'),
@@ -2392,7 +2442,12 @@ class ExportarMotivosExcelView(InformeMotivosContratoView):
     def _contrato(planas, niveles, tipo, motivo, unidad, contrato,
                   profundidad):
         planas.append([tipo, motivo, unidad, contrato.no_expediente,
-                       contrato.aspirante_nombre, contrato.sexo])
+                       contrato.aspirante_nombre, contrato.sexo,
+                       contrato.ncargo_descripcion or '',
+                       (contrato.cat_ocupacional or '')[:1],
+                       contrato.grupo_escala_nivel or '',
+                       contrato.fecha_alta, contrato.duracion or 0,
+                       contrato.dias_restantes, contrato.fecha_vencimiento])
         niveles.append(('dato', profundidad, [contrato.aspirante_nombre,
                                               contrato.no_expediente,
                                               contrato.sexo, '']))

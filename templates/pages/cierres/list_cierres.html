@@ -46,20 +46,28 @@
                abierto y naranja cuando no, que en esta paleta es el color de «esto hay
                que mirarlo». {% endcomment %}
             <div class="text-md-end mt-3 mt-md-0">
-                {% if ventana_abierta %}
+                {% if en_plazo_hoy %}
                     <span class="inf-estado inf-estado--ok px-3 py-2">
-                        <i class="bx bx-lock-open-alt me-1"></i>Plazo abierto
+                        <i class="bx bx-lock-open-alt me-1"></i>En plazo
                     </span>
                     <div class="inf-hero-nota mt-1">
-                        Puede declarar <strong>{{ periodo_actual }}</strong> hasta el día {{ dia_fin }}.
+                        Declare <strong>{{ periodo_actual }}</strong> hasta el día {{ dia_fin }} para quedar en plazo.
+                    </div>
+                {% elif ventana_abierta %}
+                    <span class="inf-estado inf-estado--aviso px-3 py-2">
+                        <i class="bx bx-time-five me-1"></i>Fuera de plazo
+                    </span>
+                    <div class="inf-hero-nota mt-1">
+                        Aún puede declarar <strong>{{ periodo_actual }}</strong> hasta el día {{ dia_ultimo }}.
+                        Después, Orbith cierra sola las unidades que falten.
                     </div>
                 {% else %}
-                    <span class="inf-estado inf-estado--aviso px-3 py-2">
+                    <span class="inf-estado inf-estado--espera px-3 py-2">
                         <i class="bx bx-time-five me-1"></i>Plazo cerrado
                     </span>
                     <div class="inf-hero-nota mt-1">
-                        Va del día {{ dia_inicio }} al {{ dia_fin }} de cada mes. Fuera de esas
-                        fechas solo regularizan las unidades desactualizadas.
+                        Se declara del día {{ dia_inicio }} a fin de mes (en plazo hasta el {{ dia_fin }}).
+                        Los cierres automáticos se actualizan del día 1 al 3.
                     </div>
                 {% endif %}
             </div>
@@ -86,27 +94,27 @@
                         <span class="inf-kpi-rotulo">Actualizadas</span>
                     </div>
                     <div class="inf-kpi-cifra">{{ resumen.actualizadas }}</div>
-                    <div class="inf-kpi-pie">Declararon al día</div>
+                    <div class="inf-kpi-pie">Declararon o aún no les toca</div>
                 </div>
             </div>
             <div class="col-6 col-lg-3">
                 <div class="inf-kpi inf-kpi--naranja">
                     <div class="inf-kpi-cabeza">
-                        <span class="inf-kpi-icono"><i class="bx bx-error-circle"></i></span>
-                        <span class="inf-kpi-rotulo">Desactualizadas</span>
+                        <span class="inf-kpi-icono"><i class="bx bx-time-five"></i></span>
+                        <span class="inf-kpi-rotulo">Pendientes</span>
                     </div>
-                    <div class="inf-kpi-cifra">{{ resumen.desactualizadas }}</div>
-                    <div class="inf-kpi-pie">Dejaron pasar su plazo</div>
+                    <div class="inf-kpi-cifra">{{ resumen.pendientes }}</div>
+                    <div class="inf-kpi-pie">En plazo, sin declarar</div>
                 </div>
             </div>
             <div class="col-6 col-lg-3">
                 <div class="inf-kpi inf-kpi--azul">
                     <div class="inf-kpi-cabeza">
-                        <span class="inf-kpi-icono"><i class="bx bx-minus-circle"></i></span>
-                        <span class="inf-kpi-rotulo">Nunca declaradas</span>
+                        <span class="inf-kpi-icono"><i class="bx bx-error-circle"></i></span>
+                        <span class="inf-kpi-rotulo">Desactualizadas</span>
                     </div>
-                    <div class="inf-kpi-cifra">{{ resumen.nunca }}</div>
-                    <div class="inf-kpi-pie">Sin primera declaración</div>
+                    <div class="inf-kpi-cifra">{{ resumen.desactualizadas }}</div>
+                    <div class="inf-kpi-pie">Pasaron el día {{ dia_fin }} sin declarar</div>
                 </div>
             </div>
         </div>
@@ -145,21 +153,11 @@
                                 {{ etiqueta }}
                             </option>
                         {% endfor %}
-                        <option value="SIN" {% if estado_actual == 'SIN' %}selected{% endif %}>
-                            Nunca declaradas
-                        </option>
                     </select>
 
-                    {% comment %} Procesamiento manual, solo Administrador. Es
-                       deliberadamente manual: nadie quiere que el servidor decida
-                       por su cuenta marcar unidades como desactualizadas.
-                    {% endcomment %}
-                    {% if es_admin %}
-                    <button type="button" class="btn btn-sm btn-primary" id="btn-procesar"
-                            onclick="confirmarProcesamiento()">
-                        <i class="bx bx-refresh me-1"></i> Procesar cierres
-                    </button>
-                    {% endif %}
+                    {% comment %} El botón «Procesar cierres» se quitó el 08-12-2026:
+                       estados y avisos se recalculan solos cada día y el mes se
+                       cierra solo (`cierres.servicios.barrido_si_toca`). {% endcomment %}
                 </div>
             </div>
 
@@ -210,54 +208,6 @@
             });
     }
 
-    {% if es_admin %}
-    // Procesamiento manual: recalcula estados y emite los avisos del día. Puede
-    // marcar unidades como Desactualizadas, así que se confirma antes.
-    // Todo este bloque es solo para el Administrador: a quien no puede lanzarlo
-    // no se le manda el código (la vista lo bloquea igualmente).
-    function confirmarProcesamiento() {
-        Swal.fire({
-            title: '¿Procesar los cierres?',
-            html: 'Se recalculará el estado de todas las Unidades Organizativas y se ' +
-                  'emitirán los avisos que correspondan a la fecha de hoy.<br><br>' +
-                  '<span class="text-muted small">Las unidades que hayan dejado pasar ' +
-                  'su plazo quedarán marcadas como <strong>Desactualizadas</strong>. ' +
-                  'Puede repetirlo sin problema: no duplica avisos ni altera datos.</span>',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: 'Sí, procesar',
-            cancelButtonText: 'Cancelar',
-            customClass: { confirmButton: 'btn btn-primary me-2', cancelButton: 'btn inf-btn-suave' },
-            buttonsStyling: false
-        }).then(function (r) {
-            if (r.isConfirmed) { ejecutarProcesamiento(); }
-        });
-    }
-
-    function ejecutarProcesamiento() {
-        var $boton = $('#btn-procesar');
-        $boton.prop('disabled', true);
-
-        $.ajax({
-            url: "{% url 'procesar_cierres' %}",
-            method: 'POST',
-            headers: {
-                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value
-                               || '{{ csrf_token }}',
-                'X-Requested-With': 'XMLHttpRequest'
-            }
-        }).done(function (data) {
-            window.mostrarToast('Procesamiento completado' + (data.message ? ': ' + data.message : ''), 'success');
-            triggerSearch();
-        }).fail(function (xhr) {
-            var mensaje = 'No se pudo completar el procesamiento.';
-            try { mensaje = JSON.parse(xhr.responseText).message || mensaje; } catch (e) {}
-            window.mostrarToast(mensaje, 'error');
-        }).always(function () {
-            $boton.prop('disabled', false);
-        });
-    }
-    {% endif %}
 </script>
 <script src="{% estatico 'js/orbith_recorrido.js' %}"></script>
 <script src="{% estatico 'js/recorrido_cierre.js' %}"></script>

@@ -1,0 +1,42 @@
+{% comment %}
+  Alta y edición de un valor del Registro Militar (08-12-2026). Lo sirve
+  `nomencladores.views_registro_militar.guardar`; al guardar responde 204 y el
+  evento `registroMilitarActualizado` repinta la tarjeta.
+{% endcomment %}
+<div class="modal-dialog modal-dialog-centered" role="document">
+  <div class="modal-content">
+    <form hx-post="{% if objeto %}{% url 'registro_militar_editar' objeto.pk %}{% else %}{% url 'registro_militar_nuevo' %}{% endif %}"
+          hx-target="#modal_importes" hx-swap="innerHTML" autocomplete="off"
+          data-validacion-visual>
+      {% csrf_token %}
+
+      <div class="modal-header">
+        <h5 class="modal-title">{% if objeto %}Editar{% else %}Nuevo{% endif %} · Registro Militar</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+
+      <div class="modal-body">
+        {% for campo in form %}
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-muted" for="{{ campo.id_for_label }}">{{ campo.label }} *</label>
+            {{ campo }}
+            {% if campo.errors %}<div class="text-danger small mt-1">{{ campo.errors }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        <div class="alert alert-info d-flex align-items-start p-2 mb-0" role="alert">
+          <i class="fas fa-circle-info me-2 mt-1"></i>
+          <div class="small">
+            Es una opción del campo «Registro Militar» de los contratos.
+            {% if objeto %}Cambiar el nombre lo cambia al momento en todos los contratos que lo
+            tienen; los meses ya cerrados conservan el nombre que tenía entonces.{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-save me-1"></i>Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>

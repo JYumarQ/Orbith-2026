@@ -113,6 +113,71 @@ class CarnetConFormatoInvalido(ReglaAspirantes):
             )
 
 
+class CarnetConSigloQueNoCuadra(ReglaAspirantes):
+    """Carnés cuyo 7º dígito (el siglo) da una fecha imposible (23-11-2026).
+
+    Orbith ya toma el siglo XX para la edad (`bolsa.carnet.leer_carnet`) y el carnet
+    no se toca; esta regla los lista para que RRHH compruebe el carné físico. Si el
+    documento es así, se marca «Falso positivo» y no vuelve, salvo que cambie el
+    carnet (va en `datos`, y por tanto en la huella)."""
+
+    codigo = 'ASP-011'
+    nombre = 'Carnet con dígito del siglo que no cuadra'
+    criticidad = CRITICIDAD_MEDIA
+
+    descripcion = (
+        'Comprueba que el 7º dígito del carnet (el siglo de nacimiento: 0-5 siglo XX, '
+        '6-8 siglo XXI) cuadre con la fecha. Avisa cuando el siglo que marca daría una '
+        'fecha de nacimiento futura, o del siglo XIX (dígito 9).')
+    causa_probable = (
+        'Un dígito mal tecleado al registrar el carnet, o un carné físico que no cumple '
+        'la regla del dígito del siglo.')
+    impacto = (
+        'Orbith toma el siglo XX para que la edad salga bien, pero el carnet registrado '
+        'no cuadra: si fue un error al teclear, el número no coincide con el documento '
+        'oficial de la persona.')
+    solucion = (
+        'Compruebe el carné físico. Si en Orbith está mal tecleado, abra el trabajador, '
+        'corrija el carnet y guarde: el aviso se cierra solo. Si el documento es así, '
+        'marque este aviso como «Falso positivo» con una nota (por ejemplo «el carné '
+        'físico es así»): no volverá a salir y el formulario lo mostrará como comprobado.')
+
+    def ejecutar(self, contexto):
+        from bolsa.carnet import leer_carnet
+
+        # En PostgreSQL solo se filtran los de 7º dígito 6-9: los de 0-5 siempre cuadran.
+        filas = (self.base_queryset()
+                 .filter(doc_identidad__regex=r'^\d{6}[6-9]\d{4}$')
+                 .values(*self.COLUMNAS_BASE)
+                 .iterator(chunk_size=TAMANO_LOTE))
+
+        for fila in filas:
+            carnet = fila['doc_identidad']
+            lectura = leer_carnet(carnet)
+            if not lectura.siglo_no_cuadra:
+                continue
+            tomada = lectura.fecha_nacimiento.strftime('%d/%m/%Y')
+            segun_digito = lectura.fecha_segun_digito.strftime('%d/%m/%Y')
+            yield HallazgoDetectado(
+                object_id=str(fila['id']),
+                clave_extra='siglo',
+                titulo=self.titulo_de(
+                    fila, f'el 7º dígito del carnet daría nacido el {segun_digito}'),
+                detalle=(
+                    f'El 7º dígito del carnet «{carnet}» ({lectura.digito_siglo}) daría '
+                    f'como fecha de nacimiento el {segun_digito}, que es imposible. '
+                    f'Orbith toma el {tomada} para calcular la edad.'),
+                datos={
+                    'carnet_registrado': carnet,
+                    'digito_del_siglo': lectura.digito_siglo,
+                    'fecha_segun_el_digito': segun_digito,
+                    'fecha_que_toma_orbith': tomada,
+                },
+                unidad_organizativa_id=fila.get('unidad_organizativa_id'),
+                campo_formulario='doc_identidad',
+            )
+
+
 class FechaNacimientoDesincronizada(ReglaAspirantes):
     codigo = 'ASP-002'
     nombre = 'Fecha de nacimiento distinta a la del carnet'

@@ -20,7 +20,7 @@
                         </div>
                         <div>
                             <h4 class="m-0 fw-bold text-slate-800" style="letter-spacing: -0.5px;">Laborales y Profesionales</h4>
-                            <p class="m-0 text-slate-500" style="font-size: 0.85rem; font-weight: 500;">Causas, contratos, especialidades, niveles de preparación e importes del contrato</p>
+                            <p class="m-0 text-slate-500" style="font-size: 0.85rem; font-weight: 500;">Causas, contratos, especialidades, niveles de preparación, importes del contrato y Registro Militar</p>
                         </div>
                     </div>
                 </div>
@@ -108,6 +108,17 @@
                     <div class="col-lg-6"
                          hx-get="{% url 'importe_tarjeta' 'cnci' %}"
                          hx-trigger="revealed, pagosCnciActualizado from:body"
+                         hx-swap="innerHTML">
+                        {% include "pages/config/nomencladores/partials/_tarjeta_cargando.html" %}
+                    </div>
+                </div>
+
+                {% comment %} Registro Militar (08-12-2026): antes, lista fija en el código
+                   del contrato. Mismo patrón de tarjeta + modal que los importes. {% endcomment %}
+                <div class="row g-4 mb-4">
+                    <div class="col-lg-6"
+                         hx-get="{% url 'registro_militar_tarjeta' %}"
+                         hx-trigger="revealed, registroMilitarActualizado from:body"
                          hx-swap="innerHTML">
                         {% include "pages/config/nomencladores/partials/_tarjeta_cargando.html" %}
                     </div>

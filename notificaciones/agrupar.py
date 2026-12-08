@@ -19,8 +19,11 @@ from .models import Notificacion
 NOMBRES = {
     'ALE-CRITICAS': 'Hallazgos críticos nuevos en Subsanación',
     'CIE-VENTANA': 'Cierre: declarar la plantilla',
-    'CIE-ULTIMO-DIA': 'Cierre: último día para declarar',
-    'CIE-DESACTUALIZADA': 'Unidad desactualizada en el cierre',
+    'CIE-ULTIMO-DIA': 'Cierre: mañana termina el plazo',
+    'CIE-HOY-PLAZO': 'Cierre: hoy termina el plazo',
+    'CIE-ESTA-NOCHE': 'Cierre: esta noche cierra Orbith',
+    'CIE-AUTOMATICO': 'Cierre automático hecho por Orbith',
+    'CIE-DESACTUALIZADA': 'Cierre atrasado',
     'CIE-CORREGIDO': 'Cierre corregido',
     'REC-CONTRATO': 'Contratos por vencer',
     'REC-CHOFER': 'Documentos de chófer por vencer',

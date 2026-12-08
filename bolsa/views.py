@@ -18,6 +18,7 @@ from nomencladores.models import NProvincia
 from django.views.decorators.cache import never_cache
 
 from .models import Aspirante
+from .carnet import carne_comprobado, leer_carnet, texto_edad_rara, texto_siglo_no_cuadra
 from .forms import AspiranteForm
 from usuarios.decorators import write_required
 from core.busqueda import interpretar, normalizar, sin_acentos, solo_digitos_sin_ceros
@@ -389,6 +390,12 @@ def validar_datos_aspirante(request):
         'fecha_nacimiento': '',
         'serie_existe': False,
         'serie_error_msg': '',
+        # Avisos de la edad (23-11-2026, `bolsa.carnet`): rojo si el 7º dígito del
+        # carnet no cuadra con el año (gris si RRHH ya comprobó el carné físico) y
+        # naranja si la edad sale rara. Ninguno impide guardar.
+        'aviso_siglo': '',
+        'siglo_comprobado': False,
+        'aviso_edad_rara': '',
     }
 
     if ci:
@@ -396,6 +403,11 @@ def validar_datos_aspirante(request):
         if edad is not None:
             data['edad'] = edad
             data['fecha_nacimiento'] = fecha_nacimiento.strftime('%d/%m/%Y')
+            lectura = leer_carnet(ci)
+            if lectura.siglo_no_cuadra:
+                data['siglo_comprobado'] = carne_comprobado(aspirante_id, ci)
+                data['aviso_siglo'] = texto_siglo_no_cuadra(lectura, data['siglo_comprobado'])
+            data['aviso_edad_rara'] = texto_edad_rara(edad)
 
         qs = Aspirante.objects.filter(doc_identidad=ci)
         if aspirante_id:

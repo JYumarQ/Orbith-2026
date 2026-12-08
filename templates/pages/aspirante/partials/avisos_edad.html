@@ -1,0 +1,15 @@
+{% comment %} Avisos de la edad (23-11-2026, ver bolsa/carnet.py). Ninguno impide guardar.
+   * Rojo: el 7º dígito del carnet (el siglo) da una fecha imposible y Orbith tomó el
+     siglo XX. Gris si RRHH ya comprobó el carné físico (aviso ASP-011 en «Falso positivo»).
+   * Naranja: la edad sale menor de 18 o mayor de 75 (suele ser un dígito mal tecleado).
+   Al abrir la ficha los pinta el servidor (`aviso`, `rara`); al teclear el carnet,
+   `static/js/aspirante_formulario.js` con lo que devuelve `validar_datos_aspirante`. {% endcomment %}
+<div class="col-12 {% if not aviso and not rara %}d-none{% endif %}" id="avisos_edad">
+    <div id="aviso_siglo_carnet"
+         class="alert {% if aviso.comprobado %}alert-secondary{% else %}alert-danger{% endif %} py-1 px-2 small mb-1 {% if not aviso %}d-none{% endif %}">
+        <i class="bx bx-id-card me-1"></i><span>{{ aviso.texto }}</span>
+    </div>
+    <div id="aviso_edad_rara" class="alert alert-warning py-1 px-2 small mb-0 {% if not rara %}d-none{% endif %}">
+        <i class="bx bx-error me-1"></i><span>{{ rara }}</span>
+    </div>
+</div>

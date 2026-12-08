@@ -107,7 +107,7 @@ class CustomUser(AbstractUser):
         constraints = [
             # Un usuario solo puede tener UN rol activo
             CheckConstraint(
-                check=(
+                condition=(
                     Q(es_admin=True) & Q(es_moderador=False) & Q(es_observador=False) |
                     Q(es_admin=False) & Q(es_moderador=True) & Q(es_observador=False) |
                     Q(es_admin=False) & Q(es_moderador=False) & Q(es_observador=True) 

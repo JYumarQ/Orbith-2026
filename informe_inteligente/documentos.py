@@ -97,11 +97,11 @@ def _cabecera_word(documento, seccion, context):
     tabla = cabecera.add_table(rows=1, cols=2, width=seccion.page_width - Cm(2.8))
     izquierda, derecha = tabla.rows[0].cells
 
-    config = context.get('config')
-    if config and getattr(config, 'logo', None):
+    from configuracion.models import ruta_del_logo
+    ruta = ruta_del_logo(context.get('config'))   # el de Parámetros, o el de respaldo
+    if ruta:
         try:
-            izquierda.paragraphs[0].add_run().add_picture(config.logo.path,
-                                                          width=Cm(2.4))
+            izquierda.paragraphs[0].add_run().add_picture(ruta, width=Cm(2.4))
         except Exception:
             # Un logo que falte o esté corrupto no puede tumbar la exportación.
             pass
@@ -335,11 +335,12 @@ def _portada_excel(libro, context):
     hoja.sheet_view.showGridLines = False
     hoja.row_dimensions[1].height = 88
 
-    config = context.get('config')
-    if config and getattr(config, 'logo', None):
+    from configuracion.models import ruta_del_logo
+    ruta = ruta_del_logo(context.get('config'))   # el de Parámetros, o el de respaldo
+    if ruta:
         try:
             from openpyxl.drawing.image import Image
-            imagen = Image(config.logo.path)
+            imagen = Image(ruta)
             proporcion = (imagen.width / imagen.height) if imagen.height else 1
             imagen.height = 110
             imagen.width = int(110 * proporcion)

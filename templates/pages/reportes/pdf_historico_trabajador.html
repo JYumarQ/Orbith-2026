@@ -41,8 +41,8 @@
     <table class="header-table">
         <tr>
             <td style="width: 30%;">
-                {% if config.logo %}
-                    <img src="{{ config.logo.path }}" class="logo" alt="Logo">
+                {% if config.ruta_logo %}
+                    <img src="{{ config.ruta_logo }}" class="logo" alt="Logo">
                 {% else %}
                     <strong>{{ config.nombre_empresa|default:"Nuestra Empresa" }}</strong>
                 {% endif %}

@@ -86,11 +86,16 @@ def notificaciones_json(request):
     navegador los contara. Cuenta solo lo accionable (`notificaciones/campana.py`).
 
     Es también lo primero que pide cualquiera al abrir Orbith, así que aquí se lanza
-    la limpieza diaria (una vez al día, ver `limpieza.limpiar_si_toca`)."""
+    la limpieza diaria (una vez al día, ver `limpieza.limpiar_si_toca`) y el
+    barrido diario de Cierres: cierre automático del mes anterior, estados y
+    avisos del día (`cierres.servicios.barrido_si_toca`, 08-12-2026)."""
+    from cierres.servicios import barrido_si_toca
+
     from .campana import accionables
     from .limpieza import limpiar_si_toca
 
     limpiar_si_toca()
+    barrido_si_toca()
     return JsonResponse({'total': accionables(request.user).count()})
 
 def _destino_de_linea(linea):

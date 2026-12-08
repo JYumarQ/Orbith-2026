@@ -12,8 +12,10 @@ Reparto de responsabilidades entre pantallas:
   declararla al día. Por eso estas dos vistas responden `JsonResponse` con la
   forma `{status, message}`, que es la que ya consume `procesarRespuestaEliminar`
   en `gestor_plantilla.html`. No se inventa un mecanismo nuevo.
-* **Esta app es la pantalla de consulta**: estados, historial, fotografías y el
-  procesamiento manual. No declara nada.
+* **Esta app es la pantalla de consulta**: estados, historial y fotografías. No
+  declara nada. Los estados y los avisos se recalculan solos cada día
+  (`servicios.barrido_si_toca`); el antiguo botón «Procesar cierres» se quitó el
+  08-12-2026.
 """
 
 from datetime import date
@@ -26,8 +28,8 @@ from django.views.decorators.http import require_POST
 from . import filtros, servicios
 from .constantes import DIA_FIN_VENTANA, DIA_INICIO_VENTANA
 from .models import CierreUnidad, EstadoUnidad
-from .periodos import en_ventana, periodo_de
-from .permisos import acceso_cierres, es_administrador, solo_admin
+from .periodos import en_plazo_ordinario, en_ventana, periodo_de, ultimo_dia_del_mes
+from .permisos import acceso_cierres, es_administrador
 
 
 def _ok(mensaje, **extra):
@@ -58,10 +60,14 @@ def declarar(request, unidad_id):
     except servicios.ErrorDeCierre as error:
         return _error(str(error))
 
-    from django.contrib import messages
-
     from progreso.servicios import completar_tarea
     completar_tarea(request.user, 'primer_cierre_declarado')
+    if cierre.automatico:
+        return _ok(
+            f'Cierre automático de {cierre.periodo.etiqueta} de «{unidad.descripcion}» '
+            'actualizado con la situación actual.',
+            periodo=cierre.periodo.etiqueta,
+            en_plazo=False)
     if cierre.en_plazo:
         from ranking.models import Actividad
         from ranking.servicios import registrar_actividad
@@ -87,7 +93,7 @@ def reabrir(request, unidad_id):
 
     return _ok(
         f'«{unidad.descripcion}» vuelve a Pendiente. Corrija la información y '
-        'vuelva a declarar antes de que termine el plazo.')
+        'vuelva a declarar antes de que termine el mes.')
 
 
 # --------------------------------------------------------------------------
@@ -98,32 +104,36 @@ def _resumen_de(filas):
     """Las cuatro cifras que encabezan la pantalla.
 
     Se cuentan sobre `filas`, que ya está en memoria y ya viene filtrada: así el
-    resumen dice siempre lo mismo que la tabla de debajo. Contarlo con consultas
-    aparte habría dado, con un filtro puesto, unas cifras que no cuadran con lo
-    que se ve.
-
-    «Nunca declarada» no es un estado más: una unidad sin primera declaración no
-    incumple nada, porque no se le puede reclamar ningún mes anterior. Por eso va
-    en su propia cifra y no suma en las desactualizadas.
+    resumen dice siempre lo mismo que la tabla de debajo.
     """
-    resumen = {'total': len(filas), 'actualizadas': 0,
-               'desactualizadas': 0, 'nunca': 0}
+    resumen = {'total': len(filas), 'actualizadas': 0, 'pendientes': 0,
+               'desactualizadas': 0}
 
     for fila in filas:
+        # Principales y unidades sin cargos no declaran: no suman en ninguna cifra.
+        unidad = fila['unidad']
+        if (unidad.tipo and unidad.tipo.es_principal) or not fila['tiene_cargos']:
+            continue
         estado = fila['estado']
-        if not estado or estado.nunca_declarada:
-            resumen['nunca'] += 1
-        elif estado.estado == EstadoUnidad.ACTUALIZADA:
+        if not estado or estado.estado == EstadoUnidad.ACTUALIZADA:
             resumen['actualizadas'] += 1
         elif estado.estado == EstadoUnidad.DESACTUALIZADA:
             resumen['desactualizadas'] += 1
-
+        else:
+            resumen['pendientes'] += 1
     return resumen
 
 
 def _contexto_lista(request, hoy=None):
     hoy = hoy or date.today()
     unidades, contexto = filtros.filtrar_unidades(request)
+
+    from strorganizativa.models import CargoPlantilla
+
+    unidades = list(unidades)
+    con_cargos = set(CargoPlantilla.objects
+                     .filter(departamento__unidad_organizativa__in=unidades)
+                     .values_list('departamento__unidad_organizativa_id', flat=True))
 
     filas = []
     for unidad in unidades:
@@ -132,6 +142,7 @@ def _contexto_lista(request, hoy=None):
             'unidad': unidad,
             'estado': estado,
             'ultimo_cierre': estado.ultimo_cierre if estado else None,
+            'tiene_cargos': unidad.pk in con_cargos,
         })
 
     contexto.update({
@@ -139,8 +150,10 @@ def _contexto_lista(request, hoy=None):
         'resumen': _resumen_de(filas),
         'hoy': hoy,
         'ventana_abierta': en_ventana(hoy),
+        'en_plazo_hoy': en_plazo_ordinario(hoy),
         'dia_inicio': DIA_INICIO_VENTANA,
         'dia_fin': DIA_FIN_VENTANA,
+        'dia_ultimo': ultimo_dia_del_mes(hoy),
         'periodo_actual': periodo_de(hoy),
         'es_admin': es_administrador(request.user),
     })
@@ -189,37 +202,3 @@ def detalle(request, cierre_id):
         'departamentos': sorted(por_departamento.items()),
         'total_contratos': cierre.contratos.count(),
     })
-
-
-# --------------------------------------------------------------------------
-# Procesamiento manual
-# --------------------------------------------------------------------------
-
-@login_required
-@solo_admin
-@require_POST
-def procesar(request):
-    """Recalcula estados y emite los avisos del día. Acción manual, solo Admin.
-
-    Es deliberadamente manual: nadie quiere que un servidor decida por su cuenta
-    marcar unidades como desactualizadas. El Administrador lo lanza cuando
-    corresponde, y puede repetirlo sin efectos: el barrido es idempotente.
-    """
-    resumen = servicios.procesar_barrido(usuario=request.user)
-    estados = resumen['estados']
-    av = resumen['avisos']
-
-    partes = [
-        f"{estados['actualizadas']} actualizada(s), "
-        f"{estados['pendientes']} pendiente(s), "
-        f"{estados['desactualizadas']} desactualizada(s)."
-    ]
-    emitidos = av['plazo'] + av['ultimo_dia'] + av['desactualizadas']
-    partes.append(f'{emitidos} aviso(s) emitido(s).' if emitidos
-                  else 'Sin avisos que emitir hoy.')
-    if av['sin_destinatario']:
-        partes.append(
-            f"{av['sin_destinatario']} unidad(es) sin moderador ni administradores "
-            f"activos a los que avisar.")
-
-    return _ok(' '.join(partes))

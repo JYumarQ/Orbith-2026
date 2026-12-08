@@ -357,7 +357,7 @@ def obtener_datos_previos(request):
         return JsonResponse({
             'existe': True,
             'no_expediente': baja_reciente.no_expediente,
-            'reg_militar': baja_reciente.reg_militar
+            'reg_militar': baja_reciente.reg_militar_id
         })
 
     # 2. Si no está en bajas, buscar en Activos (casos raros de pluriempleo o errores)
@@ -367,7 +367,7 @@ def obtener_datos_previos(request):
         return JsonResponse({
             'existe': True,
             'no_expediente': alta_reciente.no_expediente,
-            'reg_militar': alta_reciente.reg_militar
+            'reg_militar': alta_reciente.reg_militar_id
         })
 
     # 3. No se encontró nada
@@ -2662,7 +2662,7 @@ def exportar_contratos_excel(request):
     contratos = _contratos_de_la_lista(
         request, 'aspirante__municipio', 'aspirante__provincia', 'aspirante__especialidad',
         'tipo', 'motivo', 'cargo__departamento__unidad_organizativa',
-        'cnci_nomenclador', 'instructor_nomenclador')
+        'cnci_nomenclador', 'instructor_nomenclador', 'reg_militar')
 
     # La escala de años de servicio se lee UNA vez, no una por trabajador.
     escala_annos = NEscalaAnnosServicio.como_diccionario()
@@ -2732,7 +2732,7 @@ def exportar_contratos_excel(request):
         ("País Misión", lambda c, a: c.pais or ""),
         ("Días Misión", lambda c, a: c.mision_dias or ""),
         ("Importe Misión", lambda c, a: importe(c.mision_importe) if c.mision_importe is not None else ""),
-        ("Reg. Militar", lambda c, a: c.get_reg_militar_display() if c.reg_militar else ""),
+        ("Reg. Militar", lambda c, a: str(c.reg_militar) if c.reg_militar_id else ""),
         ("Grupo Escala", lambda c, a: cargo(c, 'ncargo.grupo_escala.nivel')),
         ("Rol", lambda c, a: cargo(c, 'rol.tipo')),
         ("Tridente", lambda c, a: getattr(c.tridente, 'tipo', '')),
@@ -2919,17 +2919,11 @@ class ExportarContratoWordView(FormView):
         return context
 
     def _extraer_fecha_nacimiento(self, doc_identidad):
-        """ Extrae la fecha de nacimiento (dd/mm/yyyy) del Carnet de Identidad Cubano """
-        if not doc_identidad or len(doc_identidad) < 6 or not doc_identidad[:6].isdigit():
-            return "________"
-        try:
-            yy, mm, dd = int(doc_identidad[:2]), int(doc_identidad[2:4]), int(doc_identidad[4:6])
-            hoy = datetime.today()
-            century = 2000 if yy <= hoy.year % 100 else 1900
-            fecha_nac = datetime(year=century + yy, month=mm, day=dd)
-            return fecha_nac.strftime('%d/%m/%Y')
-        except ValueError:
-            return "________"
+        """ Fecha de nacimiento (dd/mm/yyyy) del Carnet de Identidad Cubano, con la
+        MISMA lectura que la pantalla (`bolsa.carnet.leer_carnet`, 23-11-2026). """
+        from bolsa.carnet import leer_carnet
+        fecha_nac = leer_carnet(doc_identidad).fecha_nacimiento
+        return fecha_nac.strftime('%d/%m/%Y') if fecha_nac else "________"
 
     def _compilar_contexto_word(self, contrato, cleaned_data, config):
         """ Consolida todos los datos en un diccionario listo para DocxTpl """
@@ -3115,7 +3109,9 @@ class ExportarContratoWordView(FormView):
                 MAPA_CATEGORIA_TEXTO.get(contrato.cargo.ncargo.cat_ocupacional, "")
                 if contrato.cargo and contrato.cargo.ncargo else ""
             ),
-            'observaciones': cleaned_data.get('observaciones', '') or "",
+            # «Motivo del cambio» de la Modificación (30-11-2026): en una sola línea, sin
+            # los saltos de línea del cuadro de texto (Word no los respetaría).
+            'observaciones': ' '.join((cleaned_data.get('observaciones') or '').split()),
         }
         return ctx
 

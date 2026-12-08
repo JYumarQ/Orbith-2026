@@ -49,7 +49,7 @@ def _contratos_de(unidad):
                             'cargo', 'cargo__departamento',
                             'cargo__ncargo', 'cargo__ncargo__grupo_escala',
                             'tipo', 'motivo', 'cargo__rol', 'tridente',
-                            'cnci_nomenclador', 'instructor_nomenclador')
+                            'cnci_nomenclador', 'instructor_nomenclador', 'reg_militar')
             .order_by('id'))
 
 
@@ -138,7 +138,7 @@ def _fila_de_contrato(cierre, contrato, cierre_cargo):
 
         # Resto del contrato, para que el informe histórico ofrezca las mismas
         # columnas que el informe en tiempo real.
-        reg_militar=contrato.reg_militar or '',
+        reg_militar=str(contrato.reg_militar) if contrato.reg_militar_id else '',   # el nombre de ese día
         profesional=bool(contrato.profesional),
         jubilado_recontratado=bool(contrato.jubilado_recontratado),
         fecha_alta_entidad=contrato.fecha_alta_entidad,

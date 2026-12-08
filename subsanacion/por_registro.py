@@ -59,8 +59,9 @@ _MODELO = {
 
 
 #: Medias que también se revisan al guardar: miran el histórico de la persona y
-#: tienen que cerrarse en cuanto se corrige con el editor del histórico.
-REGLAS_EXTRA = ('MOV-015', 'MOV-016', 'MOV-017')
+#: tienen que cerrarse en cuanto se corrige con el editor del histórico. ASP-011
+#: (carnet con el dígito del siglo que no cuadra) se cierra al corregir el carnet.
+REGLAS_EXTRA = ('MOV-015', 'MOV-016', 'MOV-017', 'ASP-011')
 
 
 def reglas_por_registro():

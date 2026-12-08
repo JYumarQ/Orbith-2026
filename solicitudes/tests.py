@@ -26,6 +26,13 @@ from solicitudes.models import EstadoSolicitud, Solicitud
 from strorganizativa.models import CargoPlantilla, Departamento, UnidadOrganizativa
 from usuarios.models import CustomUser
 
+def _reg_militar(nombre='No Incorporado'):
+    """pk de un valor del Registro Militar: los crea la migración `nomencladores.0016`
+    (antes eran las siglas fijas 'NIN', 'IMP'…)."""
+    from nomencladores.models import NRegistroMilitar
+    return NRegistroMilitar.objects.get(descripcion=nombre).pk
+
+
 
 class BaseSolicitudes(TestCase):
     """Datos mínimos comunes: un moderador, un administrador y un NCargo real."""
@@ -1283,7 +1290,7 @@ class ContratoDesviado(BaseDepartamento):
             'cargo': self.cargo.pk,
             'tridente': self.tridente.pk,
             'tipo_salario': 'DIN',
-            'reg_militar': 'NIN',
+            'reg_militar': _reg_militar(),
             # Los cuatro importes (`maestria`, `doctorado`, `cnci`, `instructor`)
             # ya NO se mandan: viajan ocultos y `CAltaForm.clean()` los reescribe
             # en el servidor desde el nomenclador, así que lo que llegue en el
@@ -1319,10 +1326,10 @@ class ContratoDesviado(BaseDepartamento):
         self.client.force_login(self.moderador)
 
         self.client.post(reverse('updt_contrato', args=[self.contrato.pk]),
-                         self._datos_contrato(reg_militar='IMP'), HTTP_HX_REQUEST='true')
+                         self._datos_contrato(reg_militar=_reg_militar('Imprescindible (BPD Empresa)')), HTTP_HX_REQUEST='true')
 
         self.contrato.refresh_from_db()
-        self.assertEqual(self.contrato.reg_militar, 'IMP')
+        self.assertEqual(self.contrato.reg_militar_id, _reg_militar('Imprescindible (BPD Empresa)'))
         self.assertEqual(Solicitud.objects.count(), 0)
 
     def test_el_moderador_guarda_directo_las_resoluciones_y_jubilado_recontratado(self):
@@ -1479,7 +1486,7 @@ class ContratoDesviado(BaseDepartamento):
         self.client.force_login(self.moderador)
 
         self.client.post(reverse('updt_contrato', args=[self.contrato.pk]),
-                         self._datos_contrato(reg_militar='IMP',
+                         self._datos_contrato(reg_militar=_reg_militar('Imprescindible (BPD Empresa)'),
                                               instructor_nomenclador=self.instructor.pk),
                          HTTP_HX_REQUEST='true')
 
@@ -1490,7 +1497,7 @@ class ContratoDesviado(BaseDepartamento):
         self.assertIsNone(self.contrato.instructor_nomenclador_id)
 
         solicitud = Solicitud.objects.get()
-        self.assertEqual(solicitud.datos_propuestos['reg_militar'], 'IMP')
+        self.assertEqual(int(solicitud.datos_propuestos['reg_militar']), _reg_militar('Imprescindible (BPD Empresa)'))
         self.assertEqual(solicitud.datos_propuestos['instructor_nomenclador'],
                          self.instructor.pk)
 

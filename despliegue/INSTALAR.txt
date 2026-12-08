@@ -1,6 +1,6 @@
 ========================================================================================================================
-ORBITH 3.10.0 — ACTUALIZAR EL SERVIDOR SIN INTERNET
-Para el Jefe de Informática · Empresa Eléctrica Camagüey · 19/11/2026
+ORBITH 3.10.1 — ACTUALIZAR EL SERVIDOR SIN INTERNET
+Para el Jefe de Informática · Empresa Eléctrica Camagüey · 08/12/2026
 ========================================================================================================================
 
 La memoria trae orbith.tar.gz (código, paquetes de Python y script, sin contraseñas) y esta hoja. Orbith vive siempre
@@ -9,11 +9,15 @@ usuario ebm, no como root.
 
 
 ========================================================================================================================
-UNA SOLA VEZ (antes de esta actualización)
+UNA SOLA VEZ (si no se hizo ya al instalar la 3.10.0)
 ========================================================================================================================
 
 Orbith sirve ahora sus propios estilos y JavaScript. En la configuración de Nginx de Orbith, quite el bloque
 "location /static/ { ... }" (el de /media/ se queda) y recargue Nginx. Así no hay que buscar la carpeta static_root.
+
+Modo depuración: en el servidor está activado y no debe (ante un error enseña detalles internos a los usuarios).
+En /home/ebm/orbith/core/.env cambie la línea DEBUG=True por DEBUG=False. Basta una vez: el script copia ese archivo
+en cada actualización. Se hace con el servicio detenido, en el paso 2 de abajo.
 
 
 ========================================================================================================================
@@ -37,7 +41,11 @@ ACTUALIZAR
    script: pregunta una vez y copia la configuración, las fotos y el registro de errores, instala los paquetes de
    Python sin internet, hace una copia de la base de datos y la actualiza. Tarda unos minutos.
 
-4. Arranque el servicio. En Orbith, menú del usuario > Acerca de Orbith debe decir 3.10.0. Quite el modo mantenimiento.
+4. Arranque el servicio. En Orbith, menú del usuario > Acerca de Orbith debe decir 3.10.1. Quite el modo mantenimiento.
+
+5. Una sola vez, el Administrador de Orbith (no informática): vuelva a subir el logo de la empresa en Parámetros
+   Generales; el fichero se perdió en una actualización anterior. Los usuarios a los que les falte la foto de perfil,
+   que la suban de nuevo. Desde esta versión las fotos se copian solas en cada actualización.
 
 
 ========================================================================================================================
@@ -79,4 +87,8 @@ falta extensiones ni permisos nuevos en PostgreSQL.
        actualizar Orbith desde el admin. notificaciones 0015-0016: autor de los avisos; los avisos de actividad
        pasan a leídos y se BORRAN los de reglas informativas y los de más de 60 días. subsanacion 0010: nueva
        fórmula de la salud de los datos; se ocultan los avisos de las reglas desactivadas.
+3.10.1 bolsa 0012: corrige la fecha de nacimiento de las personas cuyo carné marca un siglo imposible (el carné no
+       se toca). nomencladores 0016, contratos 0032-0033 y cierres 0011: el Registro Militar pasa a ser un
+       nomenclador de 6 valores; contratos, bajas, solicitudes y cierres pasan su sigla al valor nuevo y se BORRA la
+       columna de la sigla. cierres 0012: marca de cierre automático. progreso 0041: texto de la Guía del cierre.
 ========================================================================================================================

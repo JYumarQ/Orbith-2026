@@ -8,7 +8,8 @@
  *   unidad principal), lo explica y sigue igual. Al final ofrece seguir en
  *   Cierres Mensuales.
  * - `primer_cierre_declarado:cierres`: la pantalla Cierres Mensuales (plazo,
- *   cifras, estados, historial y, para el Administrador, "Procesar cierres").
+ *   cifras, estados e historial). El botón "Procesar cierres" se quitó el
+ *   08-12-2026: Orbith lo hace sola cada día.
  *
  * Lo cargan templates/pages/plantilla/gestor_plantilla.html y
  * templates/pages/cierres/list_cierres.html.
@@ -16,9 +17,11 @@
 (function () {
   if (!window.OrbithRecorrido) return;
 
-  // Los mismos días que `cierres/constantes.py` (DIA_INICIO_VENTANA / DIA_FIN_VENTANA).
+  // Los mismos días que `cierres/constantes.py` (DIA_INICIO_VENTANA / DIA_FIN_VENTANA /
+  // DIA_LIMITE_ACTUALIZAR).
   const DIA_INICIO = 20;
   const DIA_FIN = 25;
+  const DIA_ACTUALIZAR = 3;
 
   const enGestor = !!document.getElementById('btn-declarar-unit');
   const enCierres = !!document.getElementById('lista_cierres');
@@ -51,13 +54,13 @@
     const u = unidad();
     const dia = new Date().getDate();
     if (u && u.dataset.puedeReabrir === 'true') {
-      return 'Esta unidad <strong>ya está declarada</strong> para este mes. Si necesitas corregir algo, usa "Volver a Pendiente" mientras dure el plazo.';
+      return 'Esta unidad <strong>ya está declarada</strong> para este mes. Si necesitas corregir algo, usa "Volver a Pendiente" hasta el día ' + DIA_FIN + '.';
     }
-    if (dia < DIA_INICIO || dia > DIA_FIN) {
-      return 'Ahora está apagado porque <strong>el plazo está cerrado</strong>: se declara del día <strong>' + DIA_INICIO + ' al ' + DIA_FIN +
-        '</strong> de cada mes. Vuelve entonces para conseguir el logro.';
+    if (dia < DIA_INICIO) {
+      return 'Ahora está apagado porque <strong>aún no toca</strong>: se declara desde el día <strong>' + DIA_INICIO +
+        '</strong> hasta fin de mes (en plazo hasta el ' + DIA_FIN + '). Vuelve entonces para conseguir el logro.';
     }
-    return 'Ahora está apagado: esta unidad no se puede declarar (no está entre las tuyas, o le queda un mes anterior por declarar).';
+    return 'Ahora está apagado: esta unidad no se puede declarar (ya la declaraste este mes, no está entre las tuyas o no tiene cargos).';
   }
 
   function pasosGestor() {
@@ -72,7 +75,9 @@
         selector: '#col-panel-dept, #col-panel-cargo, #col-panel-contrato',
         titulo: 'Revisa antes de declarar',
         texto: 'Al declarar, Orbith guarda una <strong>fotografía</strong> de la unidad tal como está: sus departamentos, cargos y contratos. ' +
-          'Esa fotografía es la que leen los informes de ese mes, así que comprueba que todo esté al día.',
+          'Esa fotografía es la que leen los informes de ese mes, así que comprueba que todo esté al día. ' +
+          'Si a fin de mes no la has declarado, Orbith la cierra sola con lo que haya, y del día 1 al ' + DIA_ACTUALIZAR +
+          ' podrás <strong>actualizar</strong> ese cierre automático con este mismo botón.',
       },
       {
         selector: '#btn-declarar-unit', interactivo: true, paciencia: 3000,
@@ -96,8 +101,8 @@
         titulo: 'Si te equivocas',
         texto: function () {
           return (declarado ? '<strong>¡Logro conseguido!</strong> ' : '') +
-            'El botón amarillo, <strong>"Volver a Pendiente"</strong>, descarta la fotografía para corregir los datos y volver a declarar, mientras dure el plazo. ' +
-            'Los cambios que hagas una vez cerrado el plazo cuentan para el mes siguiente.';
+            'El botón amarillo, <strong>"Volver a Pendiente"</strong>, descarta la fotografía para corregir los datos y volver a declarar, hasta el día ' + DIA_FIN + '. ' +
+            'Los cambios que hagas después cuentan para el mes siguiente.';
         },
         acciones: [{
           texto: 'Ver Cierres Mensuales', icono: 'bx-calendar-check',
@@ -123,24 +128,20 @@
       {
         selector: '.inf-hero',
         titulo: 'Cierres Mensuales',
-        texto: 'Cada mes, del día <strong>' + DIA_INICIO + ' al ' + DIA_FIN + '</strong>, cada unidad declara su plantilla al día. ' +
-          'Arriba a la derecha ves si el plazo está abierto ahora.',
+        texto: 'Cada mes, desde el día <strong>' + DIA_INICIO + '</strong> hasta fin de mes, cada unidad declara su plantilla al día ' +
+          '(<strong>en plazo</strong> hasta el ' + DIA_FIN + '; después, fuera de plazo). Las que no lo hagan las cierra Orbith sola a fin de mes ' +
+          '(<strong>cierre automático</strong>), y se pueden actualizar del día 1 al ' + DIA_ACTUALIZAR + '. Arriba a la derecha ves en qué momento estamos.',
       },
       {
         selector: function () { return filaDe('.inf-kpi', 'orCierresCifras'); },
         titulo: 'Cifras',
-        texto: 'Cuántas unidades hay, cuántas están <strong>actualizadas</strong>, cuántas <strong>desactualizadas</strong> (dejaron pasar su plazo) y cuántas no se han declarado nunca.',
+        texto: 'Cuántas unidades hay, cuántas están <strong>actualizadas</strong>, cuántas <strong>pendientes</strong> (en plazo, sin declarar) y cuántas <strong>desactualizadas</strong> (pasaron el día ' + DIA_FIN + ' sin declarar).',
       },
       {
         selector: '#search_container, #filter_estado, #lista_cierres',
         titulo: 'Estado por unidad',
-        texto: 'Busca una unidad o filtra por estado. El botón de cada fila abre su <strong>historial</strong>: las fotografías de cada mes.',
-      },
-      {
-        // Solo el Administrador tiene este botón: para los demás, se salta.
-        selector: '#btn-procesar',
-        titulo: 'Procesar cierres',
-        texto: 'Marca como <strong>desactualizadas</strong> las unidades que no declararon a tiempo. Es manual a propósito: nadie quiere que el servidor lo decida por su cuenta.',
+        texto: 'Busca una unidad o filtra por estado. El botón de cada fila abre su <strong>historial</strong>: las fotografías de cada mes, ' +
+          'marcadas como <strong>En plazo</strong>, <strong>Fuera de plazo</strong> o <strong>Automático</strong>.',
       },
     ];
   }

@@ -12,6 +12,9 @@
   las deriva de la propia fila TOTAL de la tabla: así el resumen de arriba no
   puede contradecir a la tabla que tiene debajo.
 
+  Sin el «Resumen» de tres tarjetas que llevaba debajo de la tabla (08-12-2026): repetía
+  cifras de las tarjetas de arriba y, al no caber, se pasaba solo a una segunda hoja.
+
   El `repeat="2"` no es decorativo: xhtml2pdf ignora <thead> y solo repite la
   cabecera en cada página si se le dice con ese atributo cuántas filas de
   cabecera tiene la tabla.
@@ -102,27 +105,6 @@
             <td>{{ totales.a_muj }}</td>
             <td>{{ totales.t_tot }}</td>
             <td>{{ totales.t_muj }}</td>
-        </tr>
-    </table>
-
-    {# --------------------------------- Resumen inferior ----------------------------- #}
-    <div class="burbujas-title">Resumen</div>
-    <table class="kpi-table">
-        <tr>
-            <td class="burbuja-inferior">
-                <div class="burbuja-label">Total de trabajadores</div>
-                <div class="burbuja-val">{{ totales.t_tot }}</div>
-            </td>
-            <td style="width: 2%;"></td>
-            <td class="burbuja-inferior">
-                <div class="burbuja-label">De ellos, mujeres</div>
-                <div class="burbuja-val" style="color: #be123c;">{{ totales.t_muj }}</div>
-            </td>
-            <td style="width: 2%;"></td>
-            <td class="burbuja-inferior">
-                <div class="burbuja-label">Plazas vacantes</div>
-                <div class="burbuja-val" style="color: #ea580c;">{{ totales.vac }}</div>
-            </td>
         </tr>
     </table>
 

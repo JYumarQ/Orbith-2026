@@ -26,10 +26,10 @@ class SoloConsultaMixin:
 class CierreUnidadAdmin(SoloConsultaMixin, admin.ModelAdmin):
     list_display = (
         'unidad_descripcion', 'anno', 'mes', 'declarado_por_nombre',
-        'fecha_declaracion', 'en_plazo', 'total_cargos',
+        'fecha_declaracion', 'en_plazo', 'automatico', 'total_cargos',
         'total_plazas_aprobadas', 'total_plazas_cubiertas',
     )
-    list_filter = ('anno', 'mes', 'en_plazo')
+    list_filter = ('anno', 'mes', 'en_plazo', 'automatico')
     search_fields = ('unidad_descripcion', 'declarado_por_nombre')
     list_select_related = ('unidad', 'declarado_por')
     date_hierarchy = 'fecha_declaracion'

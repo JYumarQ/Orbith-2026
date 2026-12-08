@@ -141,12 +141,11 @@ class ContratoBase(Base):
     
     cargo = models.ForeignKey(CargoPlantilla, on_delete=models.RESTRICT, blank=True, null= True)
     
-    reg_militar = models.TextField(max_length=3, choices=[
-        ('MTT', 'MTT'),
-        ('IMP', 'Imprescindible'),
-        ('BPD', 'BPD'),
-        ('NIN', 'No Incorporado')
-    ], blank=True, null= True)
+    # Nomenclador desde el 08-12-2026 (antes, lista fija MTT / Imprescindible / BPD /
+    # No Incorporado; ver `contratos.0032`). PROTECT: un valor en uso no se borra.
+    reg_militar = models.ForeignKey(
+        'nomencladores.NRegistroMilitar', on_delete=models.PROTECT, blank=True, null=True,
+        related_name='+', verbose_name='Registro Militar')
         
     #?CHOFER
     profesional = models.BooleanField(default=False)
@@ -333,7 +332,7 @@ class CAlta(ContratoBase):
             # del "escudo" de `save()`, de `CAltaForm.clean()` y de la regla CTR-009
             # de Subsanación.
             models.CheckConstraint(
-                check=~models.Q(tipo_salario='FIJ', tridente__isnull=False),
+                condition=~models.Q(tipo_salario='FIJ', tridente__isnull=False),
                 name='calta_fijo_sin_tridente',
             ),
         ]

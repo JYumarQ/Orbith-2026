@@ -1881,12 +1881,12 @@ class UnidadSinDeclararElCierreTests(TestCase):
 
         self.assertNotIn(str(unidad.pk), self.hallazgos())
 
-    def test_no_reclama_a_una_unidad_que_nunca_declaro(self):
-        """Sin primera declaración no hay obligación todavía."""
+    def test_tambien_reclama_a_una_unidad_que_nunca_declaro(self):
+        """Desde el 08-12-2026 todas las unidades con cargos están obligadas."""
         unidad = self._unidad('UEB Nueva', orden=3)
         self._desactualizar(unidad, con_primer_cierre=False)
 
-        self.assertNotIn(str(unidad.pk), self.hallazgos())
+        self.assertIn(str(unidad.pk), self.hallazgos())
 
     def test_no_reclama_a_una_unidad_al_dia(self):
         unidad = self._unidad('UEB Sur', orden=4)

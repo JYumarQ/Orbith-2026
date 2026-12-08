@@ -79,6 +79,8 @@
                         </small>
                     </div>
 
+                    {% include 'pages/aspirante/partials/avisos_edad.html' with aviso=None rara='' %}
+
                     <div class="col-md-4">
                         {{ form.nombre.label_tag }}  
                         {{ form.nombre }}

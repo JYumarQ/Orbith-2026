@@ -22,7 +22,7 @@ from usuarios.permisos_especiales import permiso_required
 # (25-10-2026, ver `usuarios/permisos_especiales.py`).
 admin_required = permiso_required('nomencladores')
 
-from . import views, views_importes, views_orden
+from . import views, views_importes, views_orden, views_registro_militar
 from .proteccion import json_seguro
 
 
@@ -163,6 +163,12 @@ urlpatterns = [
     path('importes/<str:slug>/nuevo/', views_importes.guardar, name='importe_nuevo'),
     path('importes/<str:slug>/<int:pk>/editar/', views_importes.guardar, name='importe_editar'),
     path('importes/<str:slug>/<int:pk>/eliminar/', views_importes.eliminar, name='importe_eliminar'),
+
+    # ---------- Registro Militar (08-12-2026): mismo patrón de tarjeta + modal ----------
+    path('registro-militar/tarjeta/', views_registro_militar.tarjeta, name='registro_militar_tarjeta'),
+    path('registro-militar/nuevo/', views_registro_militar.guardar, name='registro_militar_nuevo'),
+    path('registro-militar/<int:pk>/editar/', views_registro_militar.guardar, name='registro_militar_editar'),
+    path('registro-militar/<int:pk>/eliminar/', views_registro_militar.eliminar, name='registro_militar_eliminar'),
 
     # ---------- Orden por arrastre (3.8.2) ----------
     path('api/orden/<str:slug>/', api(views_orden.guardar_orden), name='nomenclador_orden'),

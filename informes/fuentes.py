@@ -576,6 +576,18 @@ def fuente_de_cierre(periodo, unidades_ids=None):
     )
 
 
+def texto_sin_cierre(context):
+    """El aviso «este informe no incluye N unidades» que ya sale en pantalla, en
+    una sola línea para PDF, Word y Excel (08-12-2026). Cadena vacía si el
+    informe es de la información actual o no falta ninguna unidad."""
+    faltan = context.get('unidades_sin_cierre') or []
+    if not context.get('es_historico') or not faltan:
+        return ''
+    return ('Atención: este informe no incluye %d unidad(es) que no tienen cierre '
+            'de %s: %s.' % (len(faltan), context.get('fuente_etiqueta') or 'ese mes',
+                            ', '.join(faltan)))
+
+
 # --------------------------------------------------------------------------
 # Punto de entrada de las vistas
 # --------------------------------------------------------------------------

@@ -135,6 +135,11 @@ def _opciones_especialidades():
     return list(NEspecialidad.objects.values_list("nombre", "nombre").distinct())
 
 
+def _opciones_registros_militares():
+    from nomencladores.models import NRegistroMilitar
+    return list(NRegistroMilitar.objects.values_list("descripcion", "descripcion"))
+
+
 def _opciones_niveles_preparacion():
     from nomencladores.models import NNivelPreparacion
     return list(NNivelPreparacion.objects.values_list("nombre", "nombre").distinct())
@@ -333,15 +338,14 @@ def _campos_calta():
         },
         "reg_militar": {
             "label": "Registro Militar",
-            "ruta_orm": "reg_militar",
+            # Nomenclador desde el 08-12-2026: se filtra por el nombre, igual que en
+            # los cierres, que guardan el nombre de ese día.
+            "ruta_orm": "reg_militar__descripcion",
             "tipo": "opcion",
             "categoria": "trabajador",
             "filtrable": True, "ordenable": True, "agrupable": True,
             "sensible": False,
-            "choices": [
-                ("MTT", "MTT"), ("IMP", "Imprescindible"),
-                ("BPD", "BPD"), ("NIN", "No Incorporado"),
-            ],
+            "choices_dinamicas": _opciones_registros_militares,
         },
         "profesional": {
             "label": "Chofer Profesional",

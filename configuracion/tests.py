@@ -34,3 +34,37 @@ class AuditoriaAdminTests(TestCase):
             object_id=str(config.pk), accion='UPD').latest('fecha')
         self.assertEqual(evento.usuario_id, self.admin.pk)
         self.assertEqual(evento.modulo, 'configuracion')
+
+
+class LogoDeRespaldoTests(TestCase):
+    """Logo de los documentos (08-12-2026): manda el de Parámetros Generales; si no hay
+    ninguno o su fichero falta en el disco, el de la UNE que trae Orbith."""
+
+    def test_sin_logo_o_con_el_fichero_perdido_usa_el_de_respaldo(self):
+        from .models import ruta_del_logo
+
+        config = Configuracion.objects.create(nombre_empresa='Empresa Eléctrica Camagüey')
+        self.assertTrue(ruta_del_logo(config).endswith('logo_une.png'))
+        self.assertTrue(ruta_del_logo(None).endswith('logo_une.png'))
+        config.logo = 'img/empr/no_existe.png'
+        self.assertTrue(ruta_del_logo(config).endswith('logo_une.png'))
+
+    def test_el_logo_subido_manda(self):
+        import os
+        import shutil
+        import tempfile
+
+        from django.test import override_settings
+
+        from .models import ruta_del_logo
+
+        carpeta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, carpeta, ignore_errors=True)
+        with override_settings(MEDIA_ROOT=carpeta):
+            os.makedirs(os.path.join(carpeta, 'img', 'empr'))
+            with open(os.path.join(carpeta, 'img', 'empr', 'propio.png'), 'wb') as fichero:
+                fichero.write(b'png')
+            config = Configuracion.objects.create(nombre_empresa='Empresa Eléctrica Camagüey',
+                                                  logo='img/empr/propio.png')
+            self.assertTrue(ruta_del_logo(config).endswith('propio.png'))
+            self.assertEqual(config.ruta_logo, ruta_del_logo(config))

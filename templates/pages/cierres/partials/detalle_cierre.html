@@ -54,13 +54,17 @@
             </div>
 
             <p class="small text-slate-400">
-                Declarado por <strong>{{ cierre.declarado_por_nombre|default:"—" }}</strong>
-                el {{ cierre.fecha_declaracion|date:"d/m/Y H:i" }} —
-                {% if cierre.en_plazo %}
-                    <span class="text-emerald-600 fw-bold">en plazo</span>
+                {% if cierre.automatico %}
+                    Cerrado automáticamente por Orbith el {{ cierre.fecha_declaracion|date:"d/m/Y H:i" }}
+                    {% if cierre.fecha_actualizacion %}
+                        · actualizado por <strong>{{ cierre.declarado_por_nombre|default:"—" }}</strong>
+                        el {{ cierre.fecha_actualizacion|date:"d/m/Y H:i" }}
+                    {% endif %} —
                 {% else %}
-                    <span class="text-orange-500 fw-bold">fuera de plazo</span>
+                    Declarado por <strong>{{ cierre.declarado_por_nombre|default:"—" }}</strong>
+                    el {{ cierre.fecha_declaracion|date:"d/m/Y H:i" }} —
                 {% endif %}
+                <span class="{{ cierre.clase_plazo }}">{{ cierre.estado_plazo }}</span>
             </p>
 
             {% for departamento, cargos in departamentos %}

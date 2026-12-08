@@ -1,0 +1,8 @@
+{% comment %} Carnet cuyo 7º dígito (el siglo) no cuadra (23-11-2026, ver bolsa/carnet.py).
+   Estos formularios no tienen la edad, así que el aviso va en una franja arriba. Si
+   RRHH ya comprobó el carné físico (ASP-011 en «Falso positivo»), no sale. {% endcomment %}
+{% with aviso=aspirante.aviso_siglo_carnet %}{% if aviso and not aviso.comprobado %}
+<div class="alert alert-danger py-2 px-3 small mb-3">
+    <i class="bx bx-id-card me-1"></i><strong>Carnet de identidad:</strong> {{ aviso.texto }}
+</div>
+{% endif %}{% endwith %}

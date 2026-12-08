@@ -595,3 +595,12 @@ select.chip-multiselect-native { display: none !important; }
 .switch-del-cargo { pointer-events: none; }
 .switch-del-cargo .form-check-input:disabled,
 .switch-del-cargo .form-check-input:disabled ~ .form-check-label { opacity: 1; }
+
+/* Edad de un carnet cuyo 7º dígito (el siglo) no cuadra con el año: marco rojo
+   (23-11-2026, ver bolsa/carnet.py). No es `is-invalid` a propósito: ese marca un
+   error que bloquea Guardar, y esto solo pide comprobar el carné físico. */
+#edad_calculada.edad-siglo-no-cuadra {
+  border: 2px solid var(--bs-danger) !important;
+  color: var(--bs-danger);
+  font-weight: 600;
+}

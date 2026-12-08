@@ -1,0 +1,67 @@
+{% comment %}
+  Tarjeta del nomenclador Registro Militar (08-12-2026). Sus valores son las
+  opciones del campo «Registro Militar» de los formularios de contrato. Se ordena
+  arrastrando las filas (`data-orden`, ver `views_orden.py`). Un valor que usen
+  contratos o bajas no se borra: la vista lo explica.
+
+  La sirve `nomencladores.views_registro_militar.tarjeta`.
+{% endcomment %}
+<div class="section-card h-100 d-flex flex-column m-0">
+  <div class="card-header-flex">
+    <div class="d-flex align-items-center gap-2">
+      <div class="icon-blue"><i class="fas fa-shield-alt"></i></div>
+      <div>
+        <h6 class="m-0 fw-bold text-slate-800">Registro Militar</h6>
+        <small class="text-slate-400 fw-bold" style="font-size: 0.6rem; letter-spacing: 1px;">
+          OBLIGATORIO EN CADA CONTRATO
+        </small>
+      </div>
+    </div>
+    <button class="btn-add-modern"
+            hx-get="{% url 'registro_militar_nuevo' %}"
+            hx-target="#modal_importes" hx-swap="innerHTML"
+            title="Añadir">
+      <i class="fas fa-plus"></i> Añadir
+    </button>
+  </div>
+
+  <div class="table-container-modern flex-grow-1 overflow-auto" style="max-height: 350px;">
+    <table class="table-modern">
+      <thead>
+        <tr>
+          <th>Nombre</th>
+          <th class="text-center" style="width: 90px;">Acciones</th>
+        </tr>
+      </thead>
+      <tbody data-orden="registro-militar">
+        {% for valor in valores %}
+          <tr data-id="{{ valor.pk }}">
+            <td>{{ valor.descripcion }}</td>
+            <td class="text-center">
+              <div class="d-flex justify-content-center gap-1">
+                <button class="btn-action-modern" title="Editar"
+                        hx-get="{% url 'registro_militar_editar' valor.pk %}"
+                        hx-target="#modal_importes" hx-swap="innerHTML">
+                  <i class="fas fa-pencil-alt"></i>
+                </button>
+                <button class="btn-action-modern" title="Eliminar" style="color: #f43f5e;"
+                        hx-post="{% url 'registro_militar_eliminar' valor.pk %}"
+                        hx-trigger="confirmed"
+                        data-swal-confirm="Se eliminará «{{ valor.descripcion }}» del nomenclador. Si lo usa algún contrato o baja, no se borrará.">
+                  <i class="fas fa-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="2" class="text-center text-slate-400 py-4">
+              Sin valores. Añádalos con «Añadir»: son las opciones del Registro Militar
+              del contrato, que es obligatorio.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

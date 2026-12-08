@@ -76,6 +76,19 @@ class CierreUnidad(Base):
         verbose_name='Declarado en plazo',
         help_text='Falso si se declaró fuera de la ventana del 20 al 25 de su propio mes.',
     )
+    # Cierre de mes automático (08-12-2026): Orbith cierra a fin de mes las
+    # unidades que no declararon. Ese cierre se puede actualizar del día 1 al 3
+    # del mes siguiente; `fecha_actualizacion` dice cuándo.
+    automatico = models.BooleanField(
+        default=False,
+        verbose_name='Cierre automático',
+        help_text='Verdadero si lo hizo Orbith porque la unidad no declaró a tiempo.',
+    )
+    fecha_actualizacion = models.DateTimeField(
+        null=True, blank=True,
+        verbose_name='Actualizado el',
+        help_text='Cuándo se actualizó el cierre automático (días 1 a 3 del mes siguiente).',
+    )
     # --- Estructura de la unidad, congelada ---
     unidad_descripcion = models.CharField(max_length=150)
     unidad_padre_id_original = models.IntegerField(null=True, blank=True)
@@ -129,7 +142,23 @@ class CierreUnidad(Base):
 
     @property
     def estado_plazo(self):
+        """«En plazo», «Fuera de plazo», «Automático» o «Automático · actualizado
+        el dd/mm». Es la etiqueta que ven Cierres, Estadísticas de uso y los
+        informes."""
+        if self.automatico:
+            if self.fecha_actualizacion:
+                from django.utils import timezone
+                dia = timezone.localtime(self.fecha_actualizacion)
+                return f'Automático · actualizado el {dia:%d/%m}'
+            return 'Automático'
         return 'En plazo' if self.en_plazo else 'Fuera de plazo'
+
+    @property
+    def clase_plazo(self):
+        """Insignia de `estado_plazo`, con la paleta de los Informes de RRHH."""
+        if self.automatico:
+            return 'inf-estado inf-estado--critico'
+        return 'inf-estado inf-estado--ok' if self.en_plazo else 'inf-estado inf-estado--aviso'
 
 
 class CierreCargo(models.Model):
@@ -291,7 +320,8 @@ class CierreContrato(models.Model):
     # dejaba sin respuesta a la mitad de los campos que el usuario puede marcar.
     # Lo que no se puede recuperar hacia atrás son los cierres ya declarados
     # antes de añadir estas columnas: ahí saldrán vacías.
-    reg_militar = models.CharField(max_length=3, blank=True)
+    # El NOMBRE del Registro Militar de ese día (antes la sigla; ver `cierres.0011`).
+    reg_militar = models.CharField(max_length=50, blank=True)
     profesional = models.BooleanField(default=False)
     jubilado_recontratado = models.BooleanField(default=False)
     fecha_alta_entidad = models.DateField(null=True, blank=True)
@@ -352,7 +382,8 @@ class EstadoCierreUnidad(Base):
     recorrer todas las unidades en Python — mismo criterio que
     `CargoPlantilla.cant_cubierta` frente a `cant_cubierta_real`.
 
-    Se refresca en cada declaración y en el barrido diario (`procesar_cierres`).
+    Se refresca en cada declaración y en el barrido diario automático
+    (`servicios.barrido_si_toca`).
     """
 
     unidad = models.OneToOneField(

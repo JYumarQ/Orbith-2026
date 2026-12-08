@@ -29,27 +29,30 @@
     <meta charset="UTF-8">
     <title>{% block titulo_documento %}Informe de RRHH{% endblock %}</title>
     <style>
+        {% comment %} `pdf_casi_al_borde` (lo pone la vista): márgenes de 0,5 cm para
+           los informes con muchas columnas (Contratos Determinados, 08-12-2026). Más
+           cerca del borde, muchas impresoras ya no imprimen. {% endcomment %}
         @page {
             size: {% block tamano_pagina %}letter landscape{% endblock %};
-            margin: 1cm 1.5cm;
+            margin: 1cm {% if pdf_casi_al_borde %}0.5cm{% else %}1.5cm{% endif %};
             /* El margen superior tiene que dejar sitio al frame de la cabecera,
                o la tabla se le monta encima. */
-            margin-top: 4.5cm;
-            margin-bottom: 2cm;
+            margin-top: {% if pdf_casi_al_borde %}4cm{% else %}4.5cm{% endif %};
+            margin-bottom: {% if pdf_casi_al_borde %}1.5cm{% else %}2cm{% endif %};
 
             @frame header {
                 -pdf-frame-content: header_content;
-                top: 1cm;
-                left: 1.5cm;
-                right: 1.5cm;
+                top: {% if pdf_casi_al_borde %}0.5cm{% else %}1cm{% endif %};
+                left: {% if pdf_casi_al_borde %}0.5cm{% else %}1.5cm{% endif %};
+                right: {% if pdf_casi_al_borde %}0.5cm{% else %}1.5cm{% endif %};
                 height: 3.5cm;
             }
 
             @frame footer {
                 -pdf-frame-content: footer_content;
-                bottom: 0.5cm;
-                left: 1.5cm;
-                right: 1.5cm;
+                bottom: {% if pdf_casi_al_borde %}0.3cm{% else %}0.5cm{% endif %};
+                left: {% if pdf_casi_al_borde %}0.5cm{% else %}1.5cm{% endif %};
+                right: {% if pdf_casi_al_borde %}0.5cm{% else %}1.5cm{% endif %};
                 height: 1cm;
             }
         }
@@ -120,8 +123,8 @@
         <table style="width: 100%; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px;">
             <tr>
                 <td style="width: 15%; vertical-align: middle; text-align: center;">
-                    {% if config.logo %}
-                        <img src="{{ config.logo.path }}" width="80" alt="Logo">
+                    {% if config.ruta_logo %}
+                        <img src="{{ config.ruta_logo }}" width="80" alt="Logo">
                     {% else %}
                         <div style="background-color: #1e3a8a; color: white; width: 50px; height: 50px; text-align: center; line-height: 50px; font-weight: bold; border-radius: 8px; font-size: 14px;">
                             UNE
@@ -183,6 +186,15 @@
     {% if cab_lista_aparte %}
     <div class="lista-unidades">
         <strong>Unidades incluidas:</strong> {{ cab_unidades|join:" &middot; " }}
+    </div>
+    {% endif %}
+
+    {% comment %} Mismo aviso que en pantalla (08-12-2026): en un mes cerrado, las
+       unidades sin cierre no están en las cifras. {% endcomment %}
+    {% if es_historico and unidades_sin_cierre %}
+    <div style="font-size: 9pt; color: #b91c1c; font-weight: bold; margin-bottom: 10px;">
+        Atención: este informe no incluye {{ unidades_sin_cierre|length }} unidad(es) que no tienen
+        cierre de {{ fuente_etiqueta|default:"ese mes" }}: {{ unidades_sin_cierre|join:", " }}.
     </div>
     {% endif %}
 
