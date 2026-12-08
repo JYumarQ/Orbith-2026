@@ -34,7 +34,7 @@ class CAltaAdmin(AuditoriaAdminMixin, admin.ModelAdmin):
         if 'fecha_alta_entidad' in form.base_fields:
             form.base_fields['fecha_alta_entidad'].help_text = (
                 'Excepción de Admin: aquí se permite una fecha posterior a '
-                '"F. de Contratación" (fecha_alta), a diferencia de los '
+                '"fecha de alta" (fecha_alta, la del Alta Inicial), a diferencia de los '
                 'formularios normales de contrato.'
             )
         return form

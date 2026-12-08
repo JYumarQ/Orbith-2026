@@ -432,7 +432,7 @@ def ventana_antiguedad(request):
         titulo='Años de servicio' + (' · ' + rango if rango else ''),
         tablas=[Tabla('Años de servicio', [
             ('Exp.', 'expediente', ''), ('Nombre', 'nombre', ''), ('Unidad', 'unidad', ''),
-            ('Cargo', 'cargo', ''), ('F. alta entidad', 'fecha_alta_entidad', 'fecha'),
+            ('Cargo', 'cargo', ''), ('F. Alta Ininterrumpida', 'fecha_alta_entidad', 'fecha'),
             ('Años', 'annos', 'num'), ('Importe', 'importe', 'dinero')], filas)],
         cifras=[('Personas', len(filas))])
 

@@ -48,6 +48,9 @@ def _eventos_json(historico, meses=None):
     meses = meses or {}
     grupos = eh.ciclos(historico, incluir_borrados=True)
     ultimo = eh.ultimo_del_vigente(historico)
+    # Una baja se puede quitar si detrás hay una recontratación (08-12-2026).
+    vivos = historico.vivos()
+    siguiente = {vivos[i].clave: vivos[i + 1] for i in range(len(vivos) - 1)}
     salida = []
     for numero, grupo in enumerate(grupos, start=1):
         abierto = grupo[-1].tipo != eh.BAJA or grupo[-1].borrado
@@ -65,6 +68,11 @@ def _eventos_json(historico, meses=None):
                 'a_mano': e.a_mano, 'unidad_fk_id': e.unidad_fk_id, 'unidad_fk': e.unidad_fk,
                 'plaza_reconocida': e.plaza_reconocida,
                 'ultimo_vigente': ultimo is not None and e.clave == ultimo.clave,
+                # Editor flexible (08-12-2026)
+                'fecha_alta_entidad': _iso(e.fecha_alta_entidad),
+                'era_alta': e.era_alta, 'quitada': e.quitada,
+                'puede_quitar': (e.tipo == eh.BAJA and not e.borrado and not e.nuevo
+                                 and getattr(siguiente.get(e.clave), 'tipo', None) == eh.ALTA),
             })
     return salida
 
@@ -162,11 +170,11 @@ def editor_historico(request, aspirante_id):
         'avisos': eh.mismo_dia(historico),
         'catalogos': _catalogos(),
         'tiene_contrato': contrato is not None,
-        # F. de Contratación del contrato vigente y si le falta el Alta Inicial
+        # fecha de alta del contrato vigente y si le falta el Alta Inicial
         # (CTR-004 y MOV-014, 18-11-2026): la pantalla lo avisa arriba.
         'fecha_contrato': _iso(historico.fecha_contrato) if contrato is not None else None,
         'falta_alta': bool(historico.alta_propuesta),
-        # El movimiento que era el alta (el mismo día que la F. de Contratación): al
+        # El movimiento que era el alta (el mismo día que la fecha de alta): al
         # crear el Alta Inicial, la pantalla lo marca para borrar.
         'alta_sustituye': (historico.alta_propuesta or {}).get('sustituye'),
     }

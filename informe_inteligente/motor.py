@@ -111,14 +111,28 @@ def _aplicar_anotaciones_necesarias(queryset, definicion_modelo, keys_campos_usa
                 )
             )
         elif key == "antiguedad":
-            # Años cumplidos en la entidad, misma lógica que "edad" pero sobre
-            # fecha_alta_entidad, que vive directo en CAlta (sin pasar por
-            # aspirante__): un contrato puede tener antigüedad distinta a la
-            # de otro del mismo trabajador si fue recontratado.
+            # Años de servicio cumplidos, misma lógica que "edad" pero sobre la
+            # fecha de antigüedad (F. Alta Ininterrumpida menos los años
+            # anteriores, 08-12-2026). Los cierres anteriores a ese dato no la
+            # tienen: para ellos, la F. Alta Ininterrumpida de la foto.
             from django.db.models import IntegerField
+            from django.db.models.functions import Coalesce
             queryset = queryset.annotate(
-                antiguedad=EdadExacta(F("fecha_alta_entidad"), output_field=IntegerField())
+                antiguedad=EdadExacta(Coalesce(F("fecha_antiguedad"), F("fecha_alta_entidad")),
+                                      output_field=IntegerField())
             )
+        elif key == "fecha_cargo":
+            # «Fecha Cargo Actual» (08-12-2026): la del último movimiento que cambió el
+            # cargo, el departamento o la unidad; sin ninguno, la del Alta Inicial. Misma
+            # regla que `CAlta.fecha_cargo_actual`, en la misma consulta. GREATEST de
+            # PostgreSQL ignora el NULL de quien no tiene ningún cambio.
+            from django.db.models import DateField, OuterRef, Subquery
+            from django.db.models.functions import Greatest
+            from contratos.models import TMovimiento, movimientos_con_cambio_de_plaza
+            ultimo = (movimientos_con_cambio_de_plaza(TMovimiento.objects.filter(contrato=OuterRef("pk")))
+                      .order_by("-fecha_efectiva", "-pk").values("fecha_efectiva")[:1])
+            queryset = queryset.annotate(fecha_cargo=Greatest(
+                Subquery(ultimo, output_field=DateField()), F("fecha_alta"), output_field=DateField()))
         elif key == "cumpleanos":
             # Mes y día de nacimiento por separado: permiten mostrar "15 AGO"
             # (formateado en views.py) y ordenar cronológicamente sin depender
@@ -508,7 +522,9 @@ def _expresion_de_campo(campo, key_campo, ruta_aspirante=None):
     # o no esa columna. Leer `F("antiguedad")` reventaría con FieldError en
     # cuanto el informe no la incluyera.
     if key_campo == "antiguedad":
-        return EdadExacta(F("fecha_alta_entidad"), output_field=IntegerField())
+        from django.db.models.functions import Coalesce
+        return EdadExacta(Coalesce(F("fecha_antiguedad"), F("fecha_alta_entidad")),
+                          output_field=IntegerField())
 
     # Mismo motivo que la antigüedad: el indicador de plazas vacantes se calcula
     # aunque el usuario no haya elegido esa columna, así que no puede depender

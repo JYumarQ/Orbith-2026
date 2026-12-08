@@ -134,7 +134,7 @@ class FilaContrato:
     # pulsa enseña quiénes son). En un cierre es el id que tenía al cerrar.
     aspirante_id: object = None
     # Desde cuándo cuenta la duración: el último movimiento del contrato (renovación,
-    # 18-11-2026). En un cierre no se sabe: cuenta desde la F. de Contratación.
+    # 18-11-2026). En un cierre no se sabe: cuenta desde la fecha de alta.
     inicio_periodo: object = None
 
     @property

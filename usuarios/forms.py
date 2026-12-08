@@ -675,7 +675,7 @@ class PerfilPermisosForm(forms.ModelForm):
         from .models import PerfilPermisos
         model = PerfilPermisos
         fields = ('nombre', 'descripcion', 'resolver_solicitudes', 'editar_sin_solicitud', 'nomencladores',
-                  'gestor_completo', 'editor_historico', 'subsanacion', 'auditoria')
+                  'gestor_completo', 'editor_historico', 'ajustar_annos_servicio', 'subsanacion', 'auditoria')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -684,7 +684,7 @@ class PerfilPermisosForm(forms.ModelForm):
         self.fields['descripcion'].widget.attrs.update(
             {'class': 'form-control', 'placeholder': 'Para qué sirve este perfil (opcional)'})
         for codigo in ('resolver_solicitudes', 'editar_sin_solicitud', 'nomencladores', 'gestor_completo',
-                       'editor_historico', 'subsanacion', 'auditoria'):
+                       'editor_historico', 'ajustar_annos_servicio', 'subsanacion', 'auditoria'):
             self.fields[codigo].widget.attrs.update({'class': 'form-check-input'})
 
     def clean_nombre(self):

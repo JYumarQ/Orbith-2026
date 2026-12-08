@@ -47,6 +47,9 @@ PERMISOS = (
      'Crea y edita unidades organizativas y trabaja en la plantilla de toda la empresa.'),
     ('editor_historico', 'Editor del histórico',
      'Corrige el histórico de cualquier trabajador, con motivo obligatorio.'),
+    ('ajustar_annos_servicio', 'Ajustar años de servicio',
+     'Escribe o corrige a mano los años de servicio anteriores de un contrato ya creado '
+     '(cambian su pago). Al crear un contrato los pone quien lo crea.'),
     ('subsanacion', 'Subsanación como administrador',
      'Ve todos los avisos de la empresa y lanza el análisis completo.'),
     ('auditoria', 'Auditoría y estadísticas',

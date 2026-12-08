@@ -229,7 +229,7 @@ def datos_de_trabajador(contrato, *, fondo_tarifa, referencia,
         'maestria': contrato.importe_maestria,
         'doctorado': contrato.importe_doctorado,
         'instructor': contrato.importe_instructor,
-        'anos_servicio': annos_de_servicio(contrato.fecha_alta_entidad, referencia),
+        'anos_servicio': annos_de_servicio(contrato.fecha_para_antiguedad, referencia),
         'fecha_alta_entidad': contrato.fecha_alta_entidad,
     }
 

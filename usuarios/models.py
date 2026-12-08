@@ -24,6 +24,9 @@ class PerfilPermisos(models.Model):
     nomencladores = models.BooleanField(default=False, verbose_name='Nomencladores y parámetros')
     gestor_completo = models.BooleanField(default=False, verbose_name='Gestor de plantilla completo')
     editor_historico = models.BooleanField(default=False, verbose_name='Editor del histórico')
+    # 08-12-2026: escribir o corregir a mano los años de servicio anteriores de un
+    # contrato ya creado (al crearlo los pone quien lo crea).
+    ajustar_annos_servicio = models.BooleanField(default=False, verbose_name='Ajustar años de servicio')
     subsanacion = models.BooleanField(default=False, verbose_name='Subsanación como administrador')
     auditoria = models.BooleanField(default=False, verbose_name='Auditoría y estadísticas')
     fecha_creado = models.DateTimeField(auto_now_add=True)

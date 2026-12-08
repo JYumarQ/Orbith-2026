@@ -1,5 +1,5 @@
 ========================================================================================================================
-ORBITH 3.10.1 — ACTUALIZAR EL SERVIDOR SIN INTERNET
+ORBITH 3.11.0 — ACTUALIZAR EL SERVIDOR SIN INTERNET
 Para el Jefe de Informática · Empresa Eléctrica Camagüey · 08/12/2026
 ========================================================================================================================
 
@@ -39,13 +39,20 @@ ACTUALIZAR
 
    La primera guarda la versión actual con la fecha de hoy. La segunda crea la carpeta orbith nueva. La tercera es el
    script: pregunta una vez y copia la configuración, las fotos y el registro de errores, instala los paquetes de
-   Python sin internet, hace una copia de la base de datos y la actualiza. Tarda unos minutos.
+   Python sin internet, hace una copia de la base de datos y la actualiza; al final completa en el histórico el
+   tipo de contrato y el motivo que faltan, solo los que se saben con certeza. Tarda unos minutos.
 
-4. Arranque el servicio. En Orbith, menú del usuario > Acerca de Orbith debe decir 3.10.1. Quite el modo mantenimiento.
+4. Arranque el servicio. En Orbith, menú del usuario > Acerca de Orbith debe decir 3.11.0. Quite el modo mantenimiento.
 
 5. Una sola vez, el Administrador de Orbith (no informática): vuelva a subir el logo de la empresa en Parámetros
    Generales; el fichero se perdió en una actualización anterior. Los usuarios a los que les falte la foto de perfil,
    que la suban de nuevo. Desde esta versión las fotos se copian solas en cada actualización.
+
+6. El Administrador de Orbith, cuando todo funcione:
+   - En Subsanación, lance el análisis completo: así salen al día la regla nueva CTR-026 y los avisos de años de
+     servicio (CTR-025), que RRHH debe revisar.
+   - En el panel de administración, Soporte > Actualizar Orbith, descargue el diagnóstico del servidor y envíeselo a
+     Juan: con él, las próximas versiones se podrán instalar desde la web.
 
 
 ========================================================================================================================
@@ -91,4 +98,10 @@ falta extensiones ni permisos nuevos en PostgreSQL.
        se toca). nomencladores 0016, contratos 0032-0033 y cierres 0011: el Registro Militar pasa a ser un
        nomenclador de 6 valores; contratos, bajas, solicitudes y cierres pasan su sigla al valor nuevo y se BORRA la
        columna de la sigla. cierres 0012: marca de cierre automático. progreso 0041: texto de la Guía del cierre.
+3.11.0 bolsa 0013: campos nuevos, vacíos, para los años de servicio anteriores escritos a mano. usuarios 0013: permiso
+       especial «Ajustar años de servicio». contratos 0034: solo cambia el nombre visible «F. Alta Ininterrumpida».
+       contratos 0035-0036: fecha de antigüedad de cada contrato y de cada baja; se rellena con las etapas que
+       Orbith ya conoce (casi todos quedan con su F. Alta Ininterrumpida). cierres 0013-0014: «Fecha Cargo Actual» y
+       fecha de antigüedad en la foto de cada cierre (la primera se rellena con los movimientos de cada mes).
+       progreso 0042: texto de la Guía.
 ========================================================================================================================

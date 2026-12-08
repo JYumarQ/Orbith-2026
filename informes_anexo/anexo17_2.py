@@ -116,9 +116,9 @@ def _fila(cargo, contrato, referencia):
     escala = (contrato.salario_actual or 0) if contrato else 0
 
     # `annos_y_pago` devuelve `(años, cuantía)`; la cuantía es `None` cuando no
-    # hay fecha de alta en la entidad, que es distinto de cobrar cero.
+    # hay F. Alta Ininterrumpida, que es distinto de cobrar cero.
     _, pago_annos = annos_y_pago(
-        contrato.fecha_alta_entidad, referencia) if contrato else (0, None)
+        contrato.fecha_para_antiguedad, referencia) if contrato else (0, None)
     annos_servicio = pago_annos or 0
 
     # El TOTAL no incluye el CLA ni la nocturnidad: esas dos columnas llevan la

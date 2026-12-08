@@ -1,19 +1,44 @@
 {% comment %}
-  Los dos campos derivados de la F. Alta Entidad. Los pinta `cargar_annos_servicio()`.
+  Lo que se deriva de la antigüedad (08-12-2026). Lo pinta `cargar_annos_servicio()`.
 
   El que va dentro del destino (`#pago_annos_servicio`) es el importe, porque vive
-  en la pestaña Salario junto a las otras tres cifras. Los «Años Servicio» de la
-  pestaña Plantilla viajan como intercambio fuera de banda (`hx-swap-oob`): es el
-  mismo cálculo y una sola petición debe dejar las dos pestañas coherentes.
+  en la pestaña Salario junto a las otras tres cifras. La casilla «Años Servicio» y
+  la línea con el detalle de la pestaña Plantilla viajan como intercambio fuera de
+  banda (`hx-swap-oob`): es el mismo cálculo y una sola petición debe dejar las dos
+  pestañas coherentes.
 
-  Ninguno de los dos lleva `name`: son solo lectura y NO se guardan en `CAlta`.
-  El motivo está explicado en `contratos/annos_servicio.py`.
+  La casilla enseña el TOTAL como el Excel de RRHH (2 decimales). Con doble clic se
+  escriben los años ANTERIORES (static/js/formulario_contrato.js): los datos que
+  necesita van en sus `data-`. Nada de esto lleva `name`: se guardan los campos
+  ocultos `anos_anteriores*` del formulario, en la persona, al guardar el contrato.
 {% endcomment %}
 <label for="pagoAnnosServicio">Pago Años de Servicio</label>
 <input class="form-control" id="pagoAnnosServicio" readonly
        value="{{ pago_annos_servicio }}" placeholder="---"
-       title="Cuantía de la Escala de Años de Servicio que corresponde a los años cumplidos en la entidad">
+       title="Cuantía de la Escala de Años de Servicio que corresponde a los años cumplidos">
 
-<input type="text" id="id_annos_servicio" class="form-control bg-light text-center px-1"
-       readonly placeholder="---" value="{{ annos_servicio }}" hx-swap-oob="true"
-       title="Años completos cumplidos en la entidad, según la F. Alta Entidad">
+<input type="text" id="id_annos_servicio" hx-swap-oob="true"
+       class="form-control bg-light text-center px-1{% if pendiente %} border-primary border-2{% endif %}"
+       readonly placeholder="---" value="{{ annos_servicio }}"
+       style="cursor: {% if puede_ajustar %}pointer{% else %}help{% endif %};"
+       data-puede="{{ puede_ajustar|yesno:'1,0' }}"
+       data-guardado-a-mano="{{ guardado_a_mano|yesno:'1,0' }}"
+       data-pendiente="{{ pendiente|yesno:'1,0' }}"
+       data-actual="{% if a %}{{ a.actual|stringformat:'.2f' }}{% else %}0.00{% endif %}"
+       data-anteriores="{% if a %}{{ a.anteriores.valor|stringformat:'.2f' }}{% else %}0.00{% endif %}"
+       data-historico="{% if a %}{{ a.anteriores.historico|stringformat:'.2f' }}{% else %}0.00{% endif %}"
+       data-a-mano="{% if a and a.anteriores.a_mano %}1{% else %}0{% endif %}"
+       data-motivo="{% if a %}{{ a.anteriores.motivo }}{% endif %}"
+       title="Años de servicio como el Excel de RRHH: los anteriores más los de desde la F. Alta Ininterrumpida.{% if puede_ajustar %} Doble clic para escribir los años anteriores.{% endif %}">
+
+<div id="linea_antiguedad" hx-swap-oob="true" class="col-12 small text-muted" style="margin-top: -.35rem;">
+  {% if a %}
+    Antigüedad: <strong>{{ a.total|stringformat:'.2f' }} años</strong>
+    = {{ a.anteriores.valor|stringformat:'.2f' }} anteriores
+    ({% if a.anteriores.a_mano %}escritos a mano{% if a.anteriores.por %} por {{ a.anteriores.por }}{% endif %}{% if a.anteriores.el %} el {{ a.anteriores.el|date:'d/m/Y' }}{% endif %}{% if a.anteriores.sumado_despues %}, más {{ a.anteriores.sumado_despues|stringformat:'.2f' }} de etapas posteriores{% endif %}{% if a.anteriores.motivo %}: «{{ a.anteriores.motivo }}»{% endif %}{% else %}los calcula Orbith con el histórico{% endif %})
+    + {{ a.actual|stringformat:'.2f' }} desde la F. Alta Ininterrumpida
+    · <strong>{{ a.cumplidos }} cumplido{{ a.cumplidos|pluralize }}</strong>
+    · cumple {{ a.cumplidos|add:1 }} el {{ a.proximo|date:'d/m/Y' }}
+    {% if pendiente %}<span class="text-primary fw-semibold">· cambio sin guardar: se aplica al guardar el contrato</span>{% endif %}
+  {% endif %}
+</div>

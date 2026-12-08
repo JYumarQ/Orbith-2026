@@ -287,7 +287,9 @@ class UnidadesSinCierre(BaseInformes):
         respuesta = self.consolidado(fuente='cierre', periodo='2026-08')
 
         self.assertEqual(respuesta.context['unidades_sin_cierre'], [])
-        self.assertNotContains(respuesta, 'no incluye')
+        # El aviso exacto: «no incluye» a secas sale también en las Novedades de la
+        # 3.10.1, que se ven en todas las páginas.
+        self.assertNotContains(respuesta, 'Este informe no incluye')
 
 
 class InformesGlobales(BaseInformes):
@@ -1418,6 +1420,15 @@ class AltasYBajasDelMes(BaseInformes):
         """Rosa lleva seis años en la empresa aunque su contrato sea de marzo."""
         fila = self.informe(mes=4).context['bajas'][0]
         self.assertEqual(fila.antiguedad, '6 años')
+
+    def test_con_anos_anteriores_sale_de_la_fecha_de_antiguedad(self):
+        """Desde el 08-12-2026 la baja guarda la fecha de antigüedad de su contrato
+        (con los años anteriores): manda sobre la F. Alta Ininterrumpida."""
+        entrada = self.baja.fecha_alta_entidad
+        self.baja.fecha_antiguedad = entrada.replace(year=entrada.year - 4)
+        self.baja.save()
+        fila = self.informe(mes=4).context['bajas'][0]
+        self.assertEqual(fila.antiguedad, '10 años')
 
     def test_sin_fecha_de_entidad_se_cae_a_la_del_contrato(self):
         """Las bajas anteriores a la migración no tienen el dato nuevo."""

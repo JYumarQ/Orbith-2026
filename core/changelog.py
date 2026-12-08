@@ -39,6 +39,22 @@ TIPOS_CAMBIO = {
 
 CHANGELOG = [
     {
+        "version": "3.11.0",
+        "fecha": "2026-12-08",
+        "titulo": "Años de servicio sumando etapas, Fecha Cargo Actual y editor del histórico más flexible",
+        "cambios": [
+            ("nuevo", "Años de servicio: cuentan todas las etapas trabajadas en la Unión Eléctrica, aunque haya interrupciones, con la misma cuenta que el Excel de RRHH (días ÷ 365 con 2 decimales, sumando las etapas). El aumento llega en el aniversario de la «fecha de antigüedad»: la F. Alta Ininterrumpida menos los años anteriores."),
+            ("nuevo", "Contrato: doble clic en «Años Servicio» para escribir los años trabajados antes de la F. Alta Ininterrumpida (con punto o coma y un motivo opcional). Al crear el contrato los pone quien lo crea; después, el Administrador o quien tenga el permiso especial nuevo «Ajustar años de servicio». Las etapas con baja en Orbith se suman solas."),
+            ("mejorado", "Contrato: «Años Servicio» enseña el total como el Excel de RRHH y, debajo, de dónde sale, los años cumplidos y el día en que cumple el siguiente. Pre-Nómina, documentos Word, Anexo 17.2, Dashboard, Informe inteligente, Altas y Bajas y los avisos de aniversario usan la misma cuenta."),
+            ("nuevo", "«Fecha Cargo Actual» (antes F. de Contratación): desde cuándo ocupa la persona su cargo, departamento y unidad de hoy (el último movimiento que los cambió). Sale en el contrato, el Excel de contratos, el Informe inteligente y la foto de cada cierre."),
+            ("mejorado", "«F. Alta Entidad» se llama ahora «F. Alta Ininterrumpida» en todo Orbith."),
+            ("nuevo", "Editor del histórico: añadir etapas antiguas (contratos que ya terminaron), un alta anterior (el alta que había pasa a movimiento de nómina), quitar una baja que no debió existir (las dos etapas se unen) y la F. Alta Ininterrumpida de cada etapa."),
+            ("mejorado", "Meses cerrados: al corregir el histórico, la foto del cierre se corrige sola y al moderador solo se le avisa si cambia quién estaba, su plaza o su salario."),
+            ("nuevo", "Subsanación: CTR-025 pide también el movimiento de nómina cuando se corrigen los años de servicio, y regla nueva CTR-026 «F. Alta Ininterrumpida anterior a la última baja»."),
+            ("corregido", "Histórico: al actualizar se completan solos el tipo de contrato y el motivo que faltaban y se pueden deducir con certeza (con los datos de la empresa, unas 750 personas); los que no, los sigue avisando la regla MOV-016."),
+        ],
+    },
+    {
         "version": "3.10.1",
         "fecha": "2026-12-08",
         "titulo": "Cierre de mes automático, Registro Militar como nomenclador y Word del contrato según el procedimiento nuevo",
@@ -202,21 +218,6 @@ CHANGELOG = [
             ("corregido", "La Lista de Contratos mostraba «None» cuando un contrato no tenía salario calculable; ahora dice «Sin salario» y explica por qué (también en el Excel)."),
             ("corregido", "Nomenclador de cargos: «Director Funcional» estaba en el grupo escala XIV (errata del Excel de cargos); pasa al XXIV y sus contratos recuperan el salario."),
             ("eliminado", "Una plantilla antigua de informe de contratos que ninguna pantalla usaba."),
-        ],
-    },
-    {
-        "version": "3.7.0",
-        "fecha": "2026-10-25",
-        "titulo": "Firmantes en el perfil, Excel en la administración y resoluciones en el Alta Inicial",
-        "cambios": [
-            ("nuevo", "Firmantes de los Anexos 17 en Configuración: cada Administrador y Moderador elige qué plaza de cuadro firma «Propuesto por» y «Aprobado por» y el título que se imprime. Firma quien ocupe la plaza ese día, con el título en femenino si es una mujer."),
-            ("nuevo", "Administración de Django: importar y exportar en Excel el nomenclador de cargos y la estructura (unidades y departamentos). Se puede simular antes, es todo o nada y nunca borra; lo exportado se vuelve a importar sin cambios."),
-            ("nuevo", "El grupo de nómina ya no se repite entre unidades: solo lo comparten una unidad principal y sus subunidades. Lo comprueban el formulario y el importador, y Subsanación avisa de los repetidos (regla EST-009)."),
-            ("mejorado", "El movimiento de nómina del Alta Inicial tiene ahora los mismos campos que el movimiento normal: «Otros» y los números de resolución, que llegan rellenos con lo escrito en el contrato y se pueden completar o corregir. Lo que quede en esa ventana es lo que se guarda."),
-            ("mejorado", "Registrar y Editar contrato: «Otros» va en la misma fila que Salario Escala, Tarifa Horaria, Tarifa Horas Extras y Pago Años de Servicio."),
-            ("mejorado", "Pre-nómina: «Relacionado con» vale también para importes fijos y escalas; esos importes solo los cobra quien tenga horas en el concepto relacionado."),
-            ("corregido", "Los números de resolución escritos al contratar se perdían al confirmar el Alta Inicial."),
-            ("corregido", "El número de resolución de la C. Formal se exigía para continuar con el contrato; los cuatro números son opcionales y Subsanación recuerda los que falten."),
         ],
     },
 ]

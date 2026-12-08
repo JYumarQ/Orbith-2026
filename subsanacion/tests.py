@@ -1248,7 +1248,7 @@ class PermisosSubsanacionTests(TestCase):
 
 
 class ContratoSinFechaAltaEntidadTests(TestCase):
-    """CTR-016: detecta contratos sin F. Alta Entidad registrada."""
+    """CTR-016: detecta contratos sin F. Alta Ininterrumpida registrada."""
 
     @classmethod
     def setUpTestData(cls):
@@ -1306,7 +1306,7 @@ class ContratoSinFechaAltaEntidadTests(TestCase):
 
 
 class ContratoFechaAltaEntidadImposibleTests(TestCase):
-    """CTR-017: detecta la F. Alta Entidad con un año anterior a 1900.
+    """CTR-017: detecta la F. Alta Ininterrumpida con un año anterior a 1900.
 
     Los tres casos que definen la regla: año imposible (se reporta), año correcto
     (no) y sin fecha (no: ese es el terreno de CTR-016, y contarlo dos veces
@@ -2273,7 +2273,7 @@ class ReglasDeCronologiaDelHistoricoTests(TestCase):
         mov(cls.repetido, date(2026, 5, 1))
         cls.segundo_del_dia = mov(cls.repetido, date(2026, 5, 1))
 
-        # Movimiento futuro y contrato con F. Alta Entidad futura.
+        # Movimiento futuro y contrato con F. Alta Ininterrumpida futura.
         cls.futuro = CAlta.objects.create(aspirante=esc.aspirante('80010114103'), no_expediente='01413',
                                           tipo=esc.tipo_contrato, cargo=esc.cargo,
                                           fecha_alta=date(2026, 3, 1),

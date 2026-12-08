@@ -194,15 +194,15 @@ def piramide_detalle_html(request):
 
 def antiguedad_html(request):
     """Tarjeta 'Antigüedad': lista de contratos ACTIVOS ordenada por más
-    antiguo primero (fecha_alta_entidad ascendente), con el mismo alcance de
+    antiguo primero (fecha de antigüedad ascendente), con el mismo alcance de
     UO/rol que el resto del Dashboard (ver dashboard/filtros.py) y un
     buscador único que filtra a la vez por nombre+apellidos, CI y No.
     Expediente (mismo criterio que `contratos/views.py::search_contratos`).
 
-    Las bajas no tienen antigüedad (si el trabajador es recontratado, su
-    antigüedad vuelve a contar desde cero en el nuevo contrato — ver
-    fecha_alta_entidad en contratos/models.py), así que esta tarjeta solo
-    considera contratos de aspirantes en estado ACTIVO.
+    Los años salen de la fecha de antigüedad del contrato (F. Alta Ininterrumpida
+    menos los años anteriores, 08-12-2026: ver contratos/antiguedad.py). Las bajas
+    no cuentan, así que esta tarjeta solo considera contratos de aspirantes en
+    estado ACTIVO.
     """
     query = (request.GET.get('q') or '').strip()
     page_num = request.GET.get('page', 1)
@@ -238,7 +238,7 @@ def _antiguedad_qs(request):
     qs = _filtrar_por_uo(qs, 'cargo__departamento', uo_ids)
 
     qs = qs.annotate(
-        antiguedad=EdadExacta(F('fecha_alta_entidad'), output_field=IntegerField()),
+        antiguedad=EdadExacta(F('fecha_antiguedad'), output_field=IntegerField()),
         nombre_completo=Concat(
             'aspirante__nombre', Value(' '),
             'aspirante__papellido', Value(' '),
@@ -260,7 +260,7 @@ def _antiguedad_qs(request):
     if hasta is not None:
         qs = qs.filter(antiguedad__lte=hasta)
 
-    return qs.order_by(F('fecha_alta_entidad').asc(nulls_last=True))
+    return qs.order_by(F('fecha_antiguedad').asc(nulls_last=True))
 
 
 def datos_antiguedad(request):
@@ -288,7 +288,7 @@ def datos_antiguedad(request):
 
 def antiguedad_detalle_html(request):
     """Ventana «Ver más» de Años de Servicio: los mismos trabajadores que la tarjeta
-    (mismo filtro) con unidad, cargo, F. alta entidad, años y el importe que les
+    (mismo filtro) con unidad, cargo, F. Alta Ininterrumpida, años y el importe que les
     corresponde por la escala."""
     from .ventanas import pie_de_ventana
     filas, rango = datos_antiguedad(request)

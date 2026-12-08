@@ -438,7 +438,7 @@ def altas_con_baja_html(request):
                   {'bajas': sorted(por_persona.values(), key=lambda b: (b.fecha_alta, b.fecha_baja))})
 
 
-def _contratos_de_la_lista(request, *relaciones_extra):
+def _contratos_de_la_lista(request, *relaciones_extra, con_fecha_cargo=False):
     """Los contratos de la lista con sus filtros, su búsqueda y su orden, ya como
     lista. La usan la tabla (`search_contratos`) y la sábana de Excel
     (`exportar_contratos_excel`): así lo que se exporta es EXACTAMENTE lo que se
@@ -461,6 +461,9 @@ def _contratos_de_la_lista(request, *relaciones_extra):
     # La fecha mínima de la Baja de cada fila y si es una recontratación, en la
     # misma consulta.
     qs = anotar_movimientos_del_periodo(request, anotar_recontratado(CAlta.con_fecha_ultimo_movimiento(qs)))
+    if con_fecha_cargo:
+        # «Fecha Cargo Actual» de cada fila en la misma consulta (sábana de Excel).
+        qs = CAlta.con_fecha_cargo_actual(qs)
 
     # 3. Aplicar Filtros "Embudo" (mismo criterio que la carga inicial de
     # ContratoListView — ver contratos/filtros.py::aplicar_filtros)
@@ -667,7 +670,7 @@ SIN_FECHA = 'Sin fecha'
 
 def _clave_fecha(fecha):
     """Clave para ordenar el histórico. Un evento sin fecha (por ejemplo, un contrato
-    sin F. de Contratación, regla CTR-004) va el primero en lugar de romper la ventana:
+    sin fecha de alta, regla CTR-004) va el primero en lugar de romper la ventana:
     en la empresa, el histórico de esa persona daba error 500 (18-11-2026)."""
     return fecha or date.min
 
@@ -1276,9 +1279,10 @@ class ContratoUpdateView(RequiereEdicionMixin, AdvertenciasDelRegistroMixin, Mod
         contrato = self.object
         context['aspirante'] = contrato.aspirante
 
-        context['fecha_contratacion_actual'] = contrato.fecha_ultima_accion
-        # La casilla muestra la situación actual (último movimiento); debajo, en
-        # pequeño, la del Alta Inicial cuando son distintas (decisión del 26-10-2026).
+        # La casilla «Fecha Cargo Actual» enseña desde cuándo ocupa su plaza de hoy: el
+        # último movimiento que cambió cargo, departamento o unidad (08-12-2026). Debajo,
+        # en pequeño, la del Alta Inicial cuando son distintas (26-10-2026).
+        context['fecha_cargo_actual'] = contrato.fecha_cargo_actual
         context['fecha_alta_inicial'] = contrato.fecha_alta
 
         # Salario, tarifa y horas extras con el cálculo ÚNICO de la app (el mismo del
@@ -1313,6 +1317,13 @@ class ContratoUpdateView(RequiereEdicionMixin, AdvertenciasDelRegistroMixin, Mod
             self.object.tridente = None
             
         self.object.save()
+
+        # Años de servicio anteriores del doble clic (08-12-2026): son de la PERSONA.
+        # El formulario ya comprobó que este usuario puede cambiarlos.
+        from .antiguedad import aplicar_cambio, recalcular_persona
+        if aplicar_cambio(self.object.aspirante, form.cleaned_data, self.request.user,
+                          self.object.fecha_alta_entidad):
+            recalcular_persona(self.object.aspirante_id)
 
         # La rama HTMX de abajo cierra el modal en la MISMA página (responde 204,
         # sin recargar), así que un `messages.success()` incondicional ahí quedaría
@@ -1510,6 +1521,7 @@ class ContratoBajaView(RequiereEdicionMixin, DeleteView):
                     # no representa en quien ha sido recontratado. Es lo que necesita
                     # la columna «Años en la Organización» del modelo de bajas.
                     fecha_alta_entidad=contrato.fecha_alta_entidad,
+                    fecha_antiguedad=contrato.fecha_antiguedad,
                     fecha_documento=fecha_efectiva,
                     tridente=contrato.tridente,
                     cobro_sistema_pago=cobro_sistema,
@@ -1599,9 +1611,9 @@ class MovimientoUpdateView(RequiereEdicionMixin, ModalOPaginaCompletaMixin, Volv
         fecha = parse_date(self.request.GET.get('fecha_efectiva') or '')
         if fecha:
             initial['fecha_efectiva'] = fecha.isoformat()
-            if self.request.GET.get('annos_servicio') and self.object.fecha_alta_entidad:
+            if self.request.GET.get('annos_servicio') and self.object.fecha_para_antiguedad:
                 from prenomina.captura import annos_de_servicio
-                annos = annos_de_servicio(self.object.fecha_alta_entidad, fecha)
+                annos = annos_de_servicio(self.object.fecha_para_antiguedad, fecha)
                 initial['observaciones'] = 'Cambio por años de servicio (%d años).' % annos
         return initial
 
@@ -2228,18 +2240,29 @@ def cargar_salario(request):
 
 
 def cargar_annos_servicio(request):
-    """Años de servicio y su pago, a partir de la F. Alta Entidad del formulario.
+    """Años de servicio y su pago, a partir de la F. Alta Ininterrumpida del formulario.
 
     Va aparte de `cargar_salario()` y no mezclado con él porque no comparten NADA:
     el salario de escala depende del cargo y del tridente, y este importe depende
-    solo de una fecha. Unirlos obligaría a recalcular la escala salarial cada vez
-    que se toca una fecha, y al revés.
+    de la antigüedad. Unirlos obligaría a recalcular la escala salarial cada vez que
+    se toca una fecha, y al revés.
 
     La fecha llega en `hx-vals` leída del DOM y no por `hx-include`, porque el
     campo `fecha_alta_entidad` nace `disabled` en el formulario y un campo
     deshabilitado no viaja en el envío: con `hx-include` la primera carga llegaría
     siempre sin fecha y borraría el valor.
+
+    Desde el 08-12-2026 cuenta también los años ANTERIORES (`contratos/antiguedad.py`):
+    los de la persona —escritos a mano o calculados con sus etapas cerradas— o los que
+    se acaban de escribir con el doble clic y aún no se han guardado. Devuelve el pago,
+    la casilla «Años Servicio» (el total como el Excel de RRHH) y la línea con el
+    detalle: de dónde salen, años cumplidos y día del siguiente aumento.
     """
+    from bolsa.models import Aspirante
+    from prenomina.models import NEscalaAnnosServicio
+
+    from . import antiguedad
+
     texto = (request.GET.get('fecha_alta_entidad') or '').strip()
     fecha = None
     if texto:
@@ -2250,11 +2273,25 @@ def cargar_annos_servicio(request):
             # hay fecha» y los dos campos salen vacíos.
             fecha = None
 
-    annos, pago = annos_y_pago(fecha)
-    return render(request, "pages/contrato/partials/cargar_annos_servicio.html", {
-        'annos_servicio': annos if fecha else '',
-        'pago_annos_servicio': f'{pago:.2f}' if pago is not None else '',
-    })
+    aspirante = None
+    aspirante_id = (request.GET.get('aspirante') or '').strip()
+    if aspirante_id.isdigit():
+        aspirante = (Aspirante.objects.select_related('anos_anteriores_por')
+                     .filter(pk=aspirante_id).first())
+    creando = not (request.GET.get('contrato') or '').strip().isdigit()
+    puede = antiguedad.puede_ajustar(request.user, creando=creando)
+    guardado_a_mano = aspirante is not None and aspirante.anos_anteriores is not None
+    # Lo escrito con el doble clic y aún sin guardar, solo en memoria.
+    pendiente = puede and antiguedad.aplicar_cambio(aspirante, request.GET, request.user, fecha, guardar=False)
+
+    contexto = {'annos_servicio': '', 'pago_annos_servicio': '', 'a': None, 'puede_ajustar': puede,
+                'pendiente': pendiente, 'guardado_a_mano': guardado_a_mano}
+    if fecha:
+        a = antiguedad.calcular(aspirante, fecha)
+        pago = NEscalaAnnosServicio.cuantia_de(NEscalaAnnosServicio.como_diccionario(), a.cumplidos)
+        contexto.update({'a': a, 'annos_servicio': f'{a.total:.2f}',
+                         'pago_annos_servicio': f'{pago:.2f}' if pago is not None else ''})
+    return render(request, "pages/contrato/partials/cargar_annos_servicio.html", contexto)
 
 # --- AÑADIR AL FINAL DE views.py ---
 
@@ -2328,7 +2365,7 @@ def finalizar_contrato_wizard(request, aspirante_id):
             borrador_db.pop(k)
 
     # La sesión guarda las fechas como texto ISO. Se convierten aquí, una vez, porque
-    # la ventana del Alta Inicial calcula «Otros» con la F. Alta Entidad (25-10-2026).
+    # la ventana del Alta Inicial calcula «Otros» con la F. Alta Ininterrumpida (25-10-2026).
     from django.db.models import DateField
     from django.utils.dateparse import parse_date
     for campo in CAlta._meta.get_fields():
@@ -2340,6 +2377,11 @@ def finalizar_contrato_wizard(request, aspirante_id):
         try:
             unsaved_contrato = CAlta(**borrador_db)
             unsaved_contrato.aspirante = aspirante
+            # Años anteriores escritos al crear (08-12-2026): aún no están en la
+            # persona; se ponen en memoria para que «Otros» salga ya con ellos.
+            from .antiguedad import aplicar_cambio
+            aplicar_cambio(aspirante, borrador, request.user, unsaved_contrato.fecha_alta_entidad,
+                           guardar=False)
         except Exception as e:
             logger.exception("Error al instanciar CAlta desde el borrador: %s", e)
             return JsonResponse({'form_is_valid': False, 'error_popup': f"Error interno en los datos: {str(e)}"}, status=500)
@@ -2453,6 +2495,15 @@ def finalizar_contrato_wizard(request, aspirante_id):
                         'Esta persona ya tiene un contrato vigente: otro usuario la contrató '
                         'mientras tanto.')}, status=400)
 
+                # Años anteriores escritos al crear (08-12-2026): van a la PERSONA antes de
+                # guardar el contrato, para que su fecha de antigüedad y el «Otros» del Alta
+                # Inicial ya los cuenten. Este guardado va sin Auditoría automática: se
+                # registra a mano más abajo, junto al alta.
+                from .antiguedad import CAMPOS_ANTERIORES, aplicar_cambio
+                anteriores_antes = {c: str(getattr(aspirante, c) or '') for c in CAMPOS_ANTERIORES}
+                anteriores_cambiados = aplicar_cambio(
+                    aspirante, borrador, request.user, borrador_db.get('fecha_alta_entidad'))
+
                 # 1. CREAR CONTRATO (Siempre se hace)
                 contrato = CAlta(**borrador_db)
                 contrato.aspirante = aspirante
@@ -2509,7 +2560,7 @@ def finalizar_contrato_wizard(request, aspirante_id):
                 if not mensaje and alta_entidad and alta_entidad > fecha_ui:
                     mensaje = (
                         f'La fecha efectiva del alta ({fecha_ui:%d/%m/%Y}) no puede ser '
-                        f'anterior a la F. Alta Entidad ({alta_entidad:%d/%m/%Y}).')
+                        f'anterior a la F. Alta Ininterrumpida ({alta_entidad:%d/%m/%Y}).')
                 if mensaje:
                     transaction.set_rollback(True)
                     return JsonResponse({'form_is_valid': False, 'error_popup': mensaje}, status=400)
@@ -2620,6 +2671,11 @@ def finalizar_contrato_wizard(request, aspirante_id):
                 registro_automatico.registrar(
                     contrato, AccionAuditoria.ALTA,
                     despues=registro_automatico.fotografia(contrato))
+                if anteriores_cambiados:
+                    registro_automatico.registrar(
+                        aspirante, AccionAuditoria.MODIFICAR, antes=anteriores_antes,
+                        despues={c: str(getattr(aspirante, c) or '') for c in CAMPOS_ANTERIORES},
+                        descripcion='Años de servicio anteriores al crear el contrato')
 
                 # 3. LIMPIEZA
                 del request.session['contrato_borrador']
@@ -2662,7 +2718,7 @@ def exportar_contratos_excel(request):
     contratos = _contratos_de_la_lista(
         request, 'aspirante__municipio', 'aspirante__provincia', 'aspirante__especialidad',
         'tipo', 'motivo', 'cargo__departamento__unidad_organizativa',
-        'cnci_nomenclador', 'instructor_nomenclador', 'reg_militar')
+        'cnci_nomenclador', 'instructor_nomenclador', 'reg_militar', con_fecha_cargo=True)
 
     # La escala de años de servicio se lee UNA vez, no una por trabajador.
     escala_annos = NEscalaAnnosServicio.como_diccionario()
@@ -2674,7 +2730,7 @@ def exportar_contratos_excel(request):
         return float(valor) if valor else 0
 
     def annos(c):
-        return annos_de_servicio(c.fecha_alta_entidad) if c.fecha_alta_entidad else None
+        return annos_de_servicio(c.fecha_para_antiguedad) if c.fecha_para_antiguedad else None
 
     def pago_annos(c):
         anos = annos(c)
@@ -2713,7 +2769,8 @@ def exportar_contratos_excel(request):
         ("Tipo de Contrato", lambda c, a: getattr(c.tipo, 'descripcion', '')),
         ("Motivo", lambda c, a: getattr(c.motivo, 'descripcion', '')),
         ("Fecha Alta", lambda c, a: fecha(c.fecha_alta)),
-        ("F. Alta Entidad", lambda c, a: fecha(c.fecha_alta_entidad)),
+        ("Fecha Cargo Actual", lambda c, a: fecha(c.fecha_cargo_actual)),
+        ("F. Alta Ininterrumpida", lambda c, a: fecha(c.fecha_alta_entidad)),
         ("Duración (Días)", lambda c, a: c.duracion or ""),
         ("C. Formal", lambda c, a: si_no(c.c_formal)),
         ("No. Res. C. Formal", lambda c, a: c.c_formal_res or ""),
@@ -3002,7 +3059,7 @@ class ExportarContratoWordView(FormView):
             departamento.descripcion if departamento else "",
             departamento.unidad_organizativa.descripcion if departamento else "") if p)
         from .annos_servicio import annos_y_pago
-        _, importe_annos = annos_y_pago(contrato.fecha_alta_entidad, fecha_efectiva)
+        _, importe_annos = annos_y_pago(contrato.fecha_para_antiguedad, fecha_efectiva)
 
         # 6. Código del tridente en números romanos ('I', 'II', 'III')
         tridente_codigo = (contrato.tridente.tipo or '').strip().upper() if contrato.tridente else ''

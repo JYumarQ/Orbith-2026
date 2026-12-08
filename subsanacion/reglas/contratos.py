@@ -254,9 +254,9 @@ class ContratoSinTipo(ReglaContratos):
 
 class ContratoSinFechaAlta(ReglaContratos):
     codigo = 'CTR-004'
-    nombre = 'Contrato sin fecha de contratación'
+    nombre = 'Contrato sin fecha de alta'
     criticidad = CRITICIDAD_CRITICA
-    # La F. de Contratación está bloqueada en Editar contrato: se corrige en el editor
+    # La fecha de alta no se cambia en Editar contrato: se corrige en el editor
     # del histórico (18-11-2026). Los demás ven el botón del contrato.
     enlace_url = 'editor_historico_contrato'
     enlace_etiqueta = 'Abrir el editor del histórico'
@@ -272,7 +272,7 @@ class ContratoSinFechaAlta(ReglaContratos):
         'Sin ella, Orbith no puede avisar de contratos por vencer ni situar '
         'correctamente el contrato en la línea de tiempo del trabajador.')
     solucion = (
-        'La F. de Contratación es la fecha del Alta Inicial del histórico y solo se corrige '
+        'La fecha de alta del contrato es la de su Alta Inicial en el histórico y solo se corrige '
         'allí. Administrador: pulse «Abrir el editor del histórico»; si el contrato tiene '
         'Alta Inicial, al guardar toma su fecha, y si no la tiene, créela con «Crear el Alta '
         'Inicial». Moderador: envíe una solicitud personalizada al Administrador.')
@@ -1058,16 +1058,16 @@ class ConformidadFormalSinCodigo(ReglaContratos):
 
 class ContratoSinFechaAltaEntidad(ReglaContratos):
     codigo = 'CTR-016'
-    nombre = 'Contrato sin F. Alta Entidad'
+    nombre = 'Contrato sin F. Alta Ininterrumpida'
     criticidad = CRITICIDAD_ALTA
 
-    descripcion = 'Busca contratos sin la F. Alta Entidad registrada.'
+    descripcion = 'Busca contratos sin la F. Alta Ininterrumpida registrada.'
     causa_probable = (
         'El campo se incorporó después de que estos contratos ya existieran en '
         'producción, así que quedó vacío para todo el histórico previo a su '
         'creación.')
     impacto = (
-        'La F. Alta Entidad es la base para calcular en el futuro los años de '
+        'La F. Alta Ininterrumpida es la base para calcular en el futuro los años de '
         'servicio ininterrumpido del trabajador dentro de la Unión Eléctrica. '
         'Sin ella, ese cálculo no puede hacerse correctamente para este contrato.')
     solucion = (
@@ -1075,7 +1075,7 @@ class ContratoSinFechaAltaEntidad(ReglaContratos):
         'INTERRUPCIÓN en la Unión Eléctrica (UNE), en esta empresa o en otra de '
         'sus empresas. Si en algún momento causó baja, ese servicio se interrumpió: '
         'lo normal es la fecha de su contratación actual, salvo que la empresa haya '
-        'acordado mantener la anterior. No puede ser posterior a la F. de Contratación.')
+        'acordado mantener la anterior. No puede ser posterior al Alta Inicial del contrato.')
 
     def ejecutar(self, contexto):
         filas = (self.base_queryset()
@@ -1086,8 +1086,8 @@ class ContratoSinFechaAltaEntidad(ReglaContratos):
         for fila in filas:
             yield HallazgoDetectado(
                 object_id=str(fila['id']),
-                titulo=self.titulo_de(fila, 'sin F. Alta Entidad'),
-                detalle='El contrato no tiene registrada la F. Alta Entidad (inicio del servicio ininterrumpido en la UNE).',
+                titulo=self.titulo_de(fila, 'sin F. Alta Ininterrumpida'),
+                detalle='El contrato no tiene registrada la F. Alta Ininterrumpida (inicio del servicio ininterrumpido en la UNE).',
                 datos={'expediente': fila.get('no_expediente') or '—'},
                 unidad_organizativa_id=self.unidad_de(fila),
                 campo_formulario='fecha_alta_entidad',
@@ -1095,7 +1095,7 @@ class ContratoSinFechaAltaEntidad(ReglaContratos):
 
 
 class ContratoFechaAltaEntidadImposible(ReglaContratos):
-    """CTR-017: la F. Alta Entidad existe, pero con un año que no puede ser real.
+    """CTR-017: la F. Alta Ininterrumpida existe, pero con un año que no puede ser real.
 
     Regla aparte de CTR-016 y no un filtro más dentro de ella: el problema es distinto
     (allí falta el dato, aquí está mal escrito), la causa y la solución que se le explican
@@ -1105,7 +1105,7 @@ class ContratoFechaAltaEntidadImposible(ReglaContratos):
     """
 
     codigo = 'CTR-017'
-    nombre = 'Contrato con F. Alta Entidad imposible'
+    nombre = 'Contrato con F. Alta Ininterrumpida imposible'
     criticidad = CRITICIDAD_ALTA
 
     #: Mismo corte que `contratos.forms.ANO_MINIMO_FECHAS`. Se repite en vez de
@@ -1113,7 +1113,7 @@ class ContratoFechaAltaEntidadImposible(ReglaContratos):
     ANO_MINIMO = 1900
 
     descripcion = (
-        'Busca contratos cuya fecha de alta en la entidad tiene un año anterior a 1900.')
+        'Busca contratos cuya F. Alta Ininterrumpida tiene un año anterior a 1900.')
     causa_probable = (
         'Un campo de fecha del navegador guarda lo que tenga escrito en cuanto se sale '
         'de él, aunque el año esté a medio teclear: al escribir "2022" y pasar al '
@@ -1121,7 +1121,7 @@ class ContratoFechaAltaEntidadImposible(ReglaContratos):
         'añadió la validación de año mínimo, ni el formulario ni la base de datos lo '
         'rechazaban.')
     impacto = (
-        'La F. Alta Entidad es la base para calcular los años de servicio '
+        'La F. Alta Ininterrumpida es la base para calcular los años de servicio '
         'ininterrumpido del trabajador en la Unión Eléctrica. Con un año imposible ese '
         'cálculo da un resultado absurdo, y además la fecha aparece mal en cualquier '
         'informe o documento que la muestre.')
@@ -1145,9 +1145,9 @@ class ContratoFechaAltaEntidadImposible(ReglaContratos):
             texto_fecha = f'{fecha.day:02d}/{fecha.month:02d}/{fecha.year:04d}'
             yield HallazgoDetectado(
                 object_id=str(fila['id']),
-                titulo=self.titulo_de(fila, 'con F. Alta Entidad imposible'),
+                titulo=self.titulo_de(fila, 'con F. Alta Ininterrumpida imposible'),
                 detalle=(
-                    f'La fecha de alta en la entidad registrada es {texto_fecha}, '
+                    f'La F. Alta Ininterrumpida registrada es {texto_fecha}, '
                     f'con un año anterior a {self.ANO_MINIMO}.'),
                 datos={
                     'expediente': fila.get('no_expediente') or '—',
@@ -1161,7 +1161,7 @@ class ContratoFechaAltaEntidadImposible(ReglaContratos):
 class ContratoFechaAltaImposible(ReglaContratos):
     """CTR-022: la fecha de alta del CONTRATO tiene un año que no puede ser real.
 
-    Regla aparte de CTR-017 (F. Alta Entidad) por el mismo motivo que CTR-017 está
+    Regla aparte de CTR-017 (F. Alta Ininterrumpida) por el mismo motivo que CTR-017 está
     aparte de CTR-016: otro dato, otra causa y otra solución. La fecha de alta no
     se edita en el formulario del contrato (sale de solo lectura), así que la
     solución pasa por el panel de administración."""
@@ -1183,7 +1183,7 @@ class ContratoFechaAltaImposible(ReglaContratos):
         'bajas y movimientos queda en un año absurdo, y las cifras de altas por mes de '
         'la Dashboard y los informes no lo cuentan en el mes real.')
     solucion = (
-        'La F. de Contratación es la fecha del Alta Inicial del histórico y solo se '
+        'La fecha de alta del contrato es la de su Alta Inicial en el histórico y solo se '
         'corrige allí. Administrador: pulse «Abrir el editor del histórico», corrija la '
         'fecha del Alta Inicial (año con cuatro cifras) y guarde: el contrato toma la '
         'nueva fecha. Moderador: envíe una solicitud personalizada al Administrador.')
@@ -1266,7 +1266,7 @@ class ContratoDeterminadoVencido(ReglaContratos):
         for fila in filas:
             # La duración cuenta desde el último movimiento del contrato: renovar es un
             # movimiento de nómina con los días nuevos (decisión de RRHH del 18-11-2026).
-            # Antes contaba desde la F. de Contratación y daba por vencidos contratos
+            # Antes contaba desde la fecha de alta y daba por vencidos contratos
             # ya renovados (16 de 28 en la empresa). Mismo criterio que
             # `CAlta.inicio_periodo`.
             inicio = max(f for f in (fila['fecha_alta'], fila.get('ultimo_movimiento')) if f)
@@ -1454,7 +1454,7 @@ class ContratoFijoEnCargoFueraDePlantilla(ReglaContratos):
 
 
 class ContratoConFechaFutura(ReglaContratos):
-    """CTR-024: F. de Contratación o F. Alta Entidad de más de 30 días después de hoy.
+    """CTR-024: fecha de alta o F. Alta Ininterrumpida de más de 30 días después de hoy.
 
     Desde la 3.9.0 (decisión de RRHH del 09-11-2026) un alta puede registrarse con
     hasta 30 días de antelación (`contratos.cronologia.DIAS_FUTUROS`); más allá, los
@@ -1470,7 +1470,7 @@ class ContratoConFechaFutura(ReglaContratos):
     criticidad = CRITICIDAD_ALTA
 
     descripcion = (
-        'Busca contratos con la F. de Contratación o la F. Alta Entidad de más de 30 '
+        'Busca contratos con la fecha de alta o la F. Alta Ininterrumpida de más de 30 '
         'días después de hoy.')
     causa_probable = (
         'Se escribió mal el año o el mes, o se registró por adelantado un contrato que '
@@ -1479,8 +1479,8 @@ class ContratoConFechaFutura(ReglaContratos):
         'El trabajador figura contratado antes de tiempo, los años de servicio y el '
         'vencimiento salen mal, y el contrato se cuenta en un mes que aún no ha llegado.')
     solucion = (
-        'Si la fecha equivocada es la F. Alta Entidad, corríjala en «Editar contrato». '
-        'Si es la F. de Contratación, se corrige en el histórico: Administrador, pulse '
+        'Si la fecha equivocada es la F. Alta Ininterrumpida, corríjala en «Editar contrato». '
+        'Si es la fecha de alta, se corrige en el histórico: Administrador, pulse '
         '«Abrir el editor del histórico» y corrija la fecha del Alta Inicial. Si el '
         'contrato todavía no ha empezado, regístrelo el día en que empiece. Moderador: '
         'envíe una solicitud personalizada al Administrador.')
@@ -1495,9 +1495,9 @@ class ContratoConFechaFutura(ReglaContratos):
                  .iterator(chunk_size=TAMANO_LOTE))
         for fila in filas:
             if fila.get('fecha_alta') and fila['fecha_alta'] > hoy:
-                cual, fecha = 'F. de Contratación', fila['fecha_alta']
+                cual, fecha = 'fecha de alta', fila['fecha_alta']
             else:
-                cual, fecha = 'F. Alta Entidad', fila['fecha_alta_entidad']
+                cual, fecha = 'F. Alta Ininterrumpida', fila['fecha_alta_entidad']
             texto = f'{fecha.day:02d}/{fecha.month:02d}/{fecha.year:04d}'
             yield HallazgoDetectado(
                 object_id=str(fila['id']),
@@ -1526,18 +1526,42 @@ class CambioDeAnnosDeServicioSinMovimiento(ReglaContratos):
 
     descripcion = (
         'Busca los trabajadores activos que ya cumplieron unos años de servicio que cambian '
-        'el importe de la escala y no tienen un movimiento de nómina con fecha efectiva ese '
-        'día o posterior.')
+        'el importe de la escala, o a los que se les corrigieron los años de servicio, y no '
+        'tienen un movimiento de nómina con fecha efectiva ese día o posterior.')
     causa_probable = (
-        'El aniversario de la F. Alta Entidad pasó y nadie registró el movimiento de nómina '
-        'del cambio de años de servicio.')
+        'El aniversario de la fecha de antigüedad pasó, o se corrigieron la F. Alta '
+        'Ininterrumpida, los años anteriores o una etapa del histórico, y nadie registró el '
+        'movimiento de nómina del cambio de años de servicio.')
     impacto = (
         'El histórico y el documento de movimiento no reflejan el nuevo importe por años de '
         'servicio, aunque los cálculos de pago ya lo usen.')
     solucion = (
-        'Registre un movimiento de nómina con fecha efectiva el día del aniversario o '
-        'posterior. Aunque no cambie ningún otro dato del contrato, se puede guardar: '
-        'Orbith pide confirmarlo.')
+        'Registre un movimiento de nómina con fecha efectiva el día del aniversario (o de la '
+        'corrección) o posterior. Aunque no cambie ningún otro dato del contrato, se puede '
+        'guardar: Orbith pide confirmarlo.')
+
+    @staticmethod
+    def _ajuste_pendiente(ajuste, ultimo, escala):
+        """La corrección de los años de servicio que todavía espera su movimiento de
+        nómina (08-12-2026): `(día, años antes, años después, importe antes, importe
+        después)`, o None. Solo si cambia el importe: pasado el último tramo de la
+        escala ya no cambia nada."""
+        from prenomina.models import NEscalaAnnosServicio
+
+        if not ajuste:
+            return None
+        try:
+            dia = date.fromisoformat(ajuste['fecha'])
+            annos_antes, annos = int(ajuste['antes']), int(ajuste['despues'])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if ultimo and ultimo >= dia:
+            return None
+        antes = NEscalaAnnosServicio.cuantia_de(escala, annos_antes) or Decimal('0.00')
+        despues = NEscalaAnnosServicio.cuantia_de(escala, annos) or Decimal('0.00')
+        if antes == despues:
+            return None
+        return dia, annos_antes, annos, antes, despues
 
     def ejecutar(self, contexto):
         from contratos.annos_servicio import avisos_desde, cambios_de_importe
@@ -1547,14 +1571,34 @@ class CambioDeAnnosDeServicioSinMovimiento(ReglaContratos):
         hoy = date.today()
         desde = avisos_desde()
         escala = NEscalaAnnosServicio.como_diccionario()
+        # Los años salen de la fecha de antigüedad (08-12-2026): la F. Alta
+        # Ininterrumpida menos los años anteriores.
         filas = (con_inicio_del_periodo(self.base_queryset())
-                 .filter(aspirante__estado='ACTIVO', fecha_alta_entidad__isnull=False)
-                 .values(*self.COLUMNAS_BASE, 'fecha_alta_entidad', 'ultimo_movimiento')
+                 .filter(aspirante__estado='ACTIVO')
+                 .filter(Q(fecha_antiguedad__isnull=False) | Q(ajuste_antiguedad__isnull=False))
+                 .values(*self.COLUMNAS_BASE, 'fecha_antiguedad', 'ajuste_antiguedad', 'ultimo_movimiento')
                  .iterator(chunk_size=TAMANO_LOTE))
         for fila in filas:
             ultimo = fila.get('ultimo_movimiento')
-            pendientes = [c for c in cambios_de_importe(fila['fecha_alta_entidad'], desde, hoy, escala)
+            pendientes = [c for c in cambios_de_importe(fila['fecha_antiguedad'], desde, hoy, escala)
                           if not (ultimo and ultimo >= c[0])]
+            ajuste = self._ajuste_pendiente(fila.get('ajuste_antiguedad'), ultimo, escala)
+            if ajuste and (not pendientes or ajuste[0] >= pendientes[-1][0]):
+                dia, annos_antes, annos, antes, despues = ajuste
+                yield HallazgoDetectado(
+                    object_id=str(fila['id']),
+                    titulo=self.titulo_de(
+                        fila, f'años de servicio corregidos ({annos_antes} → {annos}) sin movimiento'),
+                    detalle=(f'El {dia:%d/%m/%Y} se corrigieron sus años de servicio (la F. Alta '
+                             f'Ininterrumpida, los años anteriores o una etapa del histórico): pasa de '
+                             f'{annos_antes} a {annos} años y el pago de {antes:.2f} a {despues:.2f}. '
+                             f'No hay un movimiento de nómina con fecha efectiva ese día o posterior.'),
+                    datos={'años_antes': annos_antes, 'años_de_servicio': annos,
+                           'corregidos_el': f'{dia:%d/%m/%Y}',
+                           'importe_anterior': f'{antes:.2f}', 'importe_nuevo': f'{despues:.2f}'},
+                    unidad_organizativa_id=self.unidad_de(fila),
+                )
+                continue
             if not pendientes:
                 continue
             dia, annos, antes, despues = pendientes[-1]
@@ -1568,3 +1612,61 @@ class CambioDeAnnosDeServicioSinMovimiento(ReglaContratos):
                        'importe_anterior': f'{antes:.2f}', 'importe_nuevo': f'{despues:.2f}'},
                 unidad_organizativa_id=self.unidad_de(fila),
             )
+
+
+class FechaIninterrumpidaAnteriorALaBaja(ReglaContratos):
+    """CTR-026 (decisión del usuario, 08-12-2026): la F. Alta Ininterrumpida del
+    contrato es anterior a la última baja de la persona en Orbith.
+
+    Esa fecha dice «trabaja sin parar en la Unión Eléctrica desde este día». Si la
+    persona causó baja después, el tiempo de la baja se cuenta como trabajado, salvo
+    que durante la baja trabajara en otra entidad de la Unión: entonces no hubo
+    interrupción y la fecha está bien. Orbith no puede saberlo, así que solo avisa para
+    que RRHH lo revise; no bloquea nada.
+    """
+
+    codigo = 'CTR-026'
+    nombre = 'F. Alta Ininterrumpida anterior a la última baja'
+    criticidad = CRITICIDAD_MEDIA
+
+    descripcion = (
+        'Busca contratos cuya F. Alta Ininterrumpida es anterior a la última baja que la '
+        'persona tiene registrada en Orbith.')
+    causa_probable = (
+        'Al recontratar se dejó la F. Alta Ininterrumpida del contrato anterior. Desde que '
+        'la antigüedad suma los períodos, la etapa anterior ya la cuenta Orbith sola.')
+    impacto = (
+        'El tiempo que la persona estuvo de baja se cuenta como trabajado: sus años de '
+        'servicio y su pago pueden salir de más.')
+    solucion = (
+        'Compruebe en el expediente si durante la baja trabajó en otra entidad de la Unión '
+        'Eléctrica. Si trabajó, no hubo interrupción: marque el aviso como «Falso positivo». '
+        'Si no, abra el contrato y ponga como F. Alta Ininterrumpida el día en que volvió: '
+        'la etapa anterior Orbith la suma sola.')
+
+    def ejecutar(self, contexto):
+        from django.db.models import OuterRef, Subquery
+
+        from contratos.models import CBaja
+
+        ultima_baja = (CBaja.objects.filter(aspirante_id=OuterRef('aspirante_id'), fecha_baja__isnull=False)
+                       .order_by('-fecha_baja').values('fecha_baja')[:1])
+        filas = (self.base_queryset()
+                 .filter(fecha_alta_entidad__isnull=False)
+                 .annotate(ultima_baja=Subquery(ultima_baja))
+                 .filter(ultima_baja__isnull=False, fecha_alta_entidad__lt=F('ultima_baja'))
+                 .values(*self.COLUMNAS_BASE, 'fecha_alta_entidad', 'ultima_baja')
+                 .iterator(chunk_size=TAMANO_LOTE))
+        for fila in filas:
+            entrada, baja = fila['fecha_alta_entidad'], fila['ultima_baja']
+            yield HallazgoDetectado(
+                object_id=str(fila['id']),
+                titulo=self.titulo_de(fila, 'F. Alta Ininterrumpida anterior a su última baja'),
+                detalle=(f'La F. Alta Ininterrumpida es el {entrada:%d/%m/%Y}, pero la persona causó '
+                         f'baja el {baja:%d/%m/%Y}. Si durante la baja no trabajó en la Unión '
+                         f'Eléctrica, ese tiempo se está contando como trabajado.'),
+                datos={'f_alta_ininterrumpida': f'{entrada:%d/%m/%Y}', 'ultima_baja': f'{baja:%d/%m/%Y}'},
+                unidad_organizativa_id=self.unidad_de(fila),
+                campo_formulario='fecha_alta_entidad',
+            )
+

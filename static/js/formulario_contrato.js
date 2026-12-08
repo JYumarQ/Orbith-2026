@@ -21,7 +21,7 @@
  *   reiniciar          función que vuelve a montar la pantalla tras repintarla con errores
  *
  * Diferencias de la EDICIÓN que viven aquí, no en la plantilla:
- *   - La F. de Contratación no se cambia (va oculta; se ve en un input suelto).
+ *   - La fecha de alta no se cambia (va oculta; la casilla enseña la Fecha Cargo Actual).
  *   - Las copias ocultas `data-solo-para-calculo` (cargo, tridente, tipo de salario
  *     bloqueados) no se validan: no se pueden rellenar.
  */
@@ -55,7 +55,7 @@
                 }).catch(err => console.error(err));
         }
 
-        // 1. EDICIÓN: la F. de Contratación va inhabilitada pero se ENVÍA (gris nativo).
+        // 1. EDICIÓN: la fecha de alta va inhabilitada pero se ENVÍA (gris nativo).
         if (esEdicion) {
             $('#id_fecha_alta').removeAttr('disabled')
                 .attr('readonly', 'readonly')
@@ -454,15 +454,15 @@
             }
         });
 
-        // 5.b F. ALTA ENTIDAD: nunca posterior a F. de Contratación.
+        // 5.b F. ALTA ININTERRUMPIDA: nunca posterior a la fecha de alta.
         //
         // Solo se mueve el tope 'max' para que coincida con la validación del servidor.
-        // NO se autocompleta con la F. de Contratación: son dos datos distintos —la
+        // NO se autocompleta con la Fecha Cargo Actual: son dos datos distintos —la
         // fecha en que el trabajador entró POR PRIMERA VEZ en la entidad no tiene por
         // qué ser la de este contrato— y copiarla sola producía altas (y, al editar,
         // contratos históricos sin ella, regla CTR-016) con una fecha que nadie había
-        // verificado. Nace vacía (amarilla) y hay que escribirla. En edición la F. de
-        // Contratación no cambia, así que el tope se fija una sola vez, al arrancar.
+        // verificado. Nace vacía (amarilla) y hay que escribirla. En edición la fecha
+        // de alta no cambia, así que el tope se fija una sola vez, al arrancar.
         $('#id_fecha_alta').off('change.altaEntidad').on('change.altaEntidad', function() {
             $('#id_fecha_alta_entidad')
                 .attr('max', $(this).val() || '')
@@ -478,7 +478,7 @@
 
         // Fechas del contrato con año mínimo. Espejo de `CAMPOS_FECHA_CONTRATO` y
         // `ANO_MINIMO_FECHAS` en `contratos/forms.py`: si cambia allí, cambia aquí.
-        // En edición la F. de Contratación va oculta y no se valida aquí.
+        // En edición la fecha de alta va oculta y no se valida aquí.
         const ANO_MINIMO = 1900;
         const CAMPOS_FECHA = ['fecha_alta_entidad', 'fecha_vence_lic', 'fecha_vence_recal', 'fecha_vence_seg']
             .concat(esEdicion ? [] : ['fecha_alta']);
@@ -487,7 +487,7 @@
             if (!valor) return false;
             var anio = parseInt(valor.split('-')[0], 10);
             if (isNaN(anio) || anio < ANO_MINIMO) return true;
-            // F. Alta Entidad nunca posterior a F. de Contratación (misma regla que
+            // F. Alta Ininterrumpida nunca posterior a la fecha de alta (misma regla que
             // `CAltaForm.clean`), para avisar antes de enviar y no después.
             if (name === 'fecha_alta_entidad') {
                 var contratacion = $('#id_fecha_alta').val();
@@ -672,4 +672,123 @@
     });
 
     window.OrbithFormularioContrato = { iniciar: iniciar };
+})();
+
+// ==========================================================================
+// AÑOS DE SERVICIO ANTERIORES (08-12-2026): doble clic en «Años Servicio».
+// Se escriben los años trabajados ANTES de la F. Alta Ininterrumpida (como en el
+// Excel de RRHH); Orbith suma lo de después. Quedan en los campos ocultos
+// `anos_anteriores*` y se guardan en la persona al guardar el contrato. Al crear
+// los pone quien crea el contrato; después, solo el Administrador y el permiso
+// especial «Ajustar años de servicio» (el servidor lo vuelve a comprobar).
+// ==========================================================================
+(function () {
+    function esc(texto) {
+        return String(texto || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // Acepta punto o coma (RRHH escribe 17.57) y como mucho 2 decimales. Se comprueba
+    // el TEXTO: con números, 4.56 × 100 no da 456 justo y parecería tener más decimales.
+    function leer(texto) {
+        const limpio = String(texto || '').trim().replace(',', '.');
+        return /^\d{1,2}(\.\d{1,2})?$/.test(limpio) ? parseFloat(limpio) : NaN;
+    }
+
+    function recalcular() {
+        if (window.htmx && document.getElementById('disparador-annos')) {
+            htmx.trigger('#disparador-annos', 'actualizarAnnos');
+        }
+    }
+
+    // Se engancha UNA vez al documento (la casilla se repinta con HTMX) y sin jQuery:
+    // este archivo también se carga en ventanas que llegan antes que jQuery.
+    if (window.__orbithAntiguedadDobleClic) return;
+    window.__orbithAntiguedadDobleClic = true;
+
+    function poner(id, valor) {
+        const campo = document.getElementById(id);
+        if (campo) campo.value = valor;
+    }
+
+    document.addEventListener('dblclick', function (evento) {
+        const caja = evento.target && evento.target.closest ? evento.target.closest('#id_annos_servicio') : null;
+        if (!caja || typeof Swal === 'undefined') return;
+        const d = caja.dataset;
+        const fecha = document.getElementById('id_fecha_alta_entidad');
+        if (!fecha || !fecha.value) {
+            Swal.fire({ icon: 'info', title: 'Años de servicio',
+                        text: 'Escriba primero la F. Alta Ininterrumpida.' });
+            return;
+        }
+        if (d.puede !== '1') {
+            Swal.fire({ icon: 'info', title: 'Años de servicio anteriores',
+                html: 'Los años anteriores de un contrato ya creado solo los cambia el <strong>Administrador</strong> ' +
+                      'o quien tenga el permiso especial <strong>«Ajustar años de servicio»</strong>. ' +
+                      'Si hay un error, envíe una solicitud personalizada.' });
+            return;
+        }
+        const actual = parseFloat(d.actual || '0') || 0;
+        const anteriores = d.anteriores || '0.00';
+        const fuente = d.aMano === '1' ? 'escritos a mano'
+            : 'los calcula Orbith con el histórico: ' + (d.historico || '0.00');
+        const puedeVolver = d.guardadoAMano === '1' || d.pendiente === '1';
+        Swal.fire({
+            title: 'Años de servicio anteriores',
+            html: '<p class="text-start small mb-2">Años trabajados en la Unión Eléctrica <strong>antes</strong> de la ' +
+                  'F. Alta Ininterrumpida, como en el Excel de RRHH (por ejemplo 4.56). Orbith suma solo lo de después.</p>' +
+                  '<p class="text-start small text-muted mb-1">Ahora: ' + esc(anteriores) + ' (' + esc(fuente) + ').</p>' +
+                  '<input id="swalAnteriores" type="text" inputmode="decimal" maxlength="5" class="swal2-input mt-2" value="' + esc(anteriores) + '">' +
+                  '<input id="swalMotivo" type="text" maxlength="255" class="swal2-input" ' +
+                  'placeholder="Motivo (opcional): p. ej. expediente laboral" value="' + esc(d.motivo) + '">' +
+                  '<p id="swalTotal" class="small mt-3 mb-0"></p>',
+            showCancelButton: true,
+            cancelButtonText: 'Cancelar',
+            showDenyButton: puedeVolver,
+            denyButtonText: 'Volver al cálculo de Orbith',
+            confirmButtonText: 'Usar estos años',
+            confirmButtonColor: '#696cff',
+            focusConfirm: false,
+            didOpen: function () {
+                const entrada = document.getElementById('swalAnteriores');
+                const pintar = function () {
+                    const v = leer(entrada.value);
+                    document.getElementById('swalTotal').textContent = isNaN(v) ? '' :
+                        'Total hoy: ' + v.toFixed(2) + ' + ' + actual.toFixed(2) + ' = ' + (v + actual).toFixed(2) + ' años';
+                };
+                entrada.addEventListener('input', pintar);
+                // Enter acepta aquí, nunca envía el formulario del contrato.
+                [entrada, document.getElementById('swalMotivo')].forEach(function (campo) {
+                    campo.addEventListener('keydown', function (e) {
+                        if (e.key === 'Enter') { e.preventDefault(); Swal.clickConfirm(); }
+                    });
+                });
+                pintar();
+                entrada.focus();
+                entrada.select();
+            },
+            preConfirm: function () {
+                const v = leer(document.getElementById('swalAnteriores').value);
+                if (isNaN(v) || v > 80) {
+                    Swal.showValidationMessage('Escriba un número de 0 a 80, con 2 decimales como mucho.');
+                    return false;
+                }
+                return { valor: v.toFixed(2), motivo: document.getElementById('swalMotivo').value.trim() };
+            }
+        }).then(function (r) {
+            if (r.isConfirmed) {
+                poner('id_anos_anteriores_accion', 'poner');
+                poner('id_anos_anteriores', r.value.valor);
+                poner('id_anos_anteriores_motivo', r.value.motivo);
+            } else if (r.isDenied) {
+                // Lo guardado a mano se quita; un cambio aún sin guardar, se descarta.
+                poner('id_anos_anteriores_accion', d.guardadoAMano === '1' ? 'quitar' : '');
+                poner('id_anos_anteriores', '');
+                poner('id_anos_anteriores_motivo', '');
+            } else {
+                return;
+            }
+            recalcular();
+        });
+    });
 })();

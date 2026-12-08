@@ -3,7 +3,8 @@ import logging
 from django.db import models
 from strorganizativa.models import CargoPlantilla
 from nomencladores.models import NEspecialidad, NMunicipio, NProvincia
-from django.core.validators import MinValueValidator, RegexValidator
+from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from datetime import date, timedelta
 from auditoria.models import Base
 from django.core.exceptions import ValidationError
@@ -67,6 +68,25 @@ class Aspirante(Contacto):
     ]
 
     estado = models.CharField(max_length=20, choices=ESTADOS, default='ASPIRANTE')
+
+    # Años de servicio ANTERIORES a la F. Alta Ininterrumpida, escritos a mano
+    # (decisiones del usuario, 08-12-2026; ver `contratos/antiguedad.py`). Vacío: los
+    # calcula Orbith con las etapas cerradas que conoce. Escritos: mandan para todo
+    # lo anterior a `anos_anteriores_hasta`, y lo posterior Orbith lo suma solo.
+    # Son de la PERSONA, no del contrato: no se pierden con una baja.
+    anos_anteriores = models.DecimalField(
+        max_digits=4, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(80)],
+        verbose_name='Años de servicio anteriores (a mano)')
+    anos_anteriores_hasta = models.DateField(
+        null=True, blank=True, verbose_name='Años anteriores: hasta la F. Alta Ininterrumpida')
+    anos_anteriores_motivo = models.CharField(
+        max_length=255, blank=True, default='', verbose_name='Años anteriores: motivo')
+    anos_anteriores_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='+', verbose_name='Años anteriores: escritos por')
+    anos_anteriores_el = models.DateTimeField(
+        null=True, blank=True, verbose_name='Años anteriores: escritos el')
 
     sexo = models.CharField(max_length=1, choices=[
         ('M', 'Masculino'),

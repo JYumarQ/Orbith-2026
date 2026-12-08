@@ -627,7 +627,7 @@ class EditorReglasDelContratoTests(TestCase):
 
 
 class FechaYAltaDelContratoTests(EditorHistoricoMotorTests):
-    """CTR-004 y MOV-014 (18-11-2026): la F. de Contratación es la fecha del Alta
+    """CTR-004 y MOV-014 (18-11-2026): la fecha de alta del contrato es la de su Alta
     Inicial y se corrige en el editor; si al contrato le falta el Alta, se crea ahí."""
 
     def setUp(self):
@@ -649,7 +649,7 @@ class FechaYAltaDelContratoTests(EditorHistoricoMotorTests):
         self.assertIsNone(h.alta_propuesta)  # el Alta sí existe
         _, _, errores, res = self.preparar({'op': 'fecha_contrato'})
         self.assertEqual(errores, [])
-        self.assertIn(('Contrato vigente', 'F. de Contratación', '---', self.f['alta2'].strftime('%d/%m/%Y')),
+        self.assertIn(('Contrato vigente', 'Fecha de alta', '---', self.f['alta2'].strftime('%d/%m/%Y')),
                       res['cambios'])
         self.guardar({'op': 'fecha_contrato'})
         self.contrato.refresh_from_db()

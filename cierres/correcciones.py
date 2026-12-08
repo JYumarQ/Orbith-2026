@@ -14,6 +14,12 @@ equivocados. Las reglas acordadas con RRHH:
   unidad declaró ese mes; si no, simplemente sale).
 * Se recalculan las plazas cubiertas y los totales, se apunta en el cierre
   «Corregido el dd/mm/aaaa por X: motivo» y se avisa al moderador de la unidad.
+* AVISOS (decisión del usuario, 08-12-2026): el editor nunca se bloquea por un mes
+  cerrado y la foto se corrige siempre, pero al moderador solo se le avisa si cambia
+  quién estaba en la unidad, su plaza o su salario. Si solo cambia una fecha del
+  pasado (la de alta al poner un alta anterior, la «Fecha Cargo Actual»…), se corrige
+  sin aviso: queda en la Auditoría y en el historial del cierre. Reconstruir la ficha
+  de muchas personas no llena de avisos a los moderadores.
 
 CÓMO SE DECIDE
 --------------
@@ -29,7 +35,7 @@ import copy
 from django.db.models import Q
 from django.utils import timezone
 
-from contratos.editor_historico import ALTA, BAJA, SIN_DATO
+from contratos.editor_historico import ALTA, BAJA, MOV, SIN_DATO
 
 from .models import CierreCargo, CierreContrato, CierreUnidad
 
@@ -61,8 +67,19 @@ def situacion_en(historico, dia):
     alta = next((e for e in ciclo if e.tipo == ALTA), ciclo[0])
     duracion = next((e.duracion for e in reversed(ciclo) if e.duracion is not None), None)
     ultimo = ciclo[-1]
+    # «Fecha Cargo Actual» de ese día (08-12-2026): el último movimiento que cambió el
+    # cargo, el departamento o la unidad; sin ninguno, la del alta. Misma regla que
+    # `contratos.models.movimientos_con_cambio_de_plaza`.
+    fecha_cargo = alta.fecha
+    for e in ciclo:
+        if e.tipo == MOV and _plaza(e.estado) != _plaza(e.antes):
+            fecha_cargo = e.fecha
     return {'estado': dict(ultimo.estado), 'fecha_alta': alta.fecha, 'duracion': duracion,
-            'ids': dict(ultimo.ids), 'clave': ultimo.clave}
+            'ids': dict(ultimo.ids), 'clave': ultimo.clave, 'fecha_cargo': fecha_cargo}
+
+
+def _plaza(estado):
+    return tuple((estado.get(dato) or '').strip().lower() for dato in ('cargo', 'departamento', 'unidad'))
 
 
 def _iguales(a, b):
@@ -144,7 +161,11 @@ def cierres_afectados(original, propuesto):
 DATOS_DE_LA_FOTO = ('ncargo_descripcion', 'departamento_descripcion', 'cat_ocupacional',
                     'grupo_escala_nivel', 'rol_tipo', 'tipo_descripcion', 'motivo_descripcion',
                     'tridente_tipo', 'tipo_salario', 'salario', 'fecha_alta', 'duracion',
-                    'cierre_cargo_id')
+                    'cierre_cargo_id', 'fecha_cargo_actual')
+
+#: Lo que se corrige SIN avisar al moderador (08-12-2026): fechas del pasado que no
+#: cambian quién estaba, su plaza ni su salario.
+DATOS_SIN_AVISO = {'fecha_alta', 'duracion', 'fecha_cargo_actual'}
 
 
 def _foto_cambia(cierre, aspirante_id, situacion):
@@ -162,7 +183,10 @@ def _foto_cambia(cierre, aspirante_id, situacion):
     copia._state = copy.copy(fila._state)
     copia._state.fields_cache = {}
     _volcar_historia(copia, situacion, cierre)
-    return any(getattr(copia, campo) != getattr(fila, campo) for campo in DATOS_DE_LA_FOTO)
+    # Una «Fecha Cargo Actual» vacía (foto anterior a ese dato) no es un cambio: se
+    # rellena cuando la foto se corrija por otra cosa.
+    return any(getattr(copia, campo) != getattr(fila, campo) for campo in DATOS_DE_LA_FOTO
+               if not (campo == 'fecha_cargo_actual' and getattr(fila, campo) is None))
 
 
 def meses_por_evento(historico):
@@ -250,6 +274,8 @@ def _volcar_historia(fila, situacion, cierre):
     fila.tipo_salario = {'Fijo': 'FIJ', 'Dinámico': 'DIN'}.get(estado.get('tipo_salario'), '')
     fila.salario = estado.get('salario')
     fila.fecha_alta = situacion['fecha_alta']
+    if situacion.get('fecha_cargo'):
+        fila.fecha_cargo_actual = situacion['fecha_cargo']
     if situacion['duracion'] is not None:
         fila.duracion = situacion['duracion']
     fila.cierre_cargo = (CierreCargo.objects.filter(
@@ -322,11 +348,17 @@ def corregir_cierres(original, propuesto, motivo, usuario=None, expediente=''):
     el resumen y deja preparados los avisos (se envían al confirmar la transacción)."""
     from django.db import transaction
 
+    from contratos.models import CAlta
+
     afectados = cierres_afectados(original, propuesto)
     if not afectados:
         return []
 
     aspirante_id = propuesto.aspirante_id
+    # El contrato vigente, ya guardado: su fecha de antigüedad pasa a las fotos de los
+    # meses en que ya estaba en este mismo contrato (08-12-2026).
+    vigente = CAlta.objects.filter(aspirante_id=aspirante_id).only('fecha_alta', 'fecha_antiguedad').first()
+    importantes = []
     filas = list(CierreContrato.objects.filter(aspirante_id_original=aspirante_id)
                  .order_by('-cierre__anno', '-cierre__mes', '-pk'))
     por_cierre = {}
@@ -340,15 +372,22 @@ def corregir_cierres(original, propuesto, motivo, usuario=None, expediente=''):
 
     for cierre, accion, situacion in afectados:
         suyas = por_cierre.get(cierre.pk, [])
+        importante = True
         if accion == SALE:
             for fila in suyas:
                 _ajustar_plaza(fila.cierre_cargo_id, -int(_cuenta_plaza(fila)))
                 fila.delete()
         else:
             fila = suyas[0] if suyas else _fila_nueva(cierre, aspirante_id, modelo, expediente)
+            antes_datos = {dato: getattr(fila, dato) for dato in DATOS_DE_LA_FOTO} if fila.pk else None
             antes_cargo = fila.cierre_cargo_id if fila.pk else None
             antes_cuenta = int(_cuenta_plaza(fila)) if fila.pk else 0
             _volcar_historia(fila, situacion, cierre)
+            if vigente is not None and situacion['fecha_alta'] == vigente.fecha_alta:
+                fila.fecha_antiguedad = vigente.fecha_antiguedad
+            if antes_datos is not None:
+                cambiados = {dato for dato, valor in antes_datos.items() if getattr(fila, dato) != valor}
+                importante = bool(cambiados - DATOS_SIN_AVISO)
             fila.save()
             _ajustar_plaza(antes_cargo, -antes_cuenta)
             _ajustar_plaza(fila.cierre_cargo_id, int(_cuenta_plaza(fila)))
@@ -359,9 +398,11 @@ def corregir_cierres(original, propuesto, motivo, usuario=None, expediente=''):
         cierre.correcciones = (cierre.correcciones + '\n' + nota).strip()
         cierre.save(update_fields=['total_cargos', 'total_plazas_aprobadas', 'total_plazas_cubiertas',
                                    'total_contratos', 'correcciones'])
+        if importante:
+            importantes.append(cierre)
 
-    cierres = [c for c, _, _ in afectados]
-    transaction.on_commit(lambda: avisar_moderadores(cierres, nota))
+    # Solo se avisa de lo importante: quién estaba, su plaza o su salario (08-12-2026).
+    transaction.on_commit(lambda: avisar_moderadores(importantes, nota))
     return describir(afectados)
 
 

@@ -163,7 +163,19 @@ class CAltaForm(forms.ModelForm):
     #: Un contrato que ocupa plaza en un cargo sobregirado no se guarda (25-10-2026).
     #: Ver `contratos/plazas.py`.
     BLOQUEAR_SI_SOBREGIRADO = True
-    
+
+    # Años de servicio ANTERIORES (08-12-2026): los escribe el doble clic en «Años
+    # Servicio» y se guardan en la PERSONA al guardar el contrato
+    # (`contratos.antiguedad.aplicar_cambio`). `anos_anteriores_accion`: '' (sin
+    # cambios), 'poner' o 'quitar' (volver al cálculo de Orbith).
+    anos_anteriores_accion = forms.ChoiceField(
+        required=False, choices=(('', ''), ('poner', 'poner'), ('quitar', 'quitar')),
+        widget=forms.HiddenInput())
+    anos_anteriores = forms.DecimalField(
+        required=False, min_value=0, max_value=80, max_digits=4, decimal_places=2,
+        widget=forms.HiddenInput())
+    anos_anteriores_motivo = forms.CharField(required=False, max_length=255, widget=forms.HiddenInput())
+
     funcionario = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
     designado = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
     # Como Funcionario y Designado: lo decide el CARGO; aquí solo se muestra.
@@ -265,8 +277,8 @@ class CAltaForm(forms.ModelForm):
             'no_expediente': 'Exp. Laboral', 
             'tipo': 'Tipo de Contrato',
             'motivo' : 'Motivo de Contrato',
-            'fecha_alta': 'F. de Contratación',
-            'fecha_alta_entidad': 'F. Alta Entidad',
+            'fecha_alta': 'Fecha Cargo Actual',
+            'fecha_alta_entidad': 'F. Alta Ininterrumpida',
             'duracion': 'D. de Contrato',
             'reg_militar': 'Registro Militar',
             'tridente': 'Tridente',
@@ -686,6 +698,19 @@ class CAltaForm(forms.ModelForm):
     def clean(self):
         cleaned_data = super().clean()
         cargo = cleaned_data.get('cargo')
+
+        # --- AÑOS DE SERVICIO ANTERIORES (08-12-2026) ---
+        # Al crear los pone quien crea el contrato; después, solo el Administrador y
+        # quien tenga el permiso especial «Ajustar años de servicio».
+        accion_anteriores = cleaned_data.get('anos_anteriores_accion') or ''
+        if accion_anteriores == 'poner' and cleaned_data.get('anos_anteriores') is None:
+            self.add_error(None, 'Escriba los años de servicio anteriores (de 0 a 80) o cancele el cambio.')
+        if accion_anteriores and self.instance.pk:
+            from .antiguedad import puede_ajustar
+            if not puede_ajustar(self.user):
+                self.add_error(None, 'Solo el Administrador o quien tenga el permiso especial «Ajustar '
+                                     'años de servicio» puede cambiar los años anteriores de un contrato '
+                                     'ya creado.')
         
         # Obtener tipo_contrato del form, o de la instancia si estamos en un movimiento
         tipo_contrato = cleaned_data.get('tipo')
@@ -751,21 +776,26 @@ class CAltaForm(forms.ModelForm):
                         f'resolverlo (movimiento de nómina, editor del histórico o subir las plazas '
                         f'aprobadas del cargo).'))
 
-        # --- 3. F. ALTA ENTIDAD NUNCA POSTERIOR A F. DE CONTRATACIÓN ---
+        # --- 3. F. ALTA ININTERRUMPIDA NUNCA POSTERIOR AL ALTA DEL CONTRATO ---
         # Solo aplica al formulario normal: el Django Admin usa el ModelForm
         # autogenerado (no este CAltaForm), así que ahí no corre esta regla.
         fecha_alta = cleaned_data.get('fecha_alta')
         fecha_alta_entidad = cleaned_data.get('fecha_alta_entidad')
         if fecha_alta and fecha_alta_entidad and fecha_alta_entidad > fecha_alta:
-            self.add_error(
-                'fecha_alta_entidad',
-                'La F. Alta Entidad no puede ser posterior a la F. de Contratación.'
-            )
+            # Al crear, la fecha del alta es la «Fecha Cargo Actual» que se acaba de
+            # escribir. Al editar es la del Alta Inicial, que va oculta: la casilla
+            # enseña la del cargo de hoy, que puede ser posterior (08-12-2026).
+            if self.instance.pk:
+                mensaje = ('La F. Alta Ininterrumpida no puede ser posterior al Alta Inicial '
+                           f'del contrato ({fecha_alta:%d/%m/%Y}).')
+            else:
+                mensaje = 'La F. Alta Ininterrumpida no puede ser posterior a la Fecha Cargo Actual.'
+            self.add_error('fecha_alta_entidad', mensaje)
 
         # --- 4. NINGUNA FECHA DEL CONTRATO ANTERIOR AL AÑO 1900 ---
         self._validar_ano_minimo(cleaned_data)
 
-        # --- 4.b NI LA F. DE CONTRATACIÓN NI LA F. ALTA ENTIDAD SON FUTURAS ---
+        # --- 4.b NI LA FECHA DE ALTA NI LA F. ALTA ININTERRUMPIDA SON FUTURAS ---
         # Decisión de RRHH del 23-10-2026. Las fechas de vencimiento (licencia,
         # recalificación, seguro) quedan fuera: son futuras por naturaleza.
         self._validar_no_futuras(cleaned_data)
@@ -822,7 +852,7 @@ class CAltaForm(forms.ModelForm):
                 cleaned_data[nombre] = getattr(self.instance, nombre, None)
 
     def _validar_no_futuras(self, cleaned_data):
-        """Rechaza una F. de Contratación o F. Alta Entidad de más de 30 días después de
+        """Rechaza una fecha de alta o F. Alta Ininterrumpida de más de 30 días después de
         hoy (3.9.0; antes, cualquier fecha futura).
 
         Igual que `_validar_ano_minimo`, se salta el valor que YA está guardado: si un
@@ -852,7 +882,7 @@ class CAltaForm(forms.ModelForm):
         el usuario no puede tocar, y el contrato quedaría imposible de editar.
 
         Lo ya guardado no se pierde de vista: la regla CTR-017 de Subsanación lista los
-        contratos con la F. Alta Entidad anterior a 1900 para que se corrijan uno a uno.
+        contratos con la F. Alta Ininterrumpida anterior a 1900 para que se corrijan uno a uno.
         Y en cuanto alguien cambia la fecha, el valor nuevo sí pasa por aquí.
         """
         for nombre in CAMPOS_FECHA_CONTRATO:

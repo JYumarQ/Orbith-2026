@@ -151,7 +151,7 @@ def detectar_proximo_aniversario_antiguedad(queryset=None):
     (decisión de RRHH del 19-11-2026; antes avisaba de cada aniversario y el aviso
     se iba solo al pasar el día).
 
-    * Solo los aniversarios (desde la F. Alta Entidad) que CAMBIAN el importe de la
+    * Solo los aniversarios (de la fecha de antigüedad) que CAMBIAN el importe de la
       Escala de Años de Servicio.
     * Avisa `HORIZONTE_ANTIGUEDAD_DIAS` (10) días antes y, si llega el día sin
       movimiento, el aviso se queda hasta que se haga (además, Subsanación CTR-025).
@@ -178,7 +178,7 @@ def detectar_proximo_aniversario_antiguedad(queryset=None):
     for contrato in contratos:
         ultimo = contrato.ultimo_movimiento
         for dia, annos, antes, despues in cambios_de_importe(
-                contrato.fecha_alta_entidad, desde, hasta, escala):
+                contrato.fecha_para_antiguedad, desde, hasta, escala):
             if ultimo and ultimo >= dia:
                 continue  # ya hay un movimiento con fecha efectiva ese día o después
             cuando = 'cumplirá' if dia > hoy else 'cumplió'

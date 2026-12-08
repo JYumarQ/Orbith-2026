@@ -893,8 +893,8 @@ class BorradoAgrupadoAdminTests(TestCase):
 
 
 class FechaAltaEntidadTests(TestCase):
-    """Casos A-F del requisito de F. Alta Entidad: obligatoria y nunca posterior
-    a F. de Contratación en el formulario normal, pero libre en el Admin."""
+    """Casos A-F del requisito de F. Alta Ininterrumpida: obligatoria y nunca posterior
+    a la fecha de alta en el formulario normal, pero libre en el Admin."""
 
     @classmethod
     def setUpTestData(cls):
@@ -936,6 +936,9 @@ class FechaAltaEntidadTests(TestCase):
         form = CAltaForm(data=self._datos_minimos(hoy, posterior))
         self.assertFalse(form.is_valid())
         self.assertIn('fecha_alta_entidad', form.errors)
+        # Al crear, el aviso nombra la casilla que se ve: «Fecha Cargo Actual».
+        self.assertIn('La F. Alta Ininterrumpida no puede ser posterior a la Fecha Cargo Actual.',
+                      form.errors['fecha_alta_entidad'])
 
     def test_caso_c_fecha_vacia_es_invalida_por_requerida(self):
         form = CAltaForm(data=self._datos_minimos(date.today(), None))
@@ -1006,7 +1009,7 @@ class FechaAltaEntidadTests(TestCase):
         self.assertIn('fecha_alta_entidad', form.errors)
 
     def test_caso_g_la_validacion_alcanza_a_las_demas_fechas_del_contrato(self):
-        """No solo F. Alta Entidad: cualquier fecha propia del contrato."""
+        """No solo F. Alta Ininterrumpida: cualquier fecha propia del contrato."""
         datos = self._datos_minimos(date.today(), date.today())
         datos['profesional'] = 'on'
         datos['fecha_vence_lic'] = date(2, 5, 10).isoformat()
@@ -1656,8 +1659,9 @@ class FechaEfectivaDeFirmaTests(TestCase):
         self.assertEqual(self.contrato.fecha_ultima_accion, date(2026, 9, 20))
 
     def test_editar_contrato_muestra_el_alta_inicial_debajo(self):
-        """Decisión del 26-10-2026: «F. de Contratación» enseña la situación actual
-        (último movimiento) y, si es distinta, una nota con la del Alta Inicial."""
+        """«Fecha Cargo Actual» (08-12-2026; antes «F. de Contratación» con el último
+        movimiento, 26-10-2026) enseña el último cambio de plaza y, si es distinta, una
+        nota con la del Alta Inicial. El movimiento de prueba cambia el cargo."""
         admin = CustomUser.objects.create_user(username='admin_nota_alta', password='x', es_admin=True)
         self.client.force_login(admin)
         url = reverse('updt_contrato', kwargs={'pk': self.contrato.pk})
@@ -2336,7 +2340,8 @@ class SabanaExcelTests(TestCase):
         respuesta, cabecera, filas = self._filas(self.admin)
         self.assertEqual(len(filas), 2)
         self.assertTrue(all(len(f) == len(cabecera) for f in filas))
-        for columna in ('Serie CI', 'F. Alta Entidad', 'Otros', 'Años de Servicio', 'No. Res. Designado'):
+        for columna in ('Serie CI', 'Fecha Cargo Actual', 'F. Alta Ininterrumpida', 'Otros',
+                        'Años de Servicio', 'No. Res. Designado'):
             self.assertIn(columna, cabecera)
         self.assertEqual(filas[0][cabecera.index('Dirección')], 'Calle 1')
         self.assertRegex(respuesta['Content-Disposition'],
@@ -2664,3 +2669,112 @@ class CambioDeAnnosDeServicioTests(TestCase):
         enlace = _con_enlace(aviso, usuario=self.admin).enlace
         self.assertEqual(enlace['etiqueta'], 'Hacer el movimiento de años de servicio')
         self.assertIn('fecha_efectiva=%s&annos_servicio=1' % dia.isoformat(), enlace['href'])
+
+
+class FechaCargoActualTests(TestCase):
+    """«Fecha Cargo Actual» (decisión del usuario, 08-12-2026): desde cuándo ocupa la
+    persona su plaza de hoy. La mueve el último movimiento de nómina que cambia el
+    cargo, el departamento o la unidad; los demás no. Sin ninguno, el Alta Inicial."""
+
+    def setUp(self):
+        cargo = _crear_departamento_con_cargo()
+        provincia, municipio = _crear_provincia_municipio()
+        tipo = NTipoContrato.objects.create(
+            descripcion='Contrato Determinado', ocupa_plaza=True, requiere_motivo=False)
+        self.aspirante = Aspirante.objects.create(
+            nivel_educ='SA', nombre='Ana', papellido='Cargo', sapellido='Actual',
+            doc_identidad='90010112392', estado='ACTIVO', sexo='F', raza='BL',
+            provincia=provincia, municipio=municipio)
+        self.contrato = CAlta.objects.create(
+            aspirante=self.aspirante, no_expediente='12141', tipo=tipo, cargo=cargo,
+            fecha_alta=date(2022, 3, 1), fecha_alta_entidad=date(2010, 5, 4))
+
+    def _movimiento(self, fecha, cargo=('Técnico A', 'Técnico A'), depto=('Economía', 'Economía'),
+                    unidad=('UEB Camagüey', 'UEB Camagüey'), tipo='Movimiento de Nómina'):
+        return TMovimiento.objects.create(
+            aspirante=self.aspirante, contrato=self.contrato, no_expediente='12141',
+            fecha_efectiva=fecha, cargo_anterior=cargo[0], cargo_nuevo=cargo[1],
+            departamento_anterior=depto[0], departamento_nuevo=depto[1],
+            unidad_anterior=unidad[0], unidad_nueva=unidad[1],
+            salario_anterior=0, salario_nuevo=0, tipo_movimiento=tipo)
+
+    def _fecha(self):
+        return CAlta.objects.get(pk=self.contrato.pk).fecha_cargo_actual
+
+    def test_sin_movimientos_es_la_del_alta_inicial(self):
+        self.assertEqual(self._fecha(), date(2022, 3, 1))
+
+    def test_un_movimiento_sin_cambio_de_plaza_no_la_mueve(self):
+        self._movimiento(date(2023, 5, 1))  # salario, renovación, jornada…
+        self.assertEqual(self._fecha(), date(2022, 3, 1))
+
+    def test_mayusculas_y_espacios_no_son_un_cambio(self):
+        self._movimiento(date(2023, 5, 1), cargo=('Técnico A', ' técnico a '))
+        self.assertEqual(self._fecha(), date(2022, 3, 1))
+
+    def test_el_cambio_de_cargo_la_mueve_y_lo_demas_despues_no(self):
+        self._movimiento(date(2024, 1, 10), cargo=('Técnico B', 'Técnico A'))
+        self._movimiento(date(2025, 6, 1))
+        self.assertEqual(self._fecha(), date(2024, 1, 10))
+
+    def test_el_cambio_de_unidad_con_el_mismo_cargo_la_mueve(self):
+        self._movimiento(date(2024, 2, 1), unidad=('UEB Camagüey', 'UEB Nuevitas'))
+        self.assertEqual(self._fecha(), date(2024, 2, 1))
+
+    def test_el_cambio_solo_de_departamento_la_mueve(self):
+        self._movimiento(date(2024, 3, 1), depto=('Economía', 'Recursos Humanos'))
+        self.assertEqual(self._fecha(), date(2024, 3, 1))
+
+    def test_nunca_es_anterior_al_alta_inicial(self):
+        # Movimiento de un ciclo anterior que la recontratación engancha al contrato.
+        self._movimiento(date(2020, 1, 1), cargo=('Auxiliar', 'Técnico A'))
+        self.assertEqual(self._fecha(), date(2022, 3, 1))
+
+    def test_las_altas_y_las_bajas_no_cuentan(self):
+        self._movimiento(date(2024, 4, 1), cargo=('---', 'Técnico A'), tipo='Alta Inicial')
+        self.assertEqual(self._fecha(), date(2022, 3, 1))
+
+    def test_la_lista_la_calcula_sin_una_consulta_por_fila(self):
+        self._movimiento(date(2024, 1, 10), cargo=('Técnico B', 'Técnico A'))
+        contrato = CAlta.con_fecha_cargo_actual(CAlta.objects.filter(pk=self.contrato.pk)).get()
+        with self.assertNumQueries(0):
+            self.assertEqual(contrato.fecha_cargo_actual, date(2024, 1, 10))
+
+    def test_editar_contrato_la_muestra_con_el_alta_inicial_debajo(self):
+        admin = CustomUser.objects.create_user(username='admin_fca', password='x', es_admin=True)
+        self.client.force_login(admin)
+        url = reverse('updt_contrato', kwargs={'pk': self.contrato.pk})
+        self._movimiento(date(2023, 5, 1))  # sin cambio de plaza
+        html = self.client.get(url).content.decode()
+        self.assertIn('Fecha Cargo Actual', html)
+        self.assertIn('F. Alta Ininterrumpida', html)
+        self.assertIn('value="2022-03-01" disabled', html)
+        self.assertNotIn('Alta inicial:', html)
+        self._movimiento(date(2024, 1, 10), cargo=('Técnico B', 'Técnico A'))
+        html = self.client.get(url).content.decode()
+        self.assertIn('value="2024-01-10" disabled', html)
+        self.assertIn('Alta inicial: 01/03/2022', html)
+
+    def test_al_editar_el_aviso_nombra_el_alta_inicial(self):
+        datos = {'tipo': str(self.contrato.tipo_id), 'fecha_alta': '2022-03-01',
+                 'fecha_alta_entidad': '2022-04-01'}
+        form = CAltaForm(data=datos, instance=self.contrato)
+        form.is_valid()
+        self.assertIn('La F. Alta Ininterrumpida no puede ser posterior al Alta Inicial '
+                      'del contrato (01/03/2022).', form.errors.get('fecha_alta_entidad', []))
+
+    def test_informe_inteligente_la_ofrece_y_la_calcula(self):
+        from informe_inteligente import metadata
+        from informe_inteligente.motor import construir_queryset
+        self.assertEqual(metadata._campos_calta()['fecha_cargo']['label'], 'Fecha Cargo Actual')
+        self.assertEqual(metadata._campos_calta()['fecha_alta_entidad']['label'], 'F. Alta Ininterrumpida')
+        # La foto de cada cierre guarda la de ese día: también vale en el modo cierre.
+        self.assertNotIn('fecha_cargo', metadata.campos_sin_historico('CAlta'))
+        self.assertEqual(metadata._campos_historico_contrato()['fecha_cargo']['ruta_orm'], 'fecha_cargo_actual')
+        admin = CustomUser.objects.create_user(username='admin_fca_ii', password='x', es_admin=True)
+        configuracion = {'campos': ['no_expediente', 'fecha_cargo'], 'ordenar_por': 'fecha_cargo'}
+        self.assertEqual(construir_queryset('CAlta', configuracion, admin).get(pk=self.contrato.pk).fecha_cargo,
+                         date(2022, 3, 1))
+        self._movimiento(date(2024, 1, 10), cargo=('Técnico B', 'Técnico A'))
+        self.assertEqual(construir_queryset('CAlta', configuracion, admin).get(pk=self.contrato.pk).fecha_cargo,
+                         date(2024, 1, 10))

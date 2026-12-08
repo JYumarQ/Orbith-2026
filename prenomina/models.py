@@ -87,7 +87,7 @@ class NEscalaAnnosServicio(Base):
     """Cuantía que corresponde a cada cantidad de años de servicio.
 
     Orbith ya sabe **cuántos** años lleva un trabajador (se derivan de
-    `CAlta.fecha_alta_entidad`, igual que la tarjeta Antigüedad del Dashboard).
+    `CAlta.fecha_antiguedad`, igual que la tarjeta Antigüedad del Dashboard).
     Lo que no sabía es **cuánto dinero** corresponde a cada tramo: eso es esta
     tabla, que venía en la hoja «Rangos» del Excel de RRHH.
 

@@ -113,6 +113,32 @@ post_delete.connect(invalidar_escala_salarial, sender=NSalario, dispatch_uid='co
 TIPO_MOVIMIENTO_BAJA = 'Baja'
 
 
+def movimientos_con_cambio_de_plaza(movimientos):
+    """Los movimientos de nómina que cambian la PLAZA: el cargo, el departamento o la
+    unidad (decisión del usuario, 08-12-2026). Son los que mueven la «Fecha Cargo
+    Actual»; los demás (salario, renovación, jornada, años de servicio…) no.
+
+    Compara los TEXTOS que guardó el movimiento antes y después, sin mayúsculas ni
+    espacios a los lados: así vale también para movimientos antiguos, que no siempre
+    tienen el enlace a la unidad. Las altas, recontrataciones y bajas no cuentan.
+    """
+    from django.db.models import F, Q, Value
+    from django.db.models.functions import Coalesce, Lower, Trim
+
+    def texto(campo):
+        return Lower(Trim(Coalesce(campo, Value(''))))
+
+    return (movimientos
+            .exclude(tipo_movimiento__icontains='alta')
+            .exclude(tipo_movimiento__icontains='baja')
+            .exclude(tipo_movimiento__icontains='recontrat')
+            .annotate(_cargo_antes=texto('cargo_anterior'), _cargo_despues=texto('cargo_nuevo'),
+                      _depto_antes=texto('departamento_anterior'), _depto_despues=texto('departamento_nuevo'),
+                      _unidad_antes=texto('unidad_anterior'), _unidad_despues=texto('unidad_nueva'))
+            .filter(~Q(_cargo_antes=F('_cargo_despues')) | ~Q(_depto_antes=F('_depto_despues'))
+                    | ~Q(_unidad_antes=F('_unidad_despues'))))
+
+
 #?CONTRATO
 class ContratoBase(Base):
     
@@ -253,6 +279,15 @@ class CAlta(ContratoBase):
     
     fecha_alta = models.DateField(null=True, blank=True)
     fecha_alta_entidad = models.DateField(null=True, blank=True)
+    # Fecha de antigüedad (08-12-2026): la F. Alta Ininterrumpida menos los años
+    # anteriores. De ella salen los años cumplidos y el aniversario que sube el pago.
+    # Dato derivado: lo guarda `contratos.antiguedad.recalcular()`; no se edita.
+    fecha_antiguedad = models.DateField(null=True, blank=True, editable=False,
+                                        verbose_name='Fecha de antigüedad')
+    # Último cambio de los años cumplidos que NO vino de un aniversario (se corrigió
+    # la F. Alta Ininterrumpida, los años anteriores o una etapa): {'fecha', 'antes',
+    # 'despues'}. CTR-025 pide el movimiento de nómina, como en un aniversario.
+    ajuste_antiguedad = models.JSONField(null=True, blank=True, editable=False)
 
     jubilado_recontratado = models.BooleanField(default=False)
     en_proceso_movimiento = models.BooleanField(default=False, verbose_name="En Proceso de Movimiento")
@@ -460,10 +495,23 @@ class CAlta(ContratoBase):
         return self.cargo.de_confianza if self.cargo else False
 
     @property
+    def fecha_para_antiguedad(self):
+        """La fecha de la que salen los años de servicio y su pago (08-12-2026): la
+        fecha de antigüedad guardada, es decir, la F. Alta Ininterrumpida menos los
+        años anteriores (ver `contratos/antiguedad.py`). En un contrato que aún no se
+        ha guardado (asistente de contratación) se calcula al momento."""
+        if not self.fecha_alta_entidad:
+            return None
+        if self.pk and self.fecha_antiguedad:
+            return self.fecha_antiguedad
+        from .antiguedad import fecha_calculada
+        return fecha_calculada(self)
+
+    @property
     def importe_annos_servicio(self):
-        """Pago por años de servicio a hoy (nomenclador), o 0 sin F. Alta Entidad."""
+        """Pago por años de servicio a hoy (nomenclador), o 0 sin F. Alta Ininterrumpida."""
         from .annos_servicio import annos_y_pago
-        _, pago = annos_y_pago(self.fecha_alta_entidad)
+        _, pago = annos_y_pago(self.fecha_para_antiguedad)
         return pago or Decimal('0.00')
 
     @property
@@ -479,7 +527,7 @@ class CAlta(ContratoBase):
         movimiento congela «A» a su fecha efectiva y «DE» al día anterior: así sale
         bien aunque se registre antes del aniversario."""
         from .annos_servicio import annos_y_pago
-        _, pago = annos_y_pago(self.fecha_alta_entidad, fecha)
+        _, pago = annos_y_pago(self.fecha_para_antiguedad, fecha)
         return self.importe_otros - self.importe_annos_servicio + (pago or Decimal('0.00'))
     
     @property
@@ -488,8 +536,8 @@ class CAlta(ContratoBase):
 
         Renovar a una persona es un movimiento de nómina con los días nuevos (o el paso a
         Indeterminado), así que la duración cuenta desde la fecha efectiva del ÚLTIMO
-        movimiento del contrato; sin movimientos, desde la F. de Contratación. Antes
-        contaba siempre desde la F. de Contratación y CTR-018 daba por vencidos
+        movimiento del contrato; sin movimientos, desde la fecha de alta. Antes
+        contaba siempre desde la fecha de alta y CTR-018 daba por vencidos
         contratos ya renovados. Usa `ultimo_movimiento` si viene anotado
         (`con_inicio_del_periodo`), para no hacer una consulta por contrato.
         """
@@ -568,6 +616,40 @@ class CAlta(ContratoBase):
             return ultima
         return self.fecha_alta
 
+    @staticmethod
+    def con_fecha_cargo_actual(queryset):
+        """Añade a cada contrato la fecha de su último cambio de plaza en la MISMA
+        consulta (listas, Excel de contratos, Informe inteligente): sin esto,
+        `fecha_cargo_actual` haría una consulta por fila."""
+        ultimo = (movimientos_con_cambio_de_plaza(TMovimiento.objects.filter(contrato=models.OuterRef('pk')))
+                  .order_by('-fecha_efectiva', '-pk').values('fecha_efectiva')[:1])
+        return queryset.annotate(fecha_ultimo_cambio_plaza=models.Subquery(ultimo))
+
+    @property
+    def fecha_cargo_actual(self):
+        """«Fecha Cargo Actual» (decisión del usuario, 08-12-2026): desde cuándo ocupa
+        la persona su plaza de hoy —cargo, departamento y unidad—.
+
+        Es la fecha efectiva del último movimiento de nómina que cambió alguno de los
+        tres (`movimientos_con_cambio_de_plaza`); si no hubo ninguno, la del Alta
+        Inicial (`fecha_alta`). Los demás movimientos no la mueven. Es un dato
+        CALCULADO: la fecha guardada del contrato sigue siendo la del Alta Inicial, que
+        usan el histórico, la duración y los informes de altas.
+
+        Nunca es anterior al Alta Inicial: los movimientos de ciclos anteriores que la
+        recontratación engancha al contrato nuevo quedan antes de su alta.
+        """
+        if 'fecha_ultimo_cambio_plaza' in self.__dict__:  # ya viene de la lista
+            cambio = self.fecha_ultimo_cambio_plaza
+        elif self.pk:
+            cambio = (movimientos_con_cambio_de_plaza(TMovimiento.objects.filter(contrato_id=self.pk))
+                      .order_by('-fecha_efectiva', '-pk').values_list('fecha_efectiva', flat=True).first())
+        else:
+            cambio = None
+        if cambio and (not self.fecha_alta or cambio > self.fecha_alta):
+            return cambio
+        return self.fecha_alta
+
     def movimientos_huerfanos_reenganchables(self):
         """Movimientos del histórico que son de este contrato pero quedaron sueltos.
 
@@ -630,12 +712,14 @@ class CAlta(ContratoBase):
             # que tenía antes, para llevar el nuevo a sus movimientos (abajo).
             cargo_anterior_id = None
             expediente_anterior = None
+            fecha_ininterrumpida_anterior = None
             if not es_nuevo:
                 anterior = (CAlta.objects.filter(pk=self.pk)
-                            .values('cargo_id', 'no_expediente').first())
+                            .values('cargo_id', 'no_expediente', 'fecha_alta_entidad').first())
                 if anterior:
                     cargo_anterior_id = anterior['cargo_id']
                     expediente_anterior = anterior['no_expediente']
+                    fecha_ininterrumpida_anterior = anterior['fecha_alta_entidad']
 
             # EL ESCUDO: Asignación y Limpieza real en base de datos
             #
@@ -665,6 +749,19 @@ class CAlta(ContratoBase):
             if nuevo_salario != self.salario_actual:
                 CAlta.objects.filter(pk=self.pk).update(salario_actual=nuevo_salario)
                 self.salario_actual = nuevo_salario
+
+            # Antigüedad (08-12-2026). Los años anteriores escritos a mano son «lo de
+            # antes de la F. Alta Ininterrumpida»: si se corrige esa fecha en el mismo
+            # contrato, el corte la sigue. Después, la fecha de antigüedad se recalcula.
+            persona = self.aspirante
+            if (fecha_ininterrumpida_anterior and self.fecha_alta_entidad
+                    and fecha_ininterrumpida_anterior != self.fecha_alta_entidad
+                    and persona.anos_anteriores is not None
+                    and persona.anos_anteriores_hasta == fecha_ininterrumpida_anterior):
+                Aspirante.objects.filter(pk=persona.pk).update(anos_anteriores_hasta=self.fecha_alta_entidad)
+                persona.anos_anteriores_hasta = self.fecha_alta_entidad
+            from .antiguedad import recalcular
+            recalcular(self)
 
             # Se corrigió el expediente: los movimientos de este contrato pasan al
             # número nuevo. Si no, conservaban el viejo y dejaban de encontrarse por
@@ -838,7 +935,10 @@ class CBaja(ContratoBase):
     # con `fecha_alta`. Las nuevas la dan exacta.
     fecha_alta_entidad = models.DateField(
         null=True, blank=True,
-        verbose_name="Fecha de entrada a la entidad")
+        verbose_name="F. Alta Ininterrumpida")
+    # Fecha de antigüedad del contrato el día de la baja (08-12-2026): de ella salen los
+    # «Años en la Organización» del modelo de bajas. Las bajas anteriores, vacía.
+    fecha_antiguedad = models.DateField(null=True, blank=True, verbose_name='Fecha de antigüedad')
 
     tridente = models.ForeignKey(
         NTridente,
@@ -1320,3 +1420,17 @@ class CambioExterno(models.Model):
     @property
     def visible_en_historico(self):
         return not self.error_humano and not self.anulado
+
+
+def _recalcular_antiguedad_por_baja(sender, instance, **kwargs):
+    """Una etapa cerrada nueva, corregida o borrada cambia los años anteriores de la
+    persona: su contrato vigente, si lo tiene, recalcula la fecha de antigüedad."""
+    from .antiguedad import recalcular_persona
+    if instance.aspirante_id:
+        recalcular_persona(instance.aspirante_id)
+
+
+post_save.connect(_recalcular_antiguedad_por_baja, sender=CBaja,
+                  dispatch_uid='contratos_antiguedad_baja_save')
+post_delete.connect(_recalcular_antiguedad_por_baja, sender=CBaja,
+                    dispatch_uid='contratos_antiguedad_baja_delete')

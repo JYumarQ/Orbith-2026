@@ -39,7 +39,7 @@
                atendía al campo que disparaba el evento.
 
                Las reglas PROPIAS de contrato siguen aquí abajo y no se tocan: el
-               expediente duplicado, el año mínimo de las fechas y la F. Alta Entidad
+               expediente duplicado, el año mínimo de las fechas y la F. Alta Ininterrumpida
                posterior a la contratación marcan el campo con `is-invalid`, que el
                ayudante respeta y cuenta para bloquear el botón Guardar.
 
@@ -92,8 +92,8 @@
                                 </div>
                                 <div class="col-md-4">
                                     {{ form.fecha_alta.label }}
-                                    <input type="date" class="form-control" value="{{ fecha_contratacion_actual|date:'Y-m-d' }}" disabled>
-                                    {% if fecha_alta_inicial and fecha_alta_inicial != fecha_contratacion_actual %}
+                                    <input type="date" class="form-control" value="{{ fecha_cargo_actual|date:'Y-m-d' }}" disabled>
+                                    {% if fecha_alta_inicial and fecha_alta_inicial != fecha_cargo_actual %}
                                     <small class="text-muted d-block mt-1" style="font-size: .7rem;">Alta inicial: {{ fecha_alta_inicial|date:'d/m/Y' }}</small>
                                     {% endif %}
                                     {{ form.fecha_alta.as_hidden }}
@@ -111,12 +111,16 @@
                                     <input type="text" id="id_annos_servicio"
                                            class="form-control bg-light text-center px-1"
                                            readonly placeholder="---"
-                                           title="Años completos cumplidos en la entidad, según la F. Alta Entidad">
+                                           title="Años de servicio como el Excel de RRHH: los anteriores más los de desde la F. Alta Ininterrumpida.">
+                                    {# Años anteriores del doble clic (08-12-2026): se guardan en la persona al guardar. #}
+                                    {{ form.anos_anteriores_accion }}{{ form.anos_anteriores }}{{ form.anos_anteriores_motivo }}
                                 </div>
                                 <div class="col-md-2">
                                     {{ form.duracion.label }}
                                     {{ form.duracion }}
                                 </div>
+                                {# Detalle de la antigüedad: lo pinta `cargar_annos_servicio` (fuera de banda). #}
+                                <div id="linea_antiguedad" class="col-12 small text-muted"></div>
                                 
                                 <!--UNIDAD ORGANIZATIVA-->
                                 <div class="col-md-6">
@@ -311,7 +315,7 @@
                                 {% comment %} Cuatro cifras en la misma caja, pero con DOS orígenes
                                    distintos: las tres primeras dependen del cargo y del tridente
                                    y las repinta `cargar_salarios`; el Pago Años de Servicio
-                                   depende solo de la F. Alta Entidad.
+                                   depende solo de la F. Alta Ininterrumpida.
 
                                    Por eso `#resultados_salariales` (el destino de HTMX, que se
                                    vacía entero en cada intercambio) envuelve SOLO a las tres, y
@@ -380,7 +384,7 @@
                                     hx-trigger="load, actualizarAnnos"
                                     hx-target="#pago_annos_servicio"
                                     hx-swap="innerHTML"
-                                    hx-vals='js:{fecha_alta_entidad: (document.getElementById("id_fecha_alta_entidad") || {}).value || ""}'
+                                    hx-vals='js:{fecha_alta_entidad: (document.getElementById("id_fecha_alta_entidad") || {}).value || "", aspirante: "{{ aspirante.pk }}", contrato: "{{ object.pk }}", anos_anteriores_accion: (document.getElementById("id_anos_anteriores_accion") || {}).value || "", anos_anteriores: (document.getElementById("id_anos_anteriores") || {}).value || "", anos_anteriores_motivo: (document.getElementById("id_anos_anteriores_motivo") || {}).value || ""}'
                                     style="display: none;">
                                 </div>
 
@@ -542,7 +546,7 @@
     function avisar(nombre, esFecha) {
         let html;
         if (esFecha) {
-            html = 'La F. de Contratación muestra desde cuándo rige la situación actual del trabajador (su último movimiento de nómina); la del Alta Inicial se ve debajo y en el histórico. No se cambia aquí.<br><br>' +
+            html = 'La Fecha Cargo Actual muestra desde cuándo ocupa el trabajador su plaza de hoy (el último movimiento de nómina que le cambió el cargo, el departamento o la unidad); la del Alta Inicial se ve debajo y en el histórico. No se cambia aquí.<br><br>' +
                 (ES_MODERADOR
                     ? 'Si una de esas fechas tiene un error, envíe una <strong>solicitud personalizada</strong>: el Administrador la corregirá en el editor del histórico.'
                     : 'Si una de esas fechas tiene un error, corríjala en el <strong>editor del histórico</strong>: al cambiar la fecha del evento se actualiza también el contrato.');
@@ -552,10 +556,10 @@
                     ? 'Si es un error del contrato, envíe una <strong>solicitud personalizada</strong>: el Administrador lo corregirá en el editor del histórico.'
                     : 'Si es un error del contrato, corríjalo en el <strong>editor del histórico</strong>.');
         }
-        const asunto = encodeURIComponent('Error en ' + (esFecha ? 'la F. de Contratación' : nombre));
+        const asunto = encodeURIComponent('Error en ' + (esFecha ? 'la Fecha Cargo Actual' : nombre));
         Swal.fire({
             icon: 'info',
-            title: esFecha ? 'F. de Contratación' : 'Campo del movimiento de nómina',
+            title: esFecha ? 'Fecha Cargo Actual' : 'Campo del movimiento de nómina',
             html: html,
             showConfirmButton: !esFecha,
             confirmButtonText: '<i class="fas fa-exchange-alt me-1"></i> Hacer movimiento de nómina',
@@ -578,7 +582,7 @@
         caja.style.position = 'relative';
         const capa = document.createElement('div');
         capa.className = 'capa-campo-bloqueado';
-        capa.title = esFecha ? 'La F. de Contratación no se cambia aquí'
+        capa.title = esFecha ? 'La Fecha Cargo Actual no se cambia aquí'
                              : 'Se cambia con un movimiento de nómina';
         capa.style.cssText = 'position:absolute;inset:0;z-index:5;cursor:not-allowed;';
         capa.addEventListener('click', function (e) { e.preventDefault(); avisar(nombre, esFecha); });
@@ -599,9 +603,9 @@
             bloquear();
             new MutationObserver(bloquear).observe(campo, { attributes: true, attributeFilter: ['disabled'] });
         });
-        // La F. de Contratación se ve en un input suelto (el real va oculto).
+        // La Fecha Cargo Actual se ve en un input suelto (el real, la fecha del Alta Inicial, va oculto).
         const fecha = document.querySelector('#contratoForm input[type="date"][disabled]:not([name])');
-        tapar(fecha, 'la F. de Contratación', true);
+        tapar(fecha, 'la Fecha Cargo Actual', true);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aplicar);
     else aplicar();

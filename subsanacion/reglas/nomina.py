@@ -468,7 +468,7 @@ class MovimientoAnteriorAlAlta(ReglaMovimientos):
         'que no pudo haber ocurrido así.')
     solucion = (
         'Administrador: pulse «Abrir el editor del histórico», compruebe qué fecha está '
-        'mal, la del movimiento o la del Alta Inicial (que es la F. de Contratación), '
+        'mal, la del movimiento o la del Alta Inicial, '
         'corríjala y guarde. Moderador: envíe una solicitud personalizada al '
         'Administrador.')
 
@@ -1114,8 +1114,8 @@ class ContratoSinAltaInicial(ReglaBase):
     enlace_solo_admin = True
 
     descripcion = (
-        'Busca contratos sin un movimiento «Alta Inicial» con la misma fecha que su '
-        'F. de Contratación.')
+        'Busca contratos sin un movimiento «Alta Inicial» del mismo día que su fecha '
+        'de alta.')
     causa_probable = (
         'Hasta el 23-10-2026 el asistente de contratación permitía «omitir el '
         'movimiento»; también puede deberse a que se corrigió una de las dos fechas '
@@ -1126,7 +1126,7 @@ class ContratoSinAltaInicial(ReglaBase):
         'partida.')
     solucion = (
         'Administrador: pulse «Abrir el editor del histórico». Si falta el Alta Inicial, '
-        'créela con «Crear el Alta Inicial» (sale con la F. de Contratación y los datos con '
+        'créela con «Crear el Alta Inicial» (sale con la fecha de alta del contrato y los datos con '
         'que empezó el contrato; revísela). Si existe con otra fecha, al guardar el contrato '
         'toma la del Alta Inicial: si la correcta es la del contrato, corrija la del Alta. '
         'Moderador: envíe una solicitud personalizada al Administrador.')
@@ -1153,7 +1153,7 @@ class ContratoSinAltaInicial(ReglaBase):
                 fila.get('no_expediente'))
             alta = _fecha_texto(fila['fecha_alta']) if fila.get('fecha_alta') else '—'
             if fila['tiene_alguna']:
-                sufijo = f'su Alta Inicial no coincide con la F. de Contratación ({alta})'
+                sufijo = f'su Alta Inicial no coincide con la fecha de alta del contrato ({alta})'
                 detalle = (f'El contrato empezó el {alta}, pero ninguna de sus Altas '
                            f'Iniciales tiene esa fecha.')
             else:

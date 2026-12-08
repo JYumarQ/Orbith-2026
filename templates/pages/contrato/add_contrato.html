@@ -37,7 +37,7 @@
                atendía al campo que disparaba el evento.
 
                Las reglas PROPIAS de contrato siguen aquí abajo y no se tocan: el
-               expediente duplicado, el año mínimo de las fechas y la F. Alta Entidad
+               expediente duplicado, el año mínimo de las fechas y la F. Alta Ininterrumpida
                posterior a la contratación marcan el campo con `is-invalid`, que el
                ayudante respeta y cuenta para bloquear el botón Guardar.
 
@@ -101,12 +101,16 @@
                                     <input type="text" id="id_annos_servicio"
                                            class="form-control bg-light text-center px-1"
                                            readonly placeholder="---"
-                                           title="Años completos cumplidos en la entidad, según la F. Alta Entidad">
+                                           title="Años de servicio como el Excel de RRHH: los anteriores más los de desde la F. Alta Ininterrumpida.">
+                                    {# Años anteriores del doble clic (08-12-2026): se guardan en la persona al guardar. #}
+                                    {{ form.anos_anteriores_accion }}{{ form.anos_anteriores }}{{ form.anos_anteriores_motivo }}
                                 </div>
                                 <div class="col-md-2">
                                     {{ form.duracion.label }}
                                     {{ form.duracion }}
                                 </div>
+                                {# Detalle de la antigüedad: lo pinta `cargar_annos_servicio` (fuera de banda). #}
+                                <div id="linea_antiguedad" class="col-12 small text-muted"></div>
                                 
                                 <!--UNIDAD ORGANIZATIVA-->
                                 <div class="col-md-6">
@@ -301,7 +305,7 @@
                                 {% comment %} Cuatro cifras en la misma caja, pero con DOS orígenes
                                    distintos: las tres primeras dependen del cargo y del tridente
                                    y las repinta `cargar_salarios`; el Pago Años de Servicio
-                                   depende solo de la F. Alta Entidad.
+                                   depende solo de la F. Alta Ininterrumpida.
 
                                    Por eso `#resultados_salariales` (el destino de HTMX, que se
                                    vacía entero en cada intercambio) envuelve SOLO a las tres, y
@@ -370,7 +374,7 @@
                                     hx-trigger="load, actualizarAnnos"
                                     hx-target="#pago_annos_servicio"
                                     hx-swap="innerHTML"
-                                    hx-vals='js:{fecha_alta_entidad: (document.getElementById("id_fecha_alta_entidad") || {}).value || ""}'
+                                    hx-vals='js:{fecha_alta_entidad: (document.getElementById("id_fecha_alta_entidad") || {}).value || "", aspirante: "{{ aspirante.pk }}", contrato: "", anos_anteriores_accion: (document.getElementById("id_anos_anteriores_accion") || {}).value || "", anos_anteriores: (document.getElementById("id_anos_anteriores") || {}).value || "", anos_anteriores_motivo: (document.getElementById("id_anos_anteriores_motivo") || {}).value || ""}'
                                     style="display: none;">
                                 </div>
 

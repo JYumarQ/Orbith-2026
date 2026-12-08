@@ -531,8 +531,20 @@ def _campos_calta():
             "filtrable": True, "ordenable": True, "agrupable": False,
             "sensible": False,
         },
+        # «Fecha Cargo Actual» (08-12-2026): último movimiento que cambió el cargo, el
+        # departamento o la unidad; sin ninguno, el Alta Inicial. La calcula el motor
+        # (`CAlta.fecha_cargo_actual`, misma regla). La foto de cada cierre guarda la de
+        # ese día (`CierreContrato.fecha_cargo_actual`).
+        "fecha_cargo": {
+            "label": "Fecha Cargo Actual",
+            "ruta_orm": None,
+            "tipo": "fecha",
+            "categoria": "contrato",
+            "filtrable": True, "ordenable": True, "agrupable": False,
+            "sensible": False,
+        },
         "fecha_alta_entidad": {
-            "label": "F. Alta Entidad",
+            "label": "F. Alta Ininterrumpida",
             "ruta_orm": "fecha_alta_entidad",
             "tipo": "fecha",
             "categoria": "contrato",
@@ -541,7 +553,7 @@ def _campos_calta():
         },
         "antiguedad": {
             "label": "Antigüedad (años)",
-            "ruta_orm": None,  # se resuelve por anotación sobre fecha_alta_entidad
+            "ruta_orm": None,  # se resuelve por anotación sobre la fecha de antigüedad
             "tipo": "numero",
             "categoria": "contrato",
             "filtrable": True, "ordenable": True, "agrupable": False,
@@ -1536,6 +1548,7 @@ def _clonar_campo(campo_vivo, ruta_orm, **cambios):
 # clave es la MISMA que usa la fuente viva a propósito: así un informe favorito
 # guardado en tiempo real se puede ejecutar en un mes pasado sin traducir nada.
 _RUTAS_HISTORICAS_CONTRATO = {
+    "fecha_cargo": "fecha_cargo_actual",
     "nombre_completo": "aspirante_nombre",
     "carne_identidad": "doc_identidad",
     "sexo": "sexo",

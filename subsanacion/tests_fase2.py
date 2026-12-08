@@ -94,7 +94,7 @@ class TriangulosTests(BaseFase2):
         self.assertIn(self.cargo.departamento_id, cascada['departamentos'])
         self.assertIn(self.cargo.departamento.unidad_organizativa_id, cascada['unidades'])
 
-        # Solo un problema Alto (CTR-016, sin F. Alta Entidad): ámbar y no sube.
+        # Solo un problema Alto (CTR-016, sin F. Alta Ininterrumpida): ámbar y no sube.
         critico.duracion = 365
         critico.fecha_alta_entidad = None
         critico.save()

@@ -249,7 +249,8 @@
 
   // El borrador: lo único que el navegador recuerda. Nada se guarda hasta «Guardar todo».
   // `fechaContrato`: solo pasar al contrato la fecha de su Alta Inicial (CTR-004).
-  function borradorVacio() { return { ediciones: {}, borrados: [], inserciones: [], fechaContrato: false }; }
+  // `quitarBajas` (08-12-2026): bajas que no debieron existir; su etapa se une con la siguiente.
+  function borradorVacio() { return { ediciones: {}, borrados: [], inserciones: [], quitarBajas: [], fechaContrato: false }; }
   let borrador = borradorVacio();
   let eventos = DATOS.eventos;
   let avisosMismoDia = DATOS.avisos || [];
@@ -293,15 +294,25 @@
         lista.push({ op: 'editar', evento: clave, campos: campos });
     });
     borrador.inserciones.forEach(function (ins) {
-      // `tipo: 'ALTA'`: el Alta Inicial que le faltaba al contrato vigente (MOV-014).
-      lista.push({ op: 'insertar', tras: ins.tras, tipo: ins.tipo, campos: Object.assign({ fecha: ins.fecha }, ins.campos) });
+      if (ins.tipo === 'ETAPA') {
+        // Etapa antigua (08-12-2026): su alta es «nuevo:N» y su baja «nuevo:N:baja».
+        lista.push({ op: 'etapa', campos: Object.assign({ fecha: ins.fecha }, ins.campos),
+                     baja: Object.assign({ fecha: ins.baja.fecha }, ins.baja.campos) });
+      } else if (ins.tipo === 'ALTA_ANTERIOR') {
+        lista.push({ op: 'alta_anterior', evento: ins.antes_de, campos: Object.assign({ fecha: ins.fecha }, ins.campos) });
+      } else {
+        // `tipo: 'ALTA'`: el Alta Inicial que le faltaba al contrato vigente (MOV-014).
+        lista.push({ op: 'insertar', tras: ins.tras, tipo: ins.tipo, campos: Object.assign({ fecha: ins.fecha }, ins.campos) });
+      }
     });
     borrador.borrados.forEach(function (clave) { lista.push({ op: 'borrar', evento: clave }); });
+    borrador.quitarBajas.forEach(function (clave) { lista.push({ op: 'quitar_baja', evento: clave }); });
     if (borrador.fechaContrato) lista.push({ op: 'fecha_contrato' });
     return lista;
   }
   function cuantos() {
-    let n = borrador.inserciones.length + borrador.borrados.length + (borrador.fechaContrato ? 1 : 0);
+    let n = borrador.inserciones.length + borrador.borrados.length + borrador.quitarBajas.length
+      + (borrador.fechaContrato ? 1 : 0);
     Object.keys(borrador.ediciones).forEach(function (c) {
       if (borrador.borrados.indexOf(c) === -1) n += Object.keys(borrador.ediciones[c]).length;
     });
@@ -316,6 +327,7 @@
       case 'observaciones': return (o.observaciones || '').trim() === (valor || '').trim();
       case 'duracion': return String(o.duracion == null ? '' : o.duracion) === String(valor == null ? '' : valor);
       case 'causa_baja_id': return String(o.causa_baja_id || '') === String(valor || '');
+      case 'fecha_alta_entidad': return (o.fecha_alta_entidad || '') === (valor || '');
       case 'salario': case 'otros': return Number(s[campo]) === Number(valor);
       case 'tipo_salario': return ({ FIJ: 'Fijo', DIN: 'Dinámico' })[valor] === s.tipo_salario;
       case 'cargo_id': {
@@ -351,7 +363,9 @@
     const n = indiceNuevo(clave);
     if (n >= 0) {
       const ins = borrador.inserciones[n];
-      if (campo === 'fecha') ins.fecha = valor; else ins.campos[campo] = valor;
+      // La baja de una etapa antigua («nuevo:N:baja») guarda lo suyo aparte.
+      const destino = /:baja$/.test(clave) ? ins.baja : ins;
+      if (campo === 'fecha') destino.fecha = valor; else destino.campos[campo] = valor;
     } else {
       const campos = borrador.ediciones[clave] = borrador.ediciones[clave] || {};
       if (igualAlOriginal(originales[clave], campo, valor)) delete campos[campo];
@@ -374,7 +388,7 @@
       // Quitar el Alta creada devuelve el movimiento al que sustituía.
       if (quitado.tipo === 'ALTA' && DATOS.alta_sustituye)
         borrador.borrados = borrador.borrados.filter(function (c) { return c !== DATOS.alta_sustituye; });
-      seleccion = quitado.tras;
+      seleccion = quitado.tras || quitado.antes_de || null;
     } else if (borrador.borrados.indexOf(clave) === -1) {
       borrador.borrados.push(clave);
       delete borrador.ediciones[clave];
@@ -394,6 +408,7 @@
   }
   function deshacerBorrado(clave) {
     borrador.borrados = borrador.borrados.filter(function (c) { return c !== clave; });
+    borrador.quitarBajas = borrador.quitarBajas.filter(function (c) { return c !== clave; });
     actualizar();
   }
 
@@ -440,7 +455,7 @@
     pintarBorrador(false);
   }
 
-  // La F. de Contratación es la fecha del Alta Inicial del contrato vigente (CTR-004 y
+  // La fecha de alta guardada en el contrato es la de su Alta Inicial (CTR-004 y
   // MOV-014, 18-11-2026): si le falta el Alta, o las dos fechas no coinciden, se avisa.
   function pintarContrato() {
     const caja = document.getElementById('ehContrato');
@@ -448,7 +463,7 @@
     const altaNueva = borrador.inserciones.some(function (ins) { return ins.tipo === 'ALTA'; });
     if (DATOS.falta_alta && !altaNueva) {
       const sustituido = DATOS.alta_sustituye ? originales[DATOS.alta_sustituye] : null;
-      html = '<b>El contrato vigente no tiene su Alta Inicial en el histórico.</b> Créela aquí: sale con la F. de Contratación'
+      html = '<b>El contrato vigente no tiene su Alta Inicial en el histórico.</b> Créela aquí: sale con la fecha de alta del contrato'
         + (DATOS.fecha_contrato ? ' (' + fecha(DATOS.fecha_contrato) + ')' : '')
         + ' y los datos con que empezó el contrato. Revísela antes de guardar.'
         + (sustituido ? ' El movimiento de nómina del ' + fecha(sustituido.fecha) + ' cae ese mismo día: era el alta, así que el Alta Inicial '
@@ -458,9 +473,9 @@
       const alta = eventos.find(function (e) { return e.contrato_abierto && e.tipo === 'ALTA' && !e.borrado; });
       if (alta && alta.fecha !== (DATOS.fecha_contrato || '')) {
         html = (DATOS.fecha_contrato
-          ? '<b>La F. de Contratación del contrato (' + fecha(DATOS.fecha_contrato) + ') no coincide con la de su Alta Inicial ('
+          ? '<b>La fecha de alta guardada en el contrato (' + fecha(DATOS.fecha_contrato) + ') no coincide con la de su Alta Inicial ('
             + fecha(alta.fecha) + ').</b> Al guardar, el contrato tomará la del Alta Inicial. Si la correcta es la del contrato, corrija la fecha del Alta Inicial.'
-          : '<b>El contrato no tiene F. de Contratación.</b> Al guardar tomará la de su Alta Inicial (' + fecha(alta.fecha)
+          : '<b>El contrato no tiene fecha de alta guardada.</b> Al guardar tomará la de su Alta Inicial (' + fecha(alta.fecha)
             + '). Si esa no es la correcta, corrija la fecha del Alta Inicial.')
           + (cuantos() ? '' : '<div class="mt-2"><button type="button" class="btn btn-sm btn-orb px-3" id="ehFechaContrato"><i class="fas fa-calendar-check me-1"></i>Pasar la fecha al contrato</button></div>');
       }
@@ -492,7 +507,7 @@
     if (borrador.inserciones.some(function (ins) { return ins.tipo === 'ALTA'; })) return;
     const poner = function (valor) {
       if (borrador.inserciones.some(function (ins) { return ins.tipo === 'ALTA'; })) return;
-      // El movimiento del mismo día que la F. de Contratación ERA el alta: el Alta lo
+      // El movimiento del mismo día que la fecha de alta del contrato ERA el alta: el Alta lo
       // sustituye (con sus datos de después) y él se marca para borrar.
       const sustituye = DATOS.alta_sustituye;
       if (sustituye && borrador.borrados.indexOf(sustituye) === -1) {
@@ -506,7 +521,7 @@
     };
     if (DATOS.fecha_contrato) { poner(DATOS.fecha_contrato); return; }
     Swal.fire({
-      title: 'Fecha del Alta Inicial', text: 'El contrato tampoco tiene F. de Contratación: indique la fecha en que fue contratado.',
+      title: 'Fecha del Alta Inicial', text: 'El contrato tampoco tiene fecha de alta: indique la fecha en que fue contratado.',
       input: 'date', showCancelButton: true, confirmButtonText: 'Crear', cancelButtonText: 'Cancelar', confirmButtonColor: '#696cff',
       inputValidator: function (valor) { return valor ? null : 'Indique la fecha.'; }
     }).then(function (r) { if (r.isConfirmed) poner(r.value); });
@@ -549,8 +564,11 @@
       if (!contratos[e.contrato - 1]) contratos[e.contrato - 1] = [];
       contratos[e.contrato - 1].push(e);
     });
+    // Etapas antiguas (08-12-2026): contratos que ya terminaron, en cualquier hueco.
+    const botonEtapa = '<button type="button" class="insertar mb-3" id="ehNuevaEtapa"><i class="fas fa-layer-group"></i>'
+      + 'Añadir una etapa antigua (un contrato que ya terminó)</button>';
     if (!contratos.length) {
-      document.getElementById('ehLinea').innerHTML = '<div class="contrato p-4 text-center text-muted">'
+      document.getElementById('ehLinea').innerHTML = botonEtapa + '<div class="contrato p-4 text-center text-muted">'
         + (DATOS.falta_alta ? 'Su contrato todavía no tiene eventos en el histórico: cree su Alta Inicial con el botón de arriba.'
            : 'Sin eventos: al guardar, la persona vuelve a la lista de aspirantes.') + '</div>';
       return;
@@ -563,6 +581,8 @@
       const cerrado = vivos.length && vivos[vivos.length - 1].tipo === 'BAJA';
       const estadoContrato = abierto ? 'vigente' : (cerrado ? 'terminado' : (vivos.length ? 'sin baja: revise' : 'se borra'));
       const periodo = vivos.length ? (fin ? fecha(vivos[0].fecha) + ' – ' + fecha(fin) : 'desde ' + fecha(vivos[0].fecha)) : 'se borra entero';
+      const altaEtapa = vivos.find(function (x) { return x.tipo === 'ALTA'; });
+      const faeEtapa = altaEtapa && altaEtapa.fecha_alta_entidad ? ' · F. Alta Ininterrumpida ' + fecha(altaEtapa.fecha_alta_entidad) : '';
       let cuerpo = '';
       grupo.forEach(function (e) {
         const p = e.fecha ? e.fecha.split('-') : ['', '01', ''];
@@ -574,7 +594,9 @@
         if (e.nuevo) marcas += '<span class="marca marca-corregido">nuevo</span>';
         else if (e.editado.length) marcas += '<span class="marca marca-corregido">corregido</span>';
         if (e.a_mano) marcas += '<span class="marca marca-a-mano" title="Unidad, departamento y cargo escritos a mano">escrito a mano</span>';
-        if (e.borrado) marcas += '<span class="marca marca-borrado">se borrará</span>';
+        if (e.era_alta) marcas += '<span class="marca marca-corregido" title="Era un alta: pasa a movimiento de nómina">era el alta</span>';
+        if (e.quitada) marcas += '<span class="marca marca-borrado">se quita: las etapas se unen</span>';
+        else if (e.borrado) marcas += '<span class="marca marca-borrado">se borrará</span>';
         if (e.clave === ultimoVivo && e.tipo !== 'BAJA') marcas += '<span class="marca marca-vigente">último · contrato vigente</span>';
         const meses = e.meses_cerrados || [];
         cuerpo += '<div class="' + clases.join(' ') + '" data-clave="' + esc(e.clave) + '">'
@@ -592,10 +614,10 @@
       return '<section class="contrato' + (abierto ? ' vigente' : '') + '">'
         + '<div class="contrato-cab"><div class="contrato-n">C' + (i + 1) + '</div>'
         + '<div class="me-auto"><h3>Contrato ' + (i + 1) + ' · ' + estadoContrato + '</h3>'
-        + '<div class="periodo num">' + periodo + ' · ' + vivos.length + (vivos.length === 1 ? ' evento' : ' eventos') + '</div></div></div>'
+        + '<div class="periodo num">' + periodo + ' · ' + vivos.length + (vivos.length === 1 ? ' evento' : ' eventos') + faeEtapa + '</div></div></div>'
         + '<div class="contrato-cuerpo">' + cuerpo + '</div></section>';
     }).join('');
-    document.getElementById('ehLinea').innerHTML = html;
+    document.getElementById('ehLinea').innerHTML = botonEtapa + html;
   }
 
   // ---- Mesa de edición ----
@@ -768,6 +790,14 @@
       + '<div class="col-6"><label class="form-label" for="ehFecha">Fecha efectiva ' + chip(e, ['fecha']) + '</label><input class="form-control num' + clase(e, ['fecha']) + '" type="date" id="ehFecha" data-campo="fecha" value="' + esc(e.fecha) + '"></div>'
       + '<div class="col-6"><label class="form-label" for="ehFechaSol">Fecha de solicitud ' + chip(e, ['fecha_solicitud']) + '</label><input class="form-control num' + clase(e, ['fecha_solicitud']) + '" type="date" id="ehFechaSol" data-campo="fecha_solicitud" value="' + esc(e.fecha_solicitud) + '"></div>'
       + '</div></div>'
+      + (e.tipo === 'ALTA' ? '<div><div class="grupo-titulo">Etapa</div><div class="row g-2">'
+         + '<div class="col-6"><label class="form-label" for="ehFae">F. Alta Ininterrumpida ' + chip(e, ['fecha_alta_entidad']) + '</label>'
+         + '<input class="form-control num' + clase(e, ['fecha_alta_entidad']) + (e.nuevo && !e.fecha_alta_entidad ? ' falta-dato' : '')
+         + '" type="date" id="ehFae" data-campo="fecha_alta_entidad" value="' + esc(e.fecha_alta_entidad) + '"></div>'
+         + '<div class="col-6 d-flex align-items-end">' + (!e.nuevo && !e.borrado
+           ? '<button type="button" class="accion-mini" id="ehAltaAnterior"><i class="fas fa-history me-1"></i>Añadir un alta anterior</button>' : '') + '</div>'
+         + '</div><div class="ayuda">Desde cuándo trabajaba sin interrupción en la Unión Eléctrica en esta etapa (cuenta para los años de servicio). '
+         + 'Si entró antes en la empresa con otro cargo, añada su alta anterior: esta pasará a ser un movimiento de nómina.</div></div>' : '')
       + bloquePlaza(e)
       + '<div><div class="grupo-titulo">Contrato</div><div class="row g-2">'
       + '<div class="col-6"><label class="form-label" for="ehTipo">Tipo de contrato ' + chip(e, ['tipo_contrato']) + '</label><select class="form-select' + clase(e, ['tipo_contrato']) + (tipo ? '' : ' falta-dato') + '" id="ehTipo" data-campo="tipo_id">' + opcionesTipo + '</select>'
@@ -807,7 +837,10 @@
       + '<div class="col-6"><label class="form-label" for="ehFecha">Fecha de baja ' + chip(e, ['fecha']) + '</label><input class="form-control num' + clase(e, ['fecha']) + '" type="date" id="ehFecha" data-campo="fecha" value="' + esc(e.fecha) + '"></div>'
       + '<div class="col-6"><label class="form-label" for="ehFechaDoc">Fecha del documento ' + chip(e, ['fecha_documento']) + '</label><input class="form-control num' + clase(e, ['fecha_documento']) + '" type="date" id="ehFechaDoc" data-campo="fecha_documento" value="' + esc(e.fecha_documento) + '"></div>'
       + '<div class="col-12"><label class="form-label" for="ehCausa">Causa ' + chip(e, ['causa_baja']) + '</label><select class="form-select' + clase(e, ['causa_baja']) + '" id="ehCausa" data-campo="causa_baja_id">' + opciones + '</select></div>'
-      + '</div><div class="ayuda">Se corrige a la vez en el registro de la baja y en su movimiento. Una baja no se borra.</div></div>'
+      + '</div><div class="ayuda">Se corrige a la vez en el registro de la baja y en su movimiento.'
+      + (e.puede_quitar ? '' : ' Una baja solo se quita si después hay una recontratación: así las dos etapas se unen.') + '</div>'
+      + (e.puede_quitar ? '<button type="button" class="accion-mini mt-2" id="ehQuitarBaja"><i class="fas fa-link me-1"></i>'
+         + 'Quitar esta baja (no debió existir): unir con la etapa siguiente</button>' : '') + '</div>'
       + '<div><label class="form-label" for="ehObs">Observaciones ' + chip(e, ['observaciones']) + '</label>'
       + '<textarea class="form-control' + clase(e, ['observaciones']) + '" id="ehObs" data-campo="observaciones" rows="2">' + esc(e.observaciones) + '</textarea></div>';
   }
@@ -830,7 +863,9 @@
         : 'Lo que quedó después del ' + (e.tipo === 'ALTA' ? 'alta' : 'movimiento'));
     mesa.innerHTML = '<div class="mesa-cab"><div><div class="eyebrow">' + (e.borrado ? 'Marcado para borrar' : 'Corrigiendo') + '</div>'
       + '<h3>' + esc(titulo(e)) + '</h3><div class="sub">' + sub + '</div></div>' + boton + '</div>'
-      + (e.borrado ? '<div class="mesa-vacia">Este evento se borrará al guardar. Los que vienen detrás tomarán como «antes» lo que dejó el anterior.</div>'
+      + (e.borrado ? '<div class="mesa-vacia">' + (e.quitada
+           ? 'Esta baja se quitará al guardar: las dos etapas se unen y la recontratación que viene detrás pasa a ser un movimiento de nómina.'
+           : 'Este evento se borrará al guardar. Los que vienen detrás tomarán como «antes» lo que dejó el anterior.') + '</div>'
          : '<div class="mesa-cuerpo">' + (e.tipo === 'BAJA' ? mesaDeBaja(e) : mesaDeMovimiento(e)) + '</div>');
 
     // jQuery `.on('change')` recibe tanto el cambio nativo como el que lanza Select2.
@@ -886,6 +921,10 @@
     });
     const borrar = document.getElementById('ehBorrar');
     if (borrar) borrar.addEventListener('click', function () { confirmarBorrado(e); });
+    const altaAnterior = document.getElementById('ehAltaAnterior');
+    if (altaAnterior) altaAnterior.addEventListener('click', function () { crearAltaAnterior(e); });
+    const quitar = document.getElementById('ehQuitarBaja');
+    if (quitar) quitar.addEventListener('click', function () { quitarBaja(e); });
     const deshacer = document.getElementById('ehDeshacer');
     if (deshacer) deshacer.addEventListener('click', function () { deshacerBorrado(e.clave); });
     const escala = document.getElementById('ehEscala');
@@ -997,6 +1036,78 @@
     });
   }
 
+  // ---------------- etapas antiguas, alta anterior y quitar una baja (08-12-2026) ----------------
+  function crearEtapa() {
+    if (!window.Swal) return;
+    const campo = function (id, texto) {
+      return '<label class="form-label small d-block text-start mb-0 mt-2" for="' + id + '">' + texto + '</label>'
+        + '<input type="date" id="' + id + '" class="form-control">';
+    };
+    Swal.fire({
+      title: 'Añadir una etapa antigua',
+      html: '<p class="small text-start mb-1">Un contrato que ya terminó (por ejemplo, de antes de que existiera Orbith). '
+        + 'Después complete sus datos en la mesa: el cargo (a mano si ya no existe), el tipo de contrato y la causa de la baja.</p>'
+        + campo('swEtAlta', 'Fecha de alta') + campo('swEtBaja', 'Fecha de baja')
+        + campo('swEtFae', 'F. Alta Ininterrumpida de la etapa (vacía: la del alta)'),
+      showCancelButton: true, confirmButtonText: 'Añadir al borrador', cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#696cff', focusConfirm: false,
+      preConfirm: function () {
+        const alta = document.getElementById('swEtAlta').value;
+        const baja = document.getElementById('swEtBaja').value;
+        const fae = document.getElementById('swEtFae').value || alta;
+        if (!alta || !baja) { Swal.showValidationMessage('Indique la fecha de alta y la de baja.'); return false; }
+        if (baja <= alta) { Swal.showValidationMessage('La baja tiene que ser después del alta.'); return false; }
+        if (fae > alta) { Swal.showValidationMessage('La F. Alta Ininterrumpida no puede ser posterior al alta.'); return false; }
+        return { alta: alta, baja: baja, fae: fae };
+      }
+    }).then(function (r) {
+      if (!r.isConfirmed) return;
+      borrador.inserciones.push({ tipo: 'ETAPA', tras: null, fecha: r.value.alta,
+                                  campos: { fecha_alta_entidad: r.value.fae }, baja: { fecha: r.value.baja, campos: {} } });
+      seleccion = 'nuevo:' + borrador.inserciones.length;
+      actualizar();
+    });
+  }
+
+  function crearAltaAnterior(e) {
+    if (!window.Swal) return;
+    Swal.fire({
+      title: 'Añadir un alta anterior',
+      html: '<p class="small text-start mb-1">Para quien entró antes con otro cargo y se cargó en Orbith con el de hoy. '
+        + 'El alta del ' + fecha(e.fecha) + ' pasará a ser un movimiento de nómina. Después elija en la mesa el cargo con que entró.</p>'
+        + '<label class="form-label small d-block text-start mb-0 mt-2" for="swAltaAnt">Fecha del alta anterior</label>'
+        + '<input type="date" id="swAltaAnt" class="form-control" max="' + esc(e.fecha) + '">',
+      showCancelButton: true, confirmButtonText: 'Añadir al borrador', cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#696cff', focusConfirm: false,
+      preConfirm: function () {
+        const valor = document.getElementById('swAltaAnt').value;
+        if (!valor) { Swal.showValidationMessage('Indique la fecha.'); return false; }
+        if (valor >= e.fecha) { Swal.showValidationMessage('Tiene que ser antes del ' + fecha(e.fecha) + '.'); return false; }
+        return valor;
+      }
+    }).then(function (r) {
+      if (!r.isConfirmed) return;
+      borrador.inserciones.push({ tipo: 'ALTA_ANTERIOR', antes_de: e.clave, tras: null, fecha: r.value, campos: {} });
+      seleccion = 'nuevo:' + borrador.inserciones.length;
+      actualizar();
+    });
+  }
+
+  function quitarBaja(e) {
+    const hacer = function () {
+      if (borrador.quitarBajas.indexOf(e.clave) === -1) borrador.quitarBajas.push(e.clave);
+      actualizar();
+    };
+    if (!window.Swal) { hacer(); return; }
+    Swal.fire({
+      icon: 'warning', title: 'Quitar la baja del ' + fecha(e.fecha),
+      html: 'Para una baja que <b>no debió existir</b>. Las dos etapas se unen: la recontratación que viene detrás '
+        + 'pasa a ser un movimiento de nómina y la etapa conserva la F. Alta Ininterrumpida de la primera.<br><br>'
+        + 'Queda en el borrador; todavía no se cambia nada.',
+      showCancelButton: true, confirmButtonText: 'Quitar la baja', cancelButtonText: 'Cancelar', confirmButtonColor: '#dc2626'
+    }).then(function (r) { if (r.isConfirmed) hacer(); });
+  }
+
   // ---------------- insertar ----------------
   let insertarTras = null;
   function abrirInsertar(tras) {
@@ -1031,6 +1142,7 @@
 
   // ---------------- eventos de la página ----------------
   document.getElementById('ehLinea').addEventListener('click', function (ev) {
+    if (ev.target.closest('#ehNuevaEtapa')) { crearEtapa(); return; }
     const ins = ev.target.closest('.insertar');
     if (ins) { abrirInsertar(ins.dataset.tras); return; }
     const caja = ev.target.closest('.evento');

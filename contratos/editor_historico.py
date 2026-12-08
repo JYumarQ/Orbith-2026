@@ -75,6 +75,7 @@ ETIQUETAS = {
     'tridente': 'Tridente', 'salario': 'Salario', 'otros': 'Otros',
     'causa_baja': 'Causa de la baja', 'fecha_documento': 'Fecha del documento',
     'a_mano': 'Escrito a mano', 'unidad_fk': 'Unidad de hoy a la que corresponde',
+    'fecha_alta_entidad': 'F. Alta Ininterrumpida', 'tipo': 'Tipo de evento',
 }
 
 SIN_DATO = '---'
@@ -88,6 +89,8 @@ CAMPOS_EDITABLES = {
     # reconoce y movimientos insertados. Ver `_aplicar_a_mano`.
     'a_mano', 'unidad_texto', 'departamento_texto', 'cargo_texto', 'grupo_escala',
     'cat_ocupacional', 'rol', 'unidad_id',
+    # F. Alta Ininterrumpida de cada etapa (08-12-2026): va en el alta de la etapa.
+    'fecha_alta_entidad',
 }
 
 #: Texto libre del modo «a mano» -> dato del estado.
@@ -129,6 +132,11 @@ class Evento:
     unidad_fk_id: int = None        # unidad de HOY a la que corresponde (filtros y alcance)
     unidad_fk: str = ''
     plaza_reconocida: bool = True   # su cargo·departamento·unidad existe en la plantilla de hoy
+    # F. Alta Ininterrumpida de la ETAPA (08-12-2026). Solo en su alta: la de una etapa
+    # cerrada vive en su CBaja; la del contrato vigente, en el contrato.
+    fecha_alta_entidad: date = None
+    era_alta: bool = False          # era un alta y pasa a movimiento (alta anterior / baja quitada)
+    quitada: bool = False           # baja quitada: su etapa se une con la siguiente
     borrado: bool = False
     nuevo: bool = False
     editado: set = field(default_factory=set)  # datos que tocó el Administrador
@@ -145,7 +153,7 @@ class Historico:
     contrato_pk: int = None         # contrato vigente, si lo hay
     version: str = ''
     anomalias: list = field(default_factory=list)  # datos viejos que no cumplen las reglas
-    # F. de Contratación guardada en el contrato vigente (puede faltar: CTR-004). Al
+    # Fecha de alta guardada en el contrato vigente (puede faltar: CTR-004). Al
     # guardar, el contrato toma la fecha de su Alta Inicial (18-11-2026).
     fecha_contrato: date = None
     # Si el contrato vigente no tiene Alta Inicial en el histórico (MOV-014): con qué
@@ -276,6 +284,17 @@ def cargar(aspirante):
                           fecha_contrato=contrato.fecha_alta if contrato else None,
                           estado_persona=Aspirante.objects.filter(pk=aspirante_id)
                           .values_list('estado', flat=True).first() or '')
+    # La F. Alta Ininterrumpida de cada etapa (08-12-2026) se pone en su alta: la de una
+    # etapa cerrada está en su CBaja; la del contrato vigente, en el contrato.
+    fae_de_baja = {b.pk: b.fecha_alta_entidad for b in bajas}
+    grupos = ciclos(historico)
+    for numero, grupo in enumerate(grupos, start=1):
+        if grupo[0].tipo != ALTA:
+            continue
+        if grupo[-1].tipo == BAJA:
+            grupo[0].fecha_alta_entidad = fae_de_baja.get(grupo[-1].baja_pk)
+        elif contrato is not None and numero == len(grupos):
+            grupo[0].fecha_alta_entidad = contrato.fecha_alta_entidad
     if contrato is not None and alta_del_vigente(historico) is None:
         historico.alta_propuesta = _alta_propuesta(historico, contrato, plazas)
     # El último evento del contrato vigente sin duración guardada toma la del
@@ -329,10 +348,10 @@ def _estado_del_contrato(contrato):
 def _alta_propuesta(historico, contrato, plazas):
     """Con qué nace el Alta Inicial que le falta al contrato vigente (MOV-014).
 
-    * Fecha: la F. de Contratación del contrato.
+    * Fecha: la fecha de alta del contrato.
     * Datos: si el contrato ya tiene movimientos, el «antes» del primero (así empezó);
       si no tiene ninguno, lo que dice hoy el contrato (no ha cambiado desde el alta).
-    * Si el primer movimiento cae el MISMO día que la F. de Contratación, ese movimiento
+    * Si el primer movimiento cae el MISMO día que la fecha de alta, ese movimiento
       era el alta registrada como movimiento: el Alta toma sus datos de DESPUÉS, su
       fecha de solicitud y sus observaciones, y lo sustituye (`sustituye`: la pantalla
       lo marca para borrar; el Administrador puede deshacerlo). Decidido el 18-11-2026.
@@ -384,7 +403,7 @@ def huella(historico):
     for e in historico.eventos:
         partes.append(repr((e.clave, e.tipo, e.fecha, sorted(e.estado.items()), sorted(e.antes.items()),
                             e.fecha_solicitud, e.observaciones, e.duracion, e.causa_baja_id,
-                            e.fecha_documento, e.a_mano, e.unidad_fk_id)))
+                            e.fecha_documento, e.a_mano, e.unidad_fk_id, e.fecha_alta_entidad)))
     partes.append(repr(historico.contrato_pk))
     return hashlib.sha1('\n'.join(partes).encode('utf-8')).hexdigest()
 
@@ -460,6 +479,11 @@ def _aplicar_campos(evento, campos):
             raise ErrorDeBorrador('La causa de baja elegida no existe.')
         evento.causa_baja_id = causa.pk
         evento.causa_baja = marcar('causa_baja', causa.descripcion)
+    if 'fecha_alta_entidad' in campos:
+        if evento.tipo != ALTA:
+            raise ErrorDeBorrador('La F. Alta Ininterrumpida se pone en el alta de cada etapa.')
+        evento.fecha_alta_entidad = marcar(
+            'fecha_alta_entidad', _fecha(campos['fecha_alta_entidad'], 'La F. Alta Ininterrumpida'))
 
     estado = evento.estado
     if any(k in campos for k in ('a_mano', 'unidad_id') + tuple(TEXTOS_A_MANO) + LISTAS_A_MANO):
@@ -647,7 +671,7 @@ def aplicar(historico, cambios):
             nuevos += 1
             campos = dict(cambio.get('campos') or {})
             if not campos.get('fecha'):
-                raise ErrorDeBorrador('Indique la fecha del Alta Inicial (la F. de Contratación).')
+                raise ErrorDeBorrador('Indique la fecha del Alta Inicial.')
             evento = Evento(clave='nuevo:%d' % nuevos, tipo=ALTA, duracion=propuesta['duracion'],
                             fecha=_fecha(campos.pop('fecha'), 'La fecha'),
                             estado=dict(propuesta['estado']), antes=estado_vacio(), nuevo=True,
@@ -683,10 +707,112 @@ def aplicar(historico, cambios):
             evento.plaza_reconocida = anterior.plaza_reconocida
             _aplicar_campos(evento, campos)
             propuesto.eventos.insert(propuesto.eventos.index(anterior) + 1, evento)
+        elif op == 'etapa':
+            nuevos += 1
+            _etapa_nueva(propuesto, 'nuevo:%d' % nuevos, cambio)
+        elif op == 'alta_anterior':
+            nuevos += 1
+            _alta_anterior(propuesto, 'nuevo:%d' % nuevos, cambio)
+        elif op == 'quitar_baja':
+            _quitar_baja(propuesto, cambio.get('evento'))
         else:
             raise ErrorDeBorrador('Operación desconocida: %s.' % op)
     propuesto.eventos.sort(key=lambda e: (e.fecha, {ALTA: 0, MOV: 1, BAJA: 2}[e.tipo]))
     return propuesto
+
+
+# --------------------------------------------------------------------------
+# 2.b Etapas antiguas, altas anteriores y bajas quitadas (08-12-2026)
+# --------------------------------------------------------------------------
+# Decisiones del usuario: el editor añade etapas que ya TERMINARON (con su baja;
+# la vigente se contrata como siempre), un alta anterior al alta que se cargó (la que
+# había pasa a movimiento de nómina) y quita una baja que no debió existir solo si
+# detrás hay una recontratación: las dos etapas se unen.
+
+def _orden(e):
+    return (e.fecha, {ALTA: 0, MOV: 1, BAJA: 2}[e.tipo])
+
+
+def _etapa_nueva(propuesto, clave, cambio):
+    """Una etapa ya terminada: su alta (`clave`) y su baja (`clave:baja`). Los datos
+    obligatorios los comprueba `_errores_de_etapas`."""
+    campos = dict(cambio.get('campos') or {})
+    de_la_baja = dict(cambio.get('baja') or {})
+    fecha_alta = _fecha(campos.pop('fecha', None), 'La fecha de alta de la etapa')
+    fecha_baja = _fecha(de_la_baja.pop('fecha', None), 'La fecha de baja de la etapa')
+    if not fecha_alta or not fecha_baja:
+        raise ErrorDeBorrador('Indique la fecha de alta y la de baja de la etapa antigua.')
+    alta = Evento(clave=clave, tipo=ALTA, fecha=fecha_alta, estado=estado_vacio(), antes=estado_vacio(),
+                  duracion=0, nuevo=True, plaza_reconocida=False)
+    _aplicar_campos(alta, campos)
+    baja = Evento(clave=clave + ':baja', tipo=BAJA, fecha=fecha_baja, estado={}, antes=estado_vacio(),
+                  nuevo=True)
+    _aplicar_campos(baja, de_la_baja)
+    propuesto.eventos.extend([alta, baja])
+
+
+def _alta_anterior(propuesto, clave, cambio):
+    """Un alta anterior al alta de una etapa (caso Ana: entró en 2010 y se cargó con el
+    alta de 2022). Parte de los datos del alta que había, que pasa a movimiento."""
+    vieja = propuesto.evento(cambio.get('evento'))
+    if vieja.tipo != ALTA or vieja.borrado or vieja.nuevo:
+        raise ErrorDeBorrador('El alta anterior se pone delante de un Alta Inicial o de una recontratación.')
+    if any(e.nuevo and e.tipo == ALTA and getattr(e, 'sustituye_a', None) == vieja.clave
+           for e in propuesto.eventos):
+        raise ErrorDeBorrador('%s ya tiene un alta anterior en el borrador.' % vieja.nombre)
+    campos = dict(cambio.get('campos') or {})
+    fecha = _fecha(campos.pop('fecha', None), 'La fecha del alta anterior')
+    if not fecha:
+        raise ErrorDeBorrador('Indique la fecha del alta anterior.')
+    if fecha >= vieja.fecha:
+        raise ErrorDeBorrador('El alta anterior tiene que ser antes del %s.' % vieja.fecha.strftime('%d/%m/%Y'))
+    nueva = Evento(clave=clave, tipo=ALTA, fecha=fecha, estado=dict(vieja.estado), antes=estado_vacio(),
+                   duracion=vieja.duracion, nuevo=True, a_mano=vieja.a_mano, unidad_fk_id=vieja.unidad_fk_id,
+                   unidad_fk=vieja.unidad_fk, plaza_reconocida=vieja.plaza_reconocida,
+                   fecha_alta_entidad=vieja.fecha_alta_entidad)
+    nueva.ids = dict(vieja.ids)
+    nueva.sustituye_a = vieja.clave
+    _aplicar_campos(nueva, campos)
+    # El alta que había pasa a movimiento de nómina, y la F. Alta Ininterrumpida de la
+    # etapa, al alta nueva.
+    vieja.tipo = MOV
+    vieja.era_alta = True
+    vieja.editado.add('tipo')
+    vieja.fecha_alta_entidad = None
+    propuesto.eventos.append(nueva)
+
+
+def _quitar_baja(propuesto, clave):
+    """Quita una baja que no debió existir: la recontratación que viene detrás pasa a
+    movimiento de nómina y las dos etapas se unen. La etapa unida conserva la F. Alta
+    Ininterrumpida de la primera: si la baja no existió, la persona nunca paró."""
+    baja = propuesto.evento(clave)
+    if baja.tipo != BAJA or baja.borrado:
+        raise ErrorDeBorrador('Solo se puede quitar una baja.')
+    vivos = sorted((e for e in propuesto.eventos if not e.borrado), key=_orden)
+    detras = vivos[vivos.index(baja) + 1:] if baja in vivos else []
+    siguiente = detras[0] if detras else None
+    if siguiente is None or siguiente.tipo != ALTA:
+        raise ErrorDeBorrador('Solo se quita una baja si después hay una recontratación: así las dos '
+                              'etapas se unen. Una baja que cierra el último contrato no se quita aquí.')
+    # La etapa unida empieza en la primera. Su F. Alta Ininterrumpida es la más antigua
+    # de las dos (la primera etapa, o su alta si no la tenía guardada): si la baja no
+    # existió, el tiempo de la primera etapa sigue contando.
+    anteriores = vivos[:vivos.index(baja)]
+    primera = next((e for e in reversed(anteriores) if e.tipo == ALTA), None)
+    if primera is not None:
+        candidatas = [f for f in (primera.fecha_alta_entidad or primera.fecha,
+                                  siguiente.fecha_alta_entidad) if f]
+        unida = min(candidatas) if candidatas else None
+        if unida != primera.fecha_alta_entidad:
+            primera.fecha_alta_entidad = unida
+            primera.editado.add('fecha_alta_entidad')
+    baja.borrado = True
+    baja.quitada = True
+    siguiente.tipo = MOV
+    siguiente.era_alta = True
+    siguiente.editado.add('tipo')
+    siguiente.fecha_alta_entidad = None
 
 
 # --------------------------------------------------------------------------
@@ -772,7 +898,7 @@ def _errores_de_borrado(historico):
             errores.append('El %s no se puede borrar mientras su contrato tenga otros eventos: '
                            'borre antes los demás.' % alta.nombre.replace('Alta Inicial', 'alta'))
         for e in grupo:
-            if e.tipo == BAJA and e.borrado:
+            if e.tipo == BAJA and e.borrado and not e.quitada:
                 errores.append('La %s no se puede borrar: corrija su fecha o su causa. Si nunca '
                                'debió causar baja, consulte con el desarrollador.' % e.nombre.lower())
     return errores
@@ -906,10 +1032,47 @@ def _errores_de_reglas(historico):
     return errores
 
 
+def _errores_de_etapas(historico):
+    """Etapas antiguas, altas anteriores y F. Alta Ininterrumpida (08-12-2026).
+
+    * La F. Alta Ininterrumpida de una etapa no puede ser posterior a su alta, ni más
+      de 30 días posterior a hoy. Solo se mira en las altas que se tocan: un dato
+      antiguo que nadie toca se guarda como estaba.
+    * Una etapa antigua lleva lo básico (decisión del usuario): cargo y unidad (a mano
+      si ya no existen), tipo de contrato, causa de la baja y su F. Alta Ininterrumpida.
+    """
+    from .cronologia import fecha_maxima
+
+    tope = fecha_maxima()
+    errores = []
+    for grupo in ciclos(historico):
+        alta = grupo[0] if grupo[0].tipo == ALTA else None
+        if alta is None:
+            continue
+        tocada = alta.nuevo or alta.editado & {'fecha', 'fecha_alta_entidad'}
+        fae = alta.fecha_alta_entidad
+        if tocada and fae and fae > alta.fecha:
+            errores.append('%s: la F. Alta Ininterrumpida (%s) no puede ser posterior al alta.'
+                           % (alta.nombre, fae.strftime('%d/%m/%Y')))
+        if fae and fae > tope and 'fecha_alta_entidad' in alta.editado:
+            errores.append('%s: la F. Alta Ininterrumpida no puede ser posterior a hoy.' % alta.nombre)
+        baja = grupo[-1] if grupo[-1].tipo == BAJA else None
+        if alta.nuevo and baja is not None and baja.nuevo:
+            if not fae:
+                errores.append('%s: indique la F. Alta Ininterrumpida de la etapa (desde cuándo trabajaba '
+                               'sin interrupción en la Unión Eléctrica).' % alta.nombre)
+            if not alta.a_mano and 'cargo_id' not in alta.ids and vacio(alta.estado.get('cargo')):
+                errores.append('%s: elija el cargo en las listas o, si ya no existe, márquelo «Escribir a '
+                               'mano».' % alta.nombre)
+            if not baja.causa_baja_id:
+                errores.append('%s: elija la causa de la baja.' % baja.nombre)
+    return errores
+
+
 def comprobar(historico):
     """Errores del histórico propuesto (lista vacía si todo está bien)."""
     return (_errores_de_borrado(historico) + _errores_de_orden(historico) + _errores_de_tipo(historico)
-            + _errores_de_reglas(historico))
+            + _errores_de_reglas(historico) + _errores_de_etapas(historico))
 
 
 # --------------------------------------------------------------------------
@@ -954,11 +1117,21 @@ def resumen(original, propuesto):
     cambios = []
     for e in propuesto.eventos:
         if e.nuevo:
-            cambios.append((e.nombre, 'Nuevo movimiento', SIN_DATO,
-                            '%s · %s' % (e.estado.get('cargo', SIN_DATO), _texto(e.estado.get('salario')))))
+            if e.tipo == BAJA:
+                cambios.append((e.nombre, 'Nueva baja', SIN_DATO, 'Causa: %s' % (e.causa_baja or SIN_DATO)))
+            else:
+                cambios.append((e.nombre, 'Nueva alta' if e.tipo == ALTA else 'Nuevo movimiento', SIN_DATO,
+                                '%s · %s' % (e.estado.get('cargo', SIN_DATO), _texto(e.estado.get('salario')))))
+                if e.tipo == ALTA and e.fecha_alta_entidad:
+                    cambios.append((e.nombre, ETIQUETAS['fecha_alta_entidad'], SIN_DATO,
+                                    _texto(e.fecha_alta_entidad)))
             continue
         if e.borrado:
-            cambios.append((originales[e.clave].nombre, 'Borrado', 'existía', 'se borra'))
+            if e.quitada:
+                cambios.append((originales[e.clave].nombre, 'Baja quitada', 'existía',
+                                'las dos etapas se unen'))
+            else:
+                cambios.append((originales[e.clave].nombre, 'Borrado', 'existía', 'se borra'))
             continue
         antes_ev = originales.get(e.clave)
         if antes_ev is None:
@@ -966,6 +1139,8 @@ def resumen(original, propuesto):
         for dato in sorted(e.editado):
             if dato == 'fecha':
                 viejo, nuevo = antes_ev.fecha, e.fecha
+            elif dato == 'tipo':
+                viejo, nuevo = NOMBRE_TIPO[antes_ev.tipo], NOMBRE_TIPO[e.tipo]
             elif dato in COLUMNAS_ESTADO:
                 viejo, nuevo = antes_ev.estado.get(dato), e.estado.get(dato)
             elif dato == 'causa_baja':
@@ -975,11 +1150,11 @@ def resumen(original, propuesto):
             if viejo != nuevo:
                 cambios.append((antes_ev.nombre, ETIQUETAS.get(dato, dato), _texto(viejo), _texto(nuevo)))
 
-    # La F. de Contratación es la fecha del Alta Inicial (18-11-2026): si no coinciden
+    # La fecha de alta del contrato es la de su Alta Inicial (18-11-2026): si no coinciden
     # (o el contrato no la tiene, CTR-004), al guardar el contrato toma la del Alta.
     alta = alta_del_vigente(propuesto)
     if alta is not None and alta.fecha != propuesto.fecha_contrato:
-        cambios.append(('Contrato vigente', 'F. de Contratación',
+        cambios.append(('Contrato vigente', 'Fecha de alta',
                         _texto(propuesto.fecha_contrato), _texto(alta.fecha)))
 
     ajustes = []
@@ -1091,6 +1266,30 @@ def _expediente_de(historico):
             or '')
 
 
+def _crear_baja(e, grupos, aspirante_id, expediente):
+    """El registro de baja (CBaja) de una etapa antigua añadida en el editor, con los
+    datos de su último evento y la F. Alta Ininterrumpida de su alta."""
+    from nomencladores.models import NTipoContrato
+
+    from .models import CBaja
+
+    grupo = next(g for g in grupos if any(x is e for x in g))
+    alta = next((x for x in grupo if x.tipo == ALTA and not x.borrado), None)
+    ultimo = next((x for x in reversed(grupo) if x.tipo != BAJA and not x.borrado), None)
+    tipo_id = (ultimo.ids.get('tipo_id') if ultimo else None) or (
+        NTipoContrato.objects.filter(descripcion=(ultimo.estado.get('tipo_contrato') if ultimo else None))
+        .values_list('pk', flat=True).first())
+    baja = CBaja.objects.create(
+        aspirante_id=aspirante_id, no_expediente=expediente or '', tipo_id=tipo_id,
+        cargo_id=ultimo.ids.get('cargo_id') if ultimo else None,
+        fecha_alta=alta.fecha if alta else None,
+        fecha_alta_entidad=alta.fecha_alta_entidad if alta else None,
+        fecha_baja=e.fecha, causa_baja_id=e.causa_baja_id, fecha_documento=e.fecha_documento,
+        observaciones=e.observaciones or '')
+    e.baja_pk = baja.pk
+    return baja
+
+
 def guardar(aspirante, cambios, motivo, version=None, usuario=None):
     """Aplica el borrador a la base de datos. Todo o nada.
 
@@ -1161,9 +1360,14 @@ def guardar(aspirante, cambios, motivo, version=None, usuario=None):
                         # Un movimiento insertado, o el Alta Inicial que faltaba (MOV-014).
                         tipo_movimiento=NOMBRE_TIPO[e.tipo], usuario=nombre_usuario,
                         unidad_nueva_fk_id=e.unidad_fk_id, escrito_a_mano=e.a_mano)
-                    _volcar_estado(mov, e.antes, e.estado)
+                    # Una baja nueva (etapa antigua) deja «---» y 0, como todas las bajas.
+                    _volcar_estado(mov, e.antes, e.estado or estado_vacio())
                     mov.save()
                     auditar(mov, AccionAuditoria.CREAR, despues=registro_automatico.fotografia(mov))
+                    if e.tipo == BAJA:
+                        # La baja de una etapa antigua lleva también su registro de baja.
+                        baja = _crear_baja(e, grupos, aspirante_id, expediente)
+                        auditar(baja, AccionAuditoria.CREAR, despues=registro_automatico.fotografia(baja))
                     continue
                 if e.borrado:
                     if e.mov_pk:
@@ -1171,6 +1375,12 @@ def guardar(aspirante, cambios, motivo, version=None, usuario=None):
                         antes_foto = registro_automatico.fotografia(mov)
                         mov.delete()
                         auditar(mov, AccionAuditoria.ELIMINAR, antes=antes_foto, object_id=e.mov_pk)
+                    if e.tipo == BAJA and e.quitada and e.baja_pk:
+                        # Baja quitada (08-12-2026): también su registro de baja.
+                        baja = CBaja.objects.get(pk=e.baja_pk)
+                        antes_foto = registro_automatico.fotografia(baja)
+                        baja.delete()
+                        auditar(baja, AccionAuditoria.ELIMINAR, antes=antes_foto, object_id=e.baja_pk)
                     continue
                 if not (e.editado or (previo is not None and previo.antes != e.antes)):
                     continue
@@ -1187,6 +1397,9 @@ def guardar(aspirante, cambios, motivo, version=None, usuario=None):
                         mov.duracion_nueva = e.duracion
                         mov.unidad_nueva_fk_id = e.unidad_fk_id
                         mov.escrito_a_mano = e.a_mano
+                    if 'tipo' in e.editado:
+                        # Era un alta y pasa a movimiento (alta anterior o baja quitada).
+                        mov.tipo_movimiento = NOMBRE_TIPO[e.tipo]
                     _volcar_estado(mov, e.antes, e.estado if e.tipo != BAJA else None)
                     mov.save()
                     auditar(mov, AccionAuditoria.MODIFICAR, antes_foto, registro_automatico.fotografia(mov))
@@ -1199,12 +1412,27 @@ def guardar(aspirante, cambios, motivo, version=None, usuario=None):
                     baja.save()
                     auditar(baja, AccionAuditoria.MODIFICAR, antes_foto, registro_automatico.fotografia(baja))
 
-            # --- La fecha de alta de un contrato cerrado vive en su CBaja ---
-            for grupo in grupos:
+            # --- La fecha de alta y la F. Alta Ininterrumpida de un contrato cerrado viven
+            # en su CBaja (08-12-2026: también tras un alta anterior o una baja quitada) ---
+            for grupo in ciclos(propuesto):
                 alta = grupo[0] if grupo[0].tipo == ALTA else None
                 cierre = grupo[-1] if grupo[-1].tipo == BAJA else None
-                if alta and cierre and cierre.baja_pk and 'fecha' in alta.editado:
-                    CBaja.objects.filter(pk=cierre.baja_pk).update(fecha_alta=alta.fecha)
+                if alta and cierre and cierre.baja_pk:
+                    guardada = CBaja.objects.filter(pk=cierre.baja_pk).values(
+                        'fecha_alta', 'fecha_alta_entidad').first() or {}
+                    cambios_baja = {}
+                    if guardada.get('fecha_alta') != alta.fecha:
+                        cambios_baja['fecha_alta'] = alta.fecha
+                    if guardada.get('fecha_alta_entidad') != alta.fecha_alta_entidad:
+                        cambios_baja['fecha_alta_entidad'] = alta.fecha_alta_entidad
+                    if cambios_baja:
+                        CBaja.objects.filter(pk=cierre.baja_pk).update(**cambios_baja)
+
+            # --- Los movimientos del contrato vigente, enlazados a él (los de la etapa
+            # que se une al quitar una baja estaban sueltos) ---
+            if contrato is not None:
+                del_vigente = [x.mov_pk for x in ciclo_abierto if x.mov_pk and not x.borrado]
+                TMovimiento.objects.filter(pk__in=del_vigente).exclude(contrato=contrato).update(contrato=contrato)
 
             # --- Contrato vigente ---
             vivos_abiertos = [e for e in ciclo_abierto if not e.borrado]
@@ -1225,10 +1453,13 @@ def guardar(aspirante, cambios, motivo, version=None, usuario=None):
                     or ultimo.estado != ultimo_original.estado
                     or ultimo.duracion != ultimo_original.duracion)
                 alta = vivos_abiertos[0]
-                # La F. de Contratación es la fecha del Alta: también si el contrato no
+                # La fecha de alta del contrato es la del Alta: también si el contrato no
                 # la tenía (CTR-004) o no coincidía con ella (MOV-014), 18-11-2026.
                 cambia_alta = alta.tipo == ALTA and contrato.fecha_alta != alta.fecha
-                if cambia_ultimo or cambia_alta:
+                # La F. Alta Ininterrumpida de la etapa vigente vive en el contrato.
+                cambia_fae = (alta.tipo == ALTA and alta.fecha_alta_entidad is not None
+                              and contrato.fecha_alta_entidad != alta.fecha_alta_entidad)
+                if cambia_ultimo or cambia_alta or cambia_fae:
                     antes_foto = registro_automatico.fotografia(contrato)
                     if cambia_ultimo:
                         ids = _ids_para_el_contrato(ultimo)
@@ -1240,6 +1471,8 @@ def guardar(aspirante, cambios, motivo, version=None, usuario=None):
                         contrato.duracion = ultimo.duracion
                     if cambia_alta:
                         contrato.fecha_alta = alta.fecha
+                    if cambia_fae:
+                        contrato.fecha_alta_entidad = alta.fecha_alta_entidad
                     contrato.save()
                     auditar(contrato, AccionAuditoria.MODIFICAR, antes_foto,
                             registro_automatico.fotografia(contrato))
@@ -1248,6 +1481,11 @@ def guardar(aspirante, cambios, motivo, version=None, usuario=None):
             final = estado_final(propuesto)
             if persona.estado != final:
                 Aspirante.objects.filter(pk=persona.pk).update(estado=final)
+
+            # --- Antigüedad (08-12-2026): las etapas cambiaron; su contrato vigente
+            # recalcula la fecha de antigüedad antes de corregir los meses cerrados ---
+            from .antiguedad import recalcular_persona
+            recalcular_persona(aspirante_id)
 
             # --- Meses cerrados (fase 3): sus fotografías, plazas y totales ---
             from cierres.correcciones import corregir_cierres

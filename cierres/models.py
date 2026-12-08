@@ -311,6 +311,13 @@ class CierreContrato(models.Model):
     mision_dias = models.PositiveIntegerField(null=True, blank=True)
     mision_importe = models.DecimalField(max_digits=9, decimal_places=2, null=True, blank=True)
     fecha_alta = models.DateField(null=True, blank=True)
+    # «Fecha Cargo Actual» de ese día (08-12-2026): último movimiento que cambió el
+    # cargo, el departamento o la unidad; sin ninguno, la del alta. Los cierres
+    # anteriores a este campo se rellenaron con los movimientos hasta su fin de mes.
+    fecha_cargo_actual = models.DateField(null=True, blank=True)
+    # Fecha de antigüedad de ese día (08-12-2026): los años de servicio de la foto salen
+    # de ella. Los cierres anteriores, vacía (se usa la F. Alta Ininterrumpida).
+    fecha_antiguedad = models.DateField(null=True, blank=True)
     duracion = models.IntegerField(null=True, blank=True)
     salario = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
 

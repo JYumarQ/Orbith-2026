@@ -2,10 +2,13 @@
 
 Une dos piezas que ya existían por separado:
 
-* **Cuántos años** lleva el trabajador en la entidad — se derivan de
-  `CAlta.fecha_alta_entidad` con `prenomina.captura.annos_de_servicio()`, la
-  misma función que congela la Pre-Nómina y la misma semántica de «años
-  completos» que la tarjeta Antigüedad del Dashboard.
+* **Cuántos años** lleva el trabajador — se derivan de la FECHA DE ANTIGÜEDAD
+  (`CAlta.fecha_antiguedad` / `fecha_para_antiguedad`: la F. Alta Ininterrumpida
+  menos los años anteriores, 08-12-2026, ver `contratos/antiguedad.py`) con
+  `prenomina.captura.annos_de_servicio()`, la misma función que congela la
+  Pre-Nómina y la misma semántica de «años completos» que la tarjeta Antigüedad
+  del Dashboard. Las funciones de aquí reciben esa fecha: con ella, los
+  aniversarios del calendario son los días en que sube el pago.
 * **Cuánto dinero** corresponde a esos años — sale del nomenclador
   `NEscalaAnnosServicio` (Configuración → Nomencladores → Tiempo de Trabajo →
   Escala de Años de Servicio), a través de su propio `cuantia_de()`, que ya
@@ -45,7 +48,7 @@ def annos_y_pago(fecha_alta_entidad, referencia=None):
 # --------------------------------------------------------------------------
 # Cambio de años de servicio (decisión de RRHH del 19-11-2026)
 # --------------------------------------------------------------------------
-# Cuando un aniversario de la F. Alta Entidad hace cambiar el importe de la escala,
+# Cuando un aniversario de la F. Alta Ininterrumpida hace cambiar el importe de la escala,
 # hay que registrarlo con un movimiento de nómina con fecha efectiva ese día o
 # posterior. Orbith avisa 10 días antes (recordatorio REC-ANTIGUEDAD) y, si llega
 # el día sin movimiento, Subsanación lo marca (regla CTR-025) hasta que se haga.
@@ -64,7 +67,7 @@ def aniversario(fecha_alta_entidad, annos):
 
 
 def importe_a(fecha_alta_entidad, fecha, escala=None):
-    """Importe de años de servicio a una fecha (None sin F. Alta Entidad)."""
+    """Importe de años de servicio a una fecha (None sin F. Alta Ininterrumpida)."""
     if not fecha_alta_entidad:
         return None
     escala = escala if escala is not None else NEscalaAnnosServicio.como_diccionario()

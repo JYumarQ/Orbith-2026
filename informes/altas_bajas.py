@@ -190,10 +190,11 @@ def _fila(contrato, fecha, baja=None):
 
     extra = {}
     if baja is not None:
-        # La antigüedad se mide desde la entrada REAL a la empresa. En las bajas
-        # antiguas ese dato no se guardó (el campo es nuevo), y para ellas se cae
-        # a la fecha del contrato: es lo único que hay.
-        desde = baja.fecha_alta_entidad or baja.fecha_alta
+        # La antigüedad sale de la fecha de antigüedad que tenía el contrato el día de
+        # la baja (08-12-2026: con los años anteriores). Las bajas de antes no la
+        # guardaron: para ellas, la F. Alta Ininterrumpida y, en las más antiguas, la
+        # fecha del contrato, que es lo único que hay.
+        desde = baja.fecha_antiguedad or baja.fecha_alta_entidad or baja.fecha_alta
         extra = {
             'actividad': baja.actividad_realizada or '',
             'causa': baja.causa_baja.descripcion if baja.causa_baja_id else '',
