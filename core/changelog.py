@@ -39,6 +39,14 @@ TIPOS_CAMBIO = {
 
 CHANGELOG = [
     {
+        "version": "3.12.1",
+        "fecha": "2026-12-16",
+        "titulo": "Primera actualización desde la web",
+        "cambios": [
+            ("mejorado", "Esta versión se instaló desde la web (Panel de administración › Soporte › Actualizar Orbith), sin la memoria USB. Solo sirve para comprobar que la actualización desde la web funciona en el servidor."),
+        ],
+    },
+    {
         "version": "3.12.0",
         "fecha": "2026-12-16",
         "titulo": "Actualizar Orbith desde la web y mantenimiento con aviso a los usuarios",
@@ -183,28 +191,6 @@ CHANGELOG = [
             ("corregido", "Notificaciones de solicitudes: el nombre va entre «comillas», como en el resto de Orbith."),
             ("corregido", "Solicitudes: el Administrador no podía revisar una solicitud de «Editar Contrato» (ni abrirla ya decidida): la pantalla daba un error. Ahora se revisa, se aprueba y se consulta con normalidad."),
             ("corregido", "Subsanación (CTR-016 y CTR-017) y la visita guiada de Contratación explican bien la F. Alta Entidad: desde cuándo trabaja la persona sin interrupción en la Unión Eléctrica (tras una baja, normalmente la del nuevo contrato), no «la primera vez que entró»."),
-        ],
-    },
-    {
-        "version": "3.8.1",
-        "fecha": "2026-10-26",
-        "titulo": "Correcciones en Usuarios, permisos especiales, contrato y Aspirantes",
-        "cambios": [
-            ("mejorado", "Permisos especiales: el Moderador con «Resolver solicitudes» puede aprobar o rechazar también sus propias solicitudes, incluidas las que envió antes de tener el permiso."),
-            ("mejorado", "Registrar y Editar contrato: «Modalidad de trabajo» pasa arriba y «Chofer Profesional» y «Jubilado Recontratado» debajo."),
-            ("corregido", "Los selectores de varias opciones (unidades del usuario, del Dashboard, de Informes…) no enseñaban la «×» de cada elemento elegido: ahora se ve y se quita con un clic, sin abrir la lista."),
-            ("corregido", "Al editar un usuario, su propio nombre aparecía como «El usuario ya existe»."),
-            ("mejorado", "Editar contrato: debajo de «F. de Contratación» (que muestra la fecha de la situación actual, la del último movimiento) se ve en pequeño la fecha del Alta Inicial cuando son distintas."),
-            ("corregido", "Editar contrato: el aviso de «F. de Contratación» decía que era la fecha del Alta Inicial; ahora explica que es la de la situación actual (último movimiento)."),
-            ("corregido", "Histórico: el detalle de un evento («Cápsula del tiempo») mostraba las fechas como 2026-10-19; ahora 19/10/2026."),
-            ("corregido", "Mov. Nómina: la bandeja muestra el nombre completo, con el segundo apellido."),
-            ("corregido", "Asistente de Exportación Legal: «descargará» con tilde."),
-            ("corregido", "Editor del histórico: el tridente salía en minúsculas («tridente i»); ahora se ve «Tridente I»."),
-            ("corregido", "Contratar desde la Lista de Contratos («+ Nuevo»): al pulsar «Continuar» no aparecía la ventana del movimiento de nómina de Alta Inicial y no se guardaba nada. Desde Aspirantes, Bajas y el Gestor de Plantilla ya funcionaba."),
-            ("corregido", "Aspirantes y Bajas: el Moderador pulsaba Eliminar, confirmaba y no pasaba nada. Ahora envía la solicitud de eliminación de cualquier persona de la lista (con el permiso especial «Editar sin solicitud» elimina directamente)."),
-            ("mejorado", "Búsqueda con prefijos: en Bajas, «U:» busca la unidad donde la persona causó baja; en Aspirantes ya no se ofrece, porque un aspirante no pertenece a ninguna unidad."),
-            ("mejorado", "Subsanación: los avisos sobre los datos personales de un trabajador llegan al Moderador de la unidad de su contrato."),
-            ("eliminado", "La ficha de la persona ya no guarda una unidad propia (era un dato duplicado e incoherente): la unidad es siempre la del cargo de su contrato."),
         ],
     },
 ]
