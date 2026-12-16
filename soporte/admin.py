@@ -204,6 +204,11 @@ class ActualizacionOrbithAdmin(RegistroErroresAdmin):
             path('diagnostico/', vista(self.descargar_diagnostico), name='soporte_actualizacion_diagnostico'),
             path('subir/', vista(self.subir), name='soporte_actualizacion_subir'),
             path('ensayar/', vista(self.ensayar), name='soporte_actualizacion_ensayar'),
+            # Actualizar de verdad (16-12-2026, 3.12.0): ver core/actualizacion_real.py.
+            path('preparar/', vista(self.preparar), name='soporte_actualizacion_preparar'),
+            path('programar/', vista(self.programar), name='soporte_actualizacion_programar'),
+            path('cancelar/', vista(self.cancelar), name='soporte_actualizacion_cancelar'),
+            path('estado/', vista(self.estado), name='soporte_actualizacion_estado'),
             path('registro/<str:nombre>/', vista(self.descargar_registro), name='soporte_actualizacion_registro'),
         ] + admin.ModelAdmin.get_urls(self)
 
@@ -230,9 +235,21 @@ class ActualizacionOrbithAdmin(RegistroErroresAdmin):
         if elegido:
             datos = elegido.read_bytes()
             texto = datos[-MAXIMO_REGISTRO_EN_PANTALLA:].decode('utf-8', errors='replace')
+        from core import actualizacion_real
+        from core.changelog import ORBITH_VERSION
+        real = actualizacion_real.comprobar_tras_reinicio()
+        if not request.GET.get('registro') and real.get('registro') and self._registro(real['registro']):
+            elegido = self._registro(real['registro'])
+        if elegido:
+            datos = elegido.read_bytes()
+            texto = datos[-MAXIMO_REGISTRO_EN_PANTALLA:].decode('utf-8', errors='replace')
         contexto = {
             **self.admin_site.each_context(request),
             'title': 'Actualizar Orbith',
+            'version_en_uso': ORBITH_VERSION,
+            'real': real,
+            'texto_fase': actualizacion_real.TEXTO_FASE.get(real.get('fase'), ''),
+            'en_marcha': real.get('fase') in actualizacion_real.EN_MARCHA,
             'opts': self.model._meta,
             'diagnostico': actualizacion.diagnostico() if request.GET.get('diagnostico') else '',
             'paquetes': [{'nombre': f.name, 'mb': round(f.stat().st_size / 1048576, 1)}
@@ -297,6 +314,80 @@ class ActualizacionOrbithAdmin(RegistroErroresAdmin):
                 return redirect('%s?registro=%s' % (
                     reverse('admin:soporte_actualizacionorbith_changelist'), nombre))
         return redirect('admin:soporte_actualizacionorbith_changelist')
+
+    def _volver(self):
+        from django.shortcuts import redirect
+        return redirect('admin:soporte_actualizacionorbith_changelist')
+
+    def preparar(self, request):
+        from django.contrib import messages
+        from core import actualizacion, actualizacion_real
+        if not self._puede(request) or request.method != 'POST':
+            raise Http404
+        paquete = next((f for f in actualizacion.paquetes_subidos() if f.name == request.POST.get('paquete')), None)
+        try:
+            if paquete is None:
+                raise actualizacion.ErrorDeActualizacion('Elija uno de los paquetes subidos.')
+            actualizacion_real.lanzar_preparacion(paquete, request.user.username)
+        except (actualizacion.ErrorDeActualizacion, OSError) as exc:
+            messages.error(request, str(exc))
+        else:
+            self._auditar(request, 'Preparó la actualización de Orbith con %s.' % paquete.name)
+            messages.success(request, 'Preparando la versión nueva. Orbith sigue funcionando; esta página '
+                                      'se actualiza sola.')
+        return self._volver()
+
+    def programar(self, request):
+        from django.contrib import messages
+        from django.utils import timezone
+        from core import actualizacion, actualizacion_real
+        if not self._puede(request) or request.method != 'POST':
+            raise Http404
+        ahora = request.POST.get('cuando') == 'ahora'
+        try:
+            hora = actualizacion_real.programar(ahora, request.user.username)
+        except (actualizacion.ErrorDeActualizacion, ValueError, OSError) as exc:
+            messages.error(request, str(exc))
+        else:
+            version = actualizacion_real.leer_estado().get('version')
+            self._auditar(request, 'Actualizó Orbith a la %s (%s).'
+                          % (version, 'ahora' if ahora else 'con aviso de 5 minutos'))
+            messages.success(request, 'Orbith se actualizará a las %s. No cierre esta página si quiere '
+                                      'seguirlo; si la cierra, la actualización sigue igual.'
+                             % timezone.localtime(hora).strftime('%H:%M'))
+        return self._volver()
+
+    def cancelar(self, request):
+        from django.contrib import messages
+        from core import actualizacion, actualizacion_real
+        if not self._puede(request) or request.method != 'POST':
+            raise Http404
+        try:
+            actualizacion_real.cancelar()
+        except actualizacion.ErrorDeActualizacion as exc:
+            messages.error(request, str(exc))
+        else:
+            self._auditar(request, 'Canceló la actualización de Orbith antes de empezar.')
+            messages.success(request, 'Actualización cancelada: no se tocó nada y se quitó el aviso a los usuarios.')
+        return self._volver()
+
+    def estado(self, request):
+        """Lo que la página consulta mientras dura la actualización (solo el Administrador
+        que la está mirando): fase, versión en uso y el final del registro."""
+        import time
+
+        from django.http import JsonResponse
+        from core import actualizacion_real
+        from core.changelog import ORBITH_VERSION
+        if not self._puede(request):
+            raise Http404
+        real = actualizacion_real.comprobar_tras_reinicio()
+        registro = self._registro(real.get('registro', '')) if real.get('registro') else None
+        texto = registro.read_bytes()[-MAXIMO_REGISTRO_EN_PANTALLA:].decode('utf-8', 'replace') if registro else ''
+        restan = max(0, int(real.get('hora_corte', 0) - time.time())) if real.get('fase') == 'programada' else 0
+        return JsonResponse({'fase': real.get('fase', ''), 'texto_fase': actualizacion_real.TEXTO_FASE.get(real.get('fase'), ''),
+                             'version_en_uso': ORBITH_VERSION, 'version': real.get('version'),
+                             'mensaje': real.get('mensaje', ''), 'segundos': restan, 'registro': texto})
 
     def descargar_registro(self, request, nombre):
         if not self._puede(request):

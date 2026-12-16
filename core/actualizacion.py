@@ -84,8 +84,9 @@ def paquetes_subidos():
 def lista_de_registros():
     if not (carpeta() / 'registros').is_dir():
         return []
+    # Por fecha (3.12.0): hay registros de ensayos y de actualizaciones, con nombres distintos.
     return sorted((f for f in registros().iterdir() if f.is_file() and f.suffix == '.log'),
-                  key=lambda f: f.name, reverse=True)
+                  key=lambda f: f.stat().st_mtime, reverse=True)
 
 
 def borrar_antiguos():
@@ -270,6 +271,12 @@ def diagnostico():
     ]))
     secciones.append(('Cómo arranca Orbith (procesos)', _cadena_de_procesos()))
     secciones.append(('Servicio (systemd)', _servicio()[1]))
+    # Actualizar desde la web (3.12.0): Orbith se detiene y el socket de systemd lo
+    # vuelve a arrancar con la versión nueva. Ver core/actualizacion_real.py.
+    from core.actualizacion_real import reinicio_posible
+    posible, explicacion = reinicio_posible()
+    secciones.append(('Actualizar desde la web: ¿puede Orbith reiniciarse solo?',
+                      ['%s · %s' % ('SÍ' if posible else 'NO', explicacion)]))
     secciones.append(('Nginx', _nginx()))
 
     libre = shutil.disk_usage(padre).free if padre.exists() else 0

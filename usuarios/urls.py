@@ -45,6 +45,7 @@ urlpatterns = [
     # --- MANTENIMIENTO Y SESIONES (solo Administrador) ---
     path('mantenimiento/activar/', admin_required(views.activar_mantenimiento), name='activar_mantenimiento'),
     path('mantenimiento/desactivar/', admin_required(views.desactivar_mantenimiento), name='desactivar_mantenimiento'),
+    path('mantenimiento/cancelar-aviso/', admin_required(views.cancelar_aviso_mantenimiento), name='cancelar_aviso_mantenimiento'),
     path('usuarios/<pk>/expulsar-sesion/', admin_required(views.expulsar_sesion), name='expulsar_sesion'),
 
     # --- MENÚ DE USUARIO (siempre sobre la propia cuenta) ---

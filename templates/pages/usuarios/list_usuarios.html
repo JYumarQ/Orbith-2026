@@ -112,15 +112,24 @@
           {% endif %}
 
           {% if request.user.es_admin %}
-          <span id="badge-mantenimiento"
-              class="badge {% if configuracion.modo_mantenimiento %}bg-label-danger{% else %}bg-label-success{% endif %}">
-            {% if configuracion.modo_mantenimiento %}🔧 Mantenimiento ACTIVO{% else %}Mantenimiento inactivo{% endif %}
-          </span>
-          <button type="button" id="btn-toggle-mantenimiento"
-              class="btn btn-sm {% if configuracion.modo_mantenimiento %}btn-outline-success{% else %}btn-outline-danger{% endif %}"
-              data-activo="{% if configuracion.modo_mantenimiento %}true{% else %}false{% endif %}">
-            {% if configuracion.modo_mantenimiento %}Desactivar Mantenimiento{% else %}Activar Mantenimiento{% endif %}
+          {% comment %} Mantenimiento con aviso (16-12-2026): «Activar» avisa a todos con 5
+             minutos de cuenta atrás (o entra ahora); mientras corre, «Ahora» y «Cancelar
+             aviso». Ver usuarios/mantenimiento.py. {% endcomment %}
+          {% if configuracion.modo_mantenimiento %}
+          <span id="badge-mantenimiento" class="badge bg-label-danger">🔧 Mantenimiento ACTIVO</span>
+          <button type="button" class="btn btn-sm btn-outline-success btn-mantenimiento" data-accion="desactivar">
+            Desactivar Mantenimiento
           </button>
+          {% elif configuracion.mantenimiento_desde %}
+          <span id="badge-mantenimiento" class="badge bg-label-warning">⏳ Mantenimiento a las {{ configuracion.mantenimiento_desde|time:"H:i" }}</span>
+          <button type="button" class="btn btn-sm btn-outline-danger btn-mantenimiento" data-accion="ahora">Ahora</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary btn-mantenimiento" data-accion="cancelar">Cancelar aviso</button>
+          {% else %}
+          <span id="badge-mantenimiento" class="badge bg-label-success">Mantenimiento inactivo</span>
+          <button type="button" class="btn btn-sm btn-outline-danger btn-mantenimiento" data-accion="activar">
+            Activar Mantenimiento
+          </button>
+          {% endif %}
           {% endif %}
 
           <a href="{% url 'perfiles_permisos' %}" class="btn btn-outline-primary" title="Permisos especiales para Moderadores">
@@ -441,35 +450,57 @@ function showToast(message, type = 'success') {
   // `include` no participa en la herencia de bloques, de modo que el
   // `extra_scripts` de `scripts.html`
   // sale siempre vacío y una plantilla hija jamás puede rellenarlo.
-  var btnToggleMantenimiento = document.getElementById('btn-toggle-mantenimiento');
-  if (btnToggleMantenimiento) {
-    btnToggleMantenimiento.addEventListener('click', function() {
-      const activo = btnToggleMantenimiento.dataset.activo === 'true';
-      const url = activo ? "{% url 'desactivar_mantenimiento' %}" : "{% url 'activar_mantenimiento' %}";
-      Swal.fire({
-        title: activo ? '¿Desactivar mantenimiento?' : '¿Activar mantenimiento?',
-        text: activo
-          ? 'Los usuarios normales podrán volver a iniciar sesión con normalidad.'
-          : 'Se cerrará la sesión de todos los usuarios normales conectados y no podrán iniciar sesión hasta que lo desactives. Los Administradores no se ven afectados.',
-        icon: 'warning',
-        showCancelButton: true,
-        reverseButtons: true,
-        confirmButtonText: activo ? 'Desactivar' : 'Activar',
-        cancelButtonText: 'Cancelar',
-        buttonsStyling: false,
-        customClass: { confirmButton: 'btn btn-danger ms-2', cancelButton: 'btn btn-secondary' }
-      }).then(function(resultado) {
-        if (!resultado.isConfirmed) return;
-        fetch(url, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': obtenerCookie('csrftoken') } })
-          .then(function(res) { return res.json(); })
-          .then(function(data) {
-            showToast(data.mensaje, data.exito ? 'success' : 'danger');
-            if (data.exito) window.location.reload();
-          })
-          .catch(function() { showToast('Hubo un problema al cambiar el modo de mantenimiento.', 'danger'); });
-      });
-    });
+  // Mantenimiento con aviso (16-12-2026): activar (avisar 5 min o ahora), ahora,
+  // cancelar el aviso y desactivar. Ver usuarios/mantenimiento.py.
+  function pedirMantenimiento(url, datos) {
+    const cuerpo = new FormData();
+    Object.keys(datos || {}).forEach(function (k) { cuerpo.append(k, datos[k]); });
+    fetch(url, { method: 'POST', body: cuerpo, headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': obtenerCookie('csrftoken') } })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        showToast(data.mensaje, data.exito ? 'success' : 'danger');
+        if (data.exito) window.location.reload();
+      })
+      .catch(function () { showToast('Hubo un problema al cambiar el modo de mantenimiento.', 'danger'); });
   }
+  const botonesSwalMantenimiento = { confirmButton: 'btn btn-danger ms-2', denyButton: 'btn btn-outline-danger ms-2', cancelButton: 'btn btn-secondary' };
+  document.querySelectorAll('.btn-mantenimiento').forEach(function (boton) {
+    boton.addEventListener('click', function () {
+      const accion = boton.dataset.accion;
+      if (accion === 'activar') {
+        Swal.fire({
+          title: '¿Activar mantenimiento?',
+          html: 'A todos los usuarios conectados les saldrá un aviso con <b>5 minutos</b> de cuenta atrás para guardar su trabajo ' +
+                '(al cambiar de página o al hacer algo en Orbith). Pasado ese tiempo se cerrarán sus sesiones y no podrán entrar ' +
+                'hasta que lo desactives. Los Administradores no se ven afectados.',
+          icon: 'warning', showCancelButton: true, showDenyButton: true, reverseButtons: true,
+          confirmButtonText: 'Avisar (5 minutos)', denyButtonText: 'Ahora, sin esperar', cancelButtonText: 'Cancelar',
+          buttonsStyling: false, customClass: botonesSwalMantenimiento
+        }).then(function (r) {
+          if (r.isConfirmed) pedirMantenimiento("{% url 'activar_mantenimiento' %}", {});
+          else if (r.isDenied) pedirMantenimiento("{% url 'activar_mantenimiento' %}", { cuando: 'ahora' });
+        });
+      } else if (accion === 'ahora') {
+        Swal.fire({
+          title: '¿Entrar en mantenimiento ahora?',
+          text: 'No se espera al final de la cuenta atrás: los usuarios normales salen de Orbith en su siguiente clic.',
+          icon: 'warning', showCancelButton: true, reverseButtons: true,
+          confirmButtonText: 'Ahora', cancelButtonText: 'Volver',
+          buttonsStyling: false, customClass: botonesSwalMantenimiento
+        }).then(function (r) { if (r.isConfirmed) pedirMantenimiento("{% url 'activar_mantenimiento' %}", { cuando: 'ahora' }); });
+      } else if (accion === 'cancelar') {
+        pedirMantenimiento("{% url 'cancelar_aviso_mantenimiento' %}", {});
+      } else {
+        Swal.fire({
+          title: '¿Desactivar mantenimiento?',
+          text: 'Los usuarios normales podrán volver a iniciar sesión con normalidad.',
+          icon: 'question', showCancelButton: true, reverseButtons: true,
+          confirmButtonText: 'Desactivar', cancelButtonText: 'Cancelar',
+          buttonsStyling: false, customClass: { confirmButton: 'btn btn-success ms-2', cancelButton: 'btn btn-secondary' }
+        }).then(function (r) { if (r.isConfirmed) pedirMantenimiento("{% url 'desactivar_mantenimiento' %}", {}); });
+      }
+    });
+  });
 
   // ---------------------------------------------------
   // 3) Evaluar fortaleza de contraseña

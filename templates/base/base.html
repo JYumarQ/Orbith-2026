@@ -188,6 +188,9 @@
         <div class="layout-page">
             {% include 'base/navbar.html' %}
             {% include 'base/scripts.html' %}
+            {% comment %} Aviso de mantenimiento (16-12-2026): datos para static/js/aviso_mantenimiento.js.
+               `aviso_mantenimiento` lo pone core.context_processors.orbith. {% endcomment %}
+            <div id="orbithAvisoMantenimiento" hidden data-admin="{% if request.user.es_admin %}1{% else %}0{% endif %}"{% if aviso_mantenimiento %} data-segundos="{{ aviso_mantenimiento.segundos }}" data-hora="{{ aviso_mantenimiento.hora }}"{% endif %}></div>
 
             
             {% block libs_graficos %}{% endblock %}

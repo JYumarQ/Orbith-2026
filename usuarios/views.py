@@ -512,21 +512,44 @@ class CustomUserDeleteView(LoginRequiredMixin, View):
 
 @require_POST
 def activar_mantenimiento(request):
-    config = Configuracion.objects.first()
-    if not config:
-        return JsonResponse({'exito': False, 'mensaje': 'No existe una Configuracion global.'}, status=400)
-    config.modo_mantenimiento = True
-    config.save()
-    return JsonResponse({'exito': True, 'mensaje': 'Modo de mantenimiento activado.', 'modo_mantenimiento': True})
+    """Avisa del mantenimiento (5 minutos de cuenta atrás para todos) o, con
+    `cuando=ahora`, lo activa en el acto. Ver `usuarios/mantenimiento.py`."""
+    from . import mantenimiento
+    try:
+        if request.POST.get('cuando') == 'ahora':
+            mantenimiento.activar_ya()
+            return JsonResponse({'exito': True, 'mensaje': 'Modo de mantenimiento activado.',
+                                 'modo_mantenimiento': True})
+        desde = mantenimiento.avisar()
+    except ValueError as error:
+        return JsonResponse({'exito': False, 'mensaje': str(error)}, status=400)
+    hora = timezone.localtime(desde).strftime('%H:%M')
+    return JsonResponse({'exito': True, 'modo_mantenimiento': False, 'hora': hora,
+                         'mensaje': f'Aviso enviado: Orbith entrará en mantenimiento a las {hora}.'})
+
+
+@require_POST
+def cancelar_aviso_mantenimiento(request):
+    from core import actualizacion_real
+
+    from . import mantenimiento
+    try:
+        # Si el aviso era el de una actualización desde la web, se cancela también.
+        if actualizacion_real.estado_actual().get('fase') == actualizacion_real.PROGRAMADA:
+            actualizacion_real.cancelar()
+        mantenimiento.cancelar_aviso()
+    except ValueError as error:
+        return JsonResponse({'exito': False, 'mensaje': str(error)}, status=400)
+    return JsonResponse({'exito': True, 'mensaje': 'Aviso de mantenimiento cancelado.'})
 
 
 @require_POST
 def desactivar_mantenimiento(request):
-    config = Configuracion.objects.first()
-    if not config:
-        return JsonResponse({'exito': False, 'mensaje': 'No existe una Configuracion global.'}, status=400)
-    config.modo_mantenimiento = False
-    config.save()
+    from . import mantenimiento
+    try:
+        mantenimiento.desactivar()
+    except ValueError as error:
+        return JsonResponse({'exito': False, 'mensaje': str(error)}, status=400)
     return JsonResponse({'exito': True, 'mensaje': 'Modo de mantenimiento desactivado.', 'modo_mantenimiento': False})
 
 

@@ -74,6 +74,8 @@
 <script src="{% estatico 'js/aviso_guardar.js' %}"></script>
 {# Fotos grandes: se achican antes de enviarlas (16-12-2026). #}
 <script src="{% estatico 'js/achicar_imagen.js' %}"></script>
+{# Ventana del mantenimiento avisado, sin preguntas periódicas (16-12-2026). #}
+<script src="{% estatico 'js/aviso_mantenimiento.js' %}"></script>
 {% comment %} Selector de período (año + mes) en rejilla de meses. Es global porque
    varias de las pantallas que lo usan lo reciben por HTMX o dentro de un modal, y
    un <script> incrustado ahí no se ejecutaría de forma fiable. {% endcomment %}

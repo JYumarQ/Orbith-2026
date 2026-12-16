@@ -653,12 +653,12 @@ class CustomAuthenticationForm(AuthenticationForm):
                     code='invalid_login'
                 )
 
-            # Modo de mantenimiento: solo los Administradores pueden entrar.
-            # Reutiliza el mismo singleton que usuarios.middleware.ControlAccesoMiddleware.
-            from configuracion.models import Configuracion
+            # Modo de mantenimiento: solo los Administradores pueden entrar. El mismo
+            # estado que usa usuarios.middleware.ControlAccesoMiddleware (también el
+            # mantenimiento avisado cuya hora ya llegó).
+            from usuarios.mantenimiento import en_mantenimiento
             if not user.es_admin:
-                config = Configuracion.objects.first()
-                if config and config.modo_mantenimiento:
+                if en_mantenimiento():
                     raise ValidationError(
                         "Orbith se encuentra temporalmente en mantenimiento. "
                         "Por favor, intenta iniciar sesión más tarde.",

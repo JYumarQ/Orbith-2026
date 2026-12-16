@@ -22,11 +22,14 @@
   .act-lista { list-style: none; padding: 0; margin: .5rem 0; }
   .act-lista li { padding: .3rem 0; border-bottom: 1px solid var(--hairline-color, #eee); }
   .act-lista li.actual { font-weight: bold; }
+  .act-fase { padding: .6rem .8rem; border-radius: .3rem; background: var(--darkened-bg, #f4f4f4); max-width: 60rem; }
+  .act-fase-terminada { background: #e6f4ea; } .act-fase-deshecha, .act-fase-error_preparar { background: #fff4e5; }
+  .act-fase-fallida { background: #fdecea; }
 </style>
 
-<p><strong>Por ahora esta página solo ENSAYA:</strong> comprueba un paquete nuevo y prepara la versión en una
-   carpeta aparte, sin tocar el Orbith que está en uso ni su base de datos. Todo lo que pasa queda en un
-   registro que se descarga y se envía al desarrollador.</p>
+<p>Versión en uso: <strong>{{ version_en_uso }}</strong>. Para actualizar: suba el paquete (2), prepárelo y
+   pulse «Actualizar» (3). Orbith avisa a los usuarios, se actualiza en uno o dos minutos y, si algo falla, lo
+   deshace todo solo. Al terminar queda en mantenimiento: compruébelo y reábralo desde Usuarios.</p>
 
 <div class="act-seccion">
   <h2>1. Diagnóstico del servidor</h2>
@@ -52,16 +55,71 @@
   {% endif %}
 </div>
 
+<div class="act-seccion" id="actReal" data-fase="{{ real.fase|default:'' }}">
+  <h2>3. Actualizar</h2>
+  {% if real.fase %}
+    <p class="act-fase act-fase-{{ real.fase }}"><strong id="actTextoFase">{{ texto_fase }}</strong>
+      {% if real.version %} · versión {{ real.version }}{% endif %}
+      {% if real.mensaje %}<br><span id="actMensaje">{{ real.mensaje }}</span>{% endif %}</p>
+  {% endif %}
+
+  {% if real.fase == 'preparada' %}
+    <p>La versión nueva está preparada. Al pulsar, los usuarios conectados verán el aviso de mantenimiento con la
+       cuenta atrás; a cero, Orbith se actualiza (uno o dos minutos) y se reinicia.</p>
+    <form method="post" action="{% url 'admin:soporte_actualizacion_programar' %}" class="act-confirmar"
+          data-pregunta="¿Actualizar Orbith a la {{ real.version }}? Los usuarios tendrán 5 minutos para guardar su trabajo.">
+      {% csrf_token %}<input type="hidden" name="cuando" value="aviso">
+      <input type="submit" class="default" value="Actualizar (avisar 5 minutos)" style="float: none;">
+    </form>
+    <form method="post" action="{% url 'admin:soporte_actualizacion_programar' %}" class="act-confirmar"
+          data-pregunta="¿Actualizar Orbith a la {{ real.version }} AHORA? Los usuarios salen en su siguiente clic, sin aviso." style="margin-top:.5rem">
+      {% csrf_token %}<input type="hidden" name="cuando" value="ahora">
+      <input type="submit" class="button" value="Actualizar ahora, sin aviso">
+    </form>
+  {% elif real.fase == 'programada' %}
+    <p>Orbith empezará a actualizarse en <strong id="actCuenta">…</strong>. Puede cancelarlo hasta entonces.</p>
+    <form method="post" action="{% url 'admin:soporte_actualizacion_cancelar' %}">
+      {% csrf_token %}<input type="submit" class="button" value="Cancelar la actualización">
+    </form>
+  {% elif real.fase == 'terminada' %}
+    <p><strong>✓ Orbith está actualizado a la {{ version_en_uso }}.</strong> Compruebe que todo va bien y reabra
+       Orbith a los usuarios en <a href="/usuarios/list_usuarios/">Administración › Usuarios</a>
+       («Desactivar Mantenimiento»).</p>
+  {% elif real.fase == 'deshecha' %}
+    <p>Orbith sigue con la versión anterior, como estaba. Está en mantenimiento: reábralo en
+       <a href="/usuarios/list_usuarios/">Administración › Usuarios</a>. Descargue el registro (abajo) y
+       envíeselo al desarrollador.</p>
+  {% elif real.fase == 'fallida' %}
+    <p><strong>No se pudo deshacer del todo.</strong> No toque nada más: descargue el registro (abajo) y pida a
+       Informática que siga «SI ALGO FALLA» de INSTALAR.txt.</p>
+  {% endif %}
+
+  {% if en_marcha %}
+    <p class="help" id="actVivo">Esta página se actualiza sola. Si la cierra, la actualización sigue igual.</p>
+  {% elif real.fase != 'preparada' and real.fase != 'fallida' %}
+    {% if paquetes %}
+      <form method="post" action="{% url 'admin:soporte_actualizacion_preparar' %}">
+        {% csrf_token %}
+        <select name="paquete">{% for p in paquetes %}<option value="{{ p.nombre }}">{{ p.nombre }}</option>{% endfor %}</select>
+        <input type="submit" class="default" value="Preparar la actualización" style="float: none;">
+      </form>
+      <p class="help">Prepararla no molesta a nadie: Orbith sigue funcionando y no se toca nada hasta que pulse «Actualizar».</p>
+    {% else %}
+      <p>Primero suba un paquete.</p>
+    {% endif %}
+  {% endif %}
+</div>
+
 <div class="act-seccion">
-  <h2>3. Ensayar la actualización</h2>
+  <h2>Ensayar sin actualizar (opcional)</h2>
   {% if en_curso %}
     <p><strong>Ensayo en marcha…</strong> Puede tardar varios minutos. Esta página se actualiza sola.</p>
     <script>setTimeout(function () { location.reload(); }, 8000);</script>
-  {% elif paquetes %}
+  {% elif paquetes and not en_marcha %}
     <form method="post" action="{% url 'admin:soporte_actualizacion_ensayar' %}">
       {% csrf_token %}
       <select name="paquete">{% for p in paquetes %}<option value="{{ p.nombre }}">{{ p.nombre }}</option>{% endfor %}</select>
-      <input type="submit" class="default" value="Empezar el ensayo" style="float: none;">
+      <input type="submit" class="button" value="Empezar el ensayo">
     </form>
   {% else %}
     <p>Primero suba un paquete.</p>
@@ -69,7 +127,7 @@
 </div>
 
 <div class="act-seccion">
-  <h2>4. Registros de los ensayos</h2>
+  <h2>4. Registros</h2>
   {% if registros %}
     <ul class="act-lista">
       {% for nombre in registros %}
@@ -82,7 +140,7 @@
     <p class="help">Se guardan {{ dias }} días. Descargue el registro y envíeselo al desarrollador.</p>
     {% if texto_registro %}<pre id="actRegistro">{{ texto_registro }}</pre>{% endif %}
   {% else %}
-    <p>Todavía no hay ningún ensayo.</p>
+    <p>Todavía no hay ningún registro.</p>
   {% endif %}
 </div>
 
@@ -99,6 +157,38 @@
   function csrf() {
     const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
     return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  // --- Actualizar (16-12-2026): confirmar y seguir el estado sin recargar ---
+  document.querySelectorAll('form.act-confirmar').forEach(function (f) {
+    f.addEventListener('submit', function (e) { if (!window.confirm(f.dataset.pregunta)) e.preventDefault(); });
+  });
+  const real = document.getElementById('actReal');
+  const EN_MARCHA = {{ en_marcha|yesno:"true,false" }};
+  if (real && EN_MARCHA) {
+    const URL_ESTADO = "{% url 'admin:soporte_actualizacion_estado' %}";
+    const faseInicial = real.dataset.fase;
+    const vivo = document.getElementById('actVivo');
+    const cuenta = document.getElementById('actCuenta');
+    let fallos = 0;
+    async function mirar() {
+      try {
+        const r = await fetch(URL_ESTADO, { cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!r.ok) throw new Error(r.status);
+        const j = await r.json();
+        fallos = 0;
+        if (j.fase !== faseInicial) { location.reload(); return; }
+        if (pre && j.registro) { pre.textContent = j.registro; pre.scrollTop = pre.scrollHeight; }
+        if (cuenta) cuenta.textContent = Math.floor(j.segundos / 60) + ':' + String(j.segundos % 60).padStart(2, '0');
+        if (vivo) vivo.textContent = 'Esta página se actualiza sola. Si la cierra, la actualización sigue igual.';
+      } catch (e) {
+        fallos++;
+        // Mientras Orbith se reinicia no contesta: es normal durante unos segundos.
+        if (vivo) vivo.textContent = 'Orbith se está reiniciando… (la página volverá sola)';
+      }
+      setTimeout(mirar, fallos ? 4000 : 3000);
+    }
+    setTimeout(mirar, 1500);
   }
 
   document.getElementById('actSubir').addEventListener('click', async function () {

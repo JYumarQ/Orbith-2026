@@ -364,4 +364,8 @@ CARPETA_COPIAS_BD = env('COPIAS_DIR', default=str(BASE_DIR / 'copias_bd'))
 # Paquetes subidos, registros y carpetas del ensayo de actualización (18-11-2026): el
 # Administrador los gestiona en el admin (Soporte → Actualizar Orbith). Nginx no la
 # sirve. Se puede llevar a otra con ACTUALIZACIONES_DIR. Ver core/actualizacion.py.
-CARPETA_ACTUALIZACIONES = env('ACTUALIZACIONES_DIR', default=str(BASE_DIR / 'actualizaciones'))
+# Desde la 3.12.0 está JUNTO a la carpeta de Orbith (/home/ebm/orbith-actualizaciones) y
+# no dentro: la actualización desde la web cambia la carpeta de Orbith por la nueva, y
+# su estado y su registro tienen que seguir ahí para la versión nueva.
+CARPETA_ACTUALIZACIONES = env('ACTUALIZACIONES_DIR',
+                              default=str(BASE_DIR.parent / 'orbith-actualizaciones'))

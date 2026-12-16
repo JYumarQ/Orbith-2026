@@ -64,6 +64,11 @@ class Configuracion(Base):
     # No usar para nada más: solo bloquea el acceso de usuarios normales (ver
     # usuarios.middleware.ControlAccesoMiddleware y CustomAuthenticationForm).
     modo_mantenimiento = models.BooleanField(default=False, verbose_name="Modo de mantenimiento")
+    # Mantenimiento AVISADO (16-12-2026, 3.12.0): la hora a la que entrará. Mientras no
+    # llega, Orbith funciona y a todos les sale la ventana con la cuenta atrás; al
+    # llegar, `usuarios.mantenimiento.estado()` lo pasa a `modo_mantenimiento`.
+    mantenimiento_desde = models.DateTimeField(
+        null=True, blank=True, verbose_name="Mantenimiento avisado para")
 
     #?AUDITORÍA
     # Cuánto se conserva el historial de Auditoría. Apagado (el valor inicial)

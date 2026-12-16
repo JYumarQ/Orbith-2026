@@ -39,6 +39,16 @@ TIPOS_CAMBIO = {
 
 CHANGELOG = [
     {
+        "version": "3.12.0",
+        "fecha": "2026-12-16",
+        "titulo": "Actualizar Orbith desde la web y mantenimiento con aviso a los usuarios",
+        "cambios": [
+            ("nuevo", "Mantenimiento con aviso: al activarlo, a todos los conectados les sale una ventana con 5 minutos de cuenta atrás para guardar su trabajo (no se puede cerrar, pero sí arrastrar). A cero se cierran sus sesiones. El Administrador puede adelantarlo («Ahora») o cancelar el aviso desde Usuarios. La ventana llega al cambiar de página o al hacer algo en Orbith, sin consultas extra al servidor."),
+            ("nuevo", "Panel de administración › Soporte › Actualizar Orbith: el Administrador sube el paquete, lo prepara (Orbith sigue funcionando) y pulsa «Actualizar». Los usuarios reciben el aviso de 5 minutos; después Orbith copia la base, aplica los cambios, cambia a la versión nueva y se reinicia solo, en uno o dos minutos. Si algo falla, lo deshace todo y Orbith sigue con la versión anterior. Al terminar queda en mantenimiento hasta que un Administrador lo reabre."),
+            ("mejorado", "El diagnóstico del servidor dice si Orbith puede reiniciarse solo para actualizarse desde la web."),
+        ],
+    },
+    {
         "version": "3.11.1",
         "fecha": "2026-12-16",
         "titulo": "Vencimientos desde la última renovación, avisos al día para todos, fotos que vuelven a verse",
@@ -195,30 +205,6 @@ CHANGELOG = [
             ("mejorado", "Búsqueda con prefijos: en Bajas, «U:» busca la unidad donde la persona causó baja; en Aspirantes ya no se ofrece, porque un aspirante no pertenece a ninguna unidad."),
             ("mejorado", "Subsanación: los avisos sobre los datos personales de un trabajador llegan al Moderador de la unidad de su contrato."),
             ("eliminado", "La ficha de la persona ya no guarda una unidad propia (era un dato duplicado e incoherente): la unidad es siempre la del cargo de su contrato."),
-        ],
-    },
-    {
-        "version": "3.8.0",
-        "fecha": "2026-10-25",
-        "titulo": "Permisos especiales para Moderadores, reglas de Subsanación activables y plazas sobregiradas",
-        "cambios": [
-            ("nuevo", "Permisos especiales: el Administrador crea perfiles con nombre (Usuarios → Perfiles de permisos) y asigna uno a cada Moderador, con fecha de caducidad y motivo opcionales. Siete permisos para toda la empresa: resolver solicitudes (incluye guardar sin solicitud), editar sin solicitud, nomencladores y parámetros, gestor de plantilla completo, editor del histórico, Subsanación como administrador, y auditoría y estadísticas. Nunca dan acceso al admin de Django ni a Usuarios, ni permiten resolver una solicitud propia."),
-            ("nuevo", "Auditoría: lo que un Moderador hace gracias a un permiso especial queda marcado «con permiso especial». Asignar, cambiar o quitar un perfil queda en Auditoría y se avisa al Moderador por la campana."),
-            ("nuevo", "Subsanación → Índice de Reglas: el Administrador puede desactivar las reglas que ya están limpias para aliviar el análisis (no se borran y sus avisos abiertos siguen normales), ver cuántos avisos tiene cada una, su último fallo y cuánto tarda, y «Probar ahora» una regla sin crear avisos, con opción de reactivarla."),
-            ("nuevo", "Plazas sobregiradas: un contrato que ocupa plaza en un cargo con más ocupantes que plazas aprobadas no se guarda en «Editar contrato»; un aviso lista a todos los que ocupan la plaza y explica cómo resolverlo (movimiento de nómina, editor del histórico o subir las plazas aprobadas). El Moderador lo pide con una solicitud personalizada."),
-            ("nuevo", "Subsanación: regla EST-011 «Cargo con más plazas cubiertas que aprobadas» y EST-010 «Unidad principal con departamentos propios»."),
-            ("nuevo", "Aviso común «No se puede guardar todavía» en todos los formularios de alta y edición (aspirantes, contratos, movimientos, unidades, departamentos, cargos, bajas…): el botón se ve inactivo y, al pulsarlo, un recuadro dice qué falta o qué está mal y en qué pestaña, y lleva al campo."),
-            ("nuevo", "Editor del histórico: Unidad, Departamento y Cargo en cascada; el grupo escala al pasar el ratón por el cargo; mismas reglas que el contrato para el tridente (cuadros sin tridente), el motivo y la duración; y plazas libres solo en el último evento del contrato vigente."),
-            ("nuevo", "Editor del histórico: los eventos antiguos se ven con los nombres de entonces, y la casilla «Escribir a mano» permite anotar una plaza que ya no existe (o un movimiento que faltó), con la unidad de hoy a la que corresponde. Se marca «escrito a mano» en el editor, el Histórico y su PDF."),
-            ("nuevo", "Notificaciones: cada usuario tiene su propia bandeja, y el Administrador una pestaña «Supervisión» con lo que se avisó a todos."),
-            ("mejorado", "Editar contrato: los datos que solo cambian con un movimiento llevan al Administrador al editor del histórico; al Moderador, a una solicitud personalizada."),
-            ("mejorado", "Las unidades principales no pueden tener departamentos (los tienen sus subunidades): lo impiden el formulario, el Gestor (con una explicación en el botón «+») y el importador de Excel."),
-            ("mejorado", "No se pueden aprobar menos plazas de las que están cubiertas al editar un cargo."),
-            ("corregido", "Editar contrato no dejaba guardar a ciertos cuadros (p. ej. Director de UEB con salario Dinámico): una copia oculta del tridente se daba por obligatoria."),
-            ("corregido", "Editar contrato vaciaba el Cargo de un Indeterminado en un cargo lleno, contándose a sí mismo como si ocupara otra plaza."),
-            ("corregido", "Un movimiento de nómina que pasaba a un tipo que ocupa plaza sin cambiar de cargo no comprobaba si había plaza libre."),
-            ("corregido", "Editor del histórico: no reconocía el cargo de un evento cuando la unidad o el departamento se habían renombrado, y el tridente se bloqueaba según el tipo de salario sin mirar si el cargo era de cuadro."),
-            ("corregido", "«Marcar todas como leídas» de un Administrador marcaba también las copias de los Moderadores."),
         ],
     },
 ]

@@ -1,5 +1,5 @@
 ========================================================================================================================
-ORBITH 3.11.1 — ACTUALIZAR EL SERVIDOR SIN INTERNET
+ORBITH 3.12.0 — ACTUALIZAR EL SERVIDOR SIN INTERNET
 Para el Jefe de Informática · Empresa Eléctrica Camagüey · 16/12/2026
 ========================================================================================================================
 
@@ -9,7 +9,7 @@ usuario ebm, no como root.
 
 
 ========================================================================================================================
-UNA SOLA VEZ (si no se hizo ya al instalar la 3.10.0)
+UNA SOLA VEZ (lo que aún no se haya hecho)
 ========================================================================================================================
 
 Orbith sirve ahora sus propios estilos, su JavaScript y las fotos (perfiles y logo, solo a quien ha iniciado sesión).
@@ -19,6 +19,27 @@ En la configuración de Nginx de Orbith, quite el bloque "location /static/ { ..
 Modo depuración: en el servidor está activado y no debe (ante un error enseña detalles internos a los usuarios).
 En /home/ebm/orbith/core/.env cambie la línea DEBUG=True por DEBUG=False. Basta una vez: el script copia ese archivo
 en cada actualización. Se hace con el servicio detenido, en el paso 2 de abajo.
+
+NUEVO en la 3.12.0 — para que Orbith se pueda actualizar desde la web (lo autorizó Seguridad Informática):
+a) Que Orbith vuelva a arrancar solo si se cae. Hoy el servicio tiene Restart=no. Ejecute:
+
+   sudo systemctl edit gunicorn.service
+
+   y escriba estas dos líneas en el hueco que indica el editor; guarde y salga:
+
+   [Service]
+   Restart=on-failure
+
+   Después: sudo systemctl daemon-reload
+
+b) Compruebe (solo lee) que el socket de Orbith está activo y arranca con el servidor. Las dos órdenes deben decir
+   «active» y «enabled»:
+
+   systemctl is-active gunicorn.socket
+   systemctl is-enabled gunicorn.socket
+
+   Así funciona la actualización desde la web: Orbith se detiene a sí mismo (sin sudo) y el socket lo vuelve a
+   arrancar con la versión nueva en la siguiente visita. No necesita ningún otro permiso.
 
 
 ========================================================================================================================
@@ -44,7 +65,7 @@ ACTUALIZAR
    tipo de contrato y el motivo que faltan (solo los que se saben con certeza) y pone al día los avisos y los
    recordatorios (marca como resueltos los que ya no aplican; no borra ninguno). Tarda unos minutos.
 
-4. Arranque el servicio. En Orbith, menú del usuario > Acerca de Orbith debe decir 3.11.1. Quite el modo mantenimiento.
+4. Arranque el servicio. En Orbith, menú del usuario > Acerca de Orbith debe decir 3.12.0. Quite el modo mantenimiento.
 
 5. Las fotos de perfil y el logo de la empresa deben verse de nuevo: no se habían perdido, el servidor no las
    mostraba. Si a alguien le sigue faltando la suya, que la suba otra vez (el logo, el Administrador, en Parámetros
@@ -61,7 +82,13 @@ ACTUALIZAR
      (días, tipo, motivo, plaza, o si el contrato ya había vencido). Si alguno quedó mal, se corrige en el editor del
      histórico, casilla «Renueva el contrato».
    - En el panel de administración, Soporte > Actualizar Orbith, descargue el diagnóstico del servidor y envíeselo a
-     Juan: con él, las próximas versiones se podrán instalar desde la web.
+     Juan. Su apartado «Actualizar desde la web» debe decir SÍ.
+
+8. Ese mismo día, CON INFORMÁTICA DELANTE, la primera actualización desde la web (la 3.12.1, que trae Juan aparte, es
+   pequeña y sirve de prueba): el Administrador, en Soporte > Actualizar Orbith, sube orbith.tar.gz de la 3.12.1,
+   pulsa «Preparar la actualización» y, cuando diga «Lista para actualizar», «Actualizar». Al terminar, Acerca de
+   Orbith debe decir 3.12.1. Si algo falla, Orbith lo deshace solo; si aun así no arrancara, Informática vuelve a la
+   versión anterior como dice «SI ALGO FALLA» (la carpeta anterior queda como /home/ebm/orbith-<fecha y hora>).
 
 
 ========================================================================================================================
@@ -117,4 +144,5 @@ falta extensiones ni permisos nuevos en PostgreSQL.
        de fechas (renueva si cambia los días, el tipo, el motivo o la plaza, o si el contrato ya había vencido).
        cierres 0015: fecha desde la que cuenta el vencimiento en la foto de cada cierre (se rellena con los
        movimientos hasta el último día de cada mes).
+3.12.0 configuracion 0010: hora del mantenimiento avisado (un campo nuevo, vacío).
 ========================================================================================================================

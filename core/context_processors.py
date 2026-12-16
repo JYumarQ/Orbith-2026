@@ -57,8 +57,24 @@ def orbith(request):
         from usuarios.permisos_especiales import perfil_vigente, permisos_de
         contexto['permisos'] = permisos_de(usuario)
         contexto['perfil_especial'] = perfil_vigente(usuario)
+        # Ventana del mantenimiento avisado (16-12-2026): el estado ya lo leyó
+        # `usuarios.middleware.ControlAccesoMiddleware`, aquí no se consulta nada.
+        contexto['aviso_mantenimiento'] = _aviso_mantenimiento(request)
 
     return contexto
+
+
+def _aviso_mantenimiento(request):
+    """`{'segundos', 'hora'}` si hay un mantenimiento avisado que aún no ha llegado."""
+    from django.utils import timezone
+
+    from usuarios.mantenimiento import segundos_que_faltan
+
+    desde = (getattr(request, 'orbith_mantenimiento', None) or {}).get('desde')
+    if not desde:
+        return None
+    return {'segundos': segundos_que_faltan(desde),
+            'hora': timezone.localtime(desde).strftime('%H:%M')}
 
 
 def _distincion_ranking(usuario, preferencias):

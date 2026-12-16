@@ -8,8 +8,7 @@ from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
-from configuracion.models import Configuracion
-
+from . import mantenimiento
 from .models import CustomUser
 
 # Cada cuánto se permite reescribir `ultima_actividad` como máximo (una escritura
@@ -17,7 +16,7 @@ from .models import CustomUser
 THROTTLE_ACTIVIDAD = timedelta(seconds=60)
 
 MENSAJE_MANTENIMIENTO = (
-    "Orbith entrará en mantenimiento. Tu sesión ha sido cerrada. "
+    "Orbith está en mantenimiento y tu sesión se ha cerrado. "
     "Por favor, intenta iniciar sesión nuevamente más tarde."
 )
 MENSAJE_EXPULSION = "Tu sesión ha sido cerrada por un Administrador."
@@ -102,8 +101,12 @@ class ControlAccesoMiddleware:
             if respuesta is not None:
                 return respuesta
 
+            # Una sola lectura pequeña por petición (16-12-2026): la usan el bloqueo de
+            # abajo, la ventana del aviso (`core.context_processors`) y la cabecera.
+            request.orbith_mantenimiento = mantenimiento.estado()
+
             if not getattr(user, 'es_admin', False):
-                mensaje = self._motivo_de_bloqueo(user)
+                mensaje = self._motivo_de_bloqueo(user, request.orbith_mantenimiento)
                 if mensaje:
                     # No se refresca `ultima_actividad`: esta petición no cuenta como
                     # actividad real, es la que precisamente lo saca de Orbith. Si se
@@ -112,6 +115,13 @@ class ControlAccesoMiddleware:
                     return self._forzar_salida(request, mensaje)
 
             self._actualizar_actividad(user)
+
+            respuesta = self.get_response(request)
+            # Así se entera la página abierta del aviso, sin preguntar nunca aparte:
+            # en la respuesta de lo que el usuario ya hace (guardar, abrir una ventana).
+            respuesta[mantenimiento.CABECERA] = mantenimiento.valor_de_cabecera(
+                request.orbith_mantenimiento)
+            return respuesta
 
         return self.get_response(request)
 
@@ -147,10 +157,9 @@ class ControlAccesoMiddleware:
         if not user.ultima_actividad or ahora - user.ultima_actividad > THROTTLE_ACTIVIDAD:
             CustomUser.objects.filter(pk=user.pk).update(ultima_actividad=ahora)
 
-    def _motivo_de_bloqueo(self, user):
+    def _motivo_de_bloqueo(self, user, estado_mantenimiento):
         """None si puede continuar; en caso contrario, el mensaje a mostrar."""
-        config = Configuracion.objects.first()
-        if config and config.modo_mantenimiento:
+        if estado_mantenimiento['activo']:
             return MENSAJE_MANTENIMIENTO
 
         if user.sesion_invalidada_en and user.last_login and user.sesion_invalidada_en > user.last_login:
