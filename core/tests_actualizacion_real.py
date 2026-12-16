@@ -70,7 +70,8 @@ class FasesTests(BaseActualizacion):
         estado = self._preparar(self.paquete(ORBITH_VERSION))
         self.assertEqual(estado['fase'], real.ERROR_PREPARAR)
         self.assertIn('no es más nueva', estado['mensaje'])
-        self.assertEqual(list(self.tmp.glob('orbith-preparada-*')), [])
+        self.assertFalse(real.carpeta_preparada().exists())
+        self.assertEqual(list(ensayo.carpeta().glob('nueva-temporal-*')), [])
 
     def test_no_prepara_un_paquete_danado(self):
         real.guardar_estado(fase=real.PREPARANDO, registro='actualizacion-prueba.log')
@@ -85,13 +86,14 @@ class FasesTests(BaseActualizacion):
                 mock.patch.object(real, 'reinicio_posible', return_value=(False, 'Sin socket de systemd.')):
             real.preparar(self.paquete('99.0.0'), 'actualizacion-prueba.log')
         self.assertEqual(real.leer_estado()['fase'], real.ERROR_PREPARAR)
-        self.assertEqual(list(self.tmp.glob('orbith-preparada-*')), [])
+        self.assertFalse(real.carpeta_preparada().exists())
+        self.assertEqual(list(ensayo.carpeta().glob('nueva-temporal-*')), [])
 
     def test_programar_exige_preparada_y_avisa(self):
         with self.assertRaises(ensayo.ErrorDeActualizacion):
             real.programar(False)
-        preparada = self.tmp / 'orbith-preparada-99.0.0'
-        preparada.mkdir()
+        preparada = real.carpeta_preparada()
+        preparada.mkdir(parents=True)
         real.guardar_estado(fase=real.PREPARADA, carpeta_preparada=str(preparada), version='99.0.0')
         with mock.patch.object(real, '_lanzar') as lanzar:
             real.programar(False)
@@ -101,8 +103,8 @@ class FasesTests(BaseActualizacion):
         self.assertEqual(real.leer_estado()['fase'], real.PROGRAMADA)
 
     def test_cancelar_quita_el_aviso(self):
-        preparada = self.tmp / 'orbith-preparada-99.0.0'
-        preparada.mkdir()
+        preparada = real.carpeta_preparada()
+        preparada.mkdir(parents=True)
         real.guardar_estado(fase=real.PREPARADA, carpeta_preparada=str(preparada), version='99.0.0')
         with mock.patch.object(real, '_lanzar'):
             real.programar(False)
@@ -115,8 +117,8 @@ class FasesTests(BaseActualizacion):
         from django.urls import reverse
 
         from usuarios.models import CustomUser
-        preparada = self.tmp / 'orbith-preparada-99.0.0'
-        preparada.mkdir()
+        preparada = real.carpeta_preparada()
+        preparada.mkdir(parents=True)
         real.guardar_estado(fase=real.PREPARADA, carpeta_preparada=str(preparada), version='99.0.0')
         with mock.patch.object(real, '_lanzar'):
             real.programar(False)
@@ -135,6 +137,15 @@ class FasesTests(BaseActualizacion):
         real._ruta_estado().write_text(__import__('json').dumps(estado), encoding='utf-8')
         self.assertEqual(real.estado_actual()['fase'], real.FALLIDA)
 
+    def test_la_anterior_se_llama_con_la_fecha_y_con_la_hora_si_ya_existe(self):
+        from datetime import datetime
+        hoy = datetime.now().strftime('%Y-%m-%d')
+        primera = real.nombre_libre(str(self.tmp / 'orbith-'))
+        self.assertEqual(primera.name, 'orbith-' + hoy)
+        primera.mkdir()   # la que Informática creó al instalar por USB ese mismo día
+        segunda = real.nombre_libre(str(self.tmp / 'orbith-'))
+        self.assertRegex(segunda.name, r'^orbith-%s_\d{4}$' % hoy)
+
     def test_tablas_de_la_copia(self):
         lista = ('215; 1259 16390 TABLE public auth_user orbith\n'
                  '3456; 0 16390 TABLE DATA public auth_user orbith\n'
@@ -151,7 +162,7 @@ class AplicarTests(BaseActualizacion):
         self.base = self.tmp / 'orbith'
         (self.base / 'core').mkdir(parents=True)
         (self.base / 'core' / 'VIEJA').write_text('3.12.0', encoding='utf-8')
-        self.nueva = self.tmp / 'orbith-preparada-99.0.0'
+        self.nueva = real.carpeta_preparada()
         (self.nueva / 'core').mkdir(parents=True)
         (self.nueva / 'core' / 'NUEVA').write_text('99.0.0', encoding='utf-8')
         self.copia = self.tmp / 'copia.dump'
@@ -197,7 +208,7 @@ class AplicarTests(BaseActualizacion):
         estado, deshacer, reiniciar = self._aplicar(arranca=False)
         self.assertEqual(estado['fase'], real.DESHECHA)
         self.assertTrue((self.base / 'core' / 'VIEJA').exists())
-        self.assertTrue(list(self.tmp.glob('orbith-fallida-*')))
+        self.assertTrue(list(ensayo.carpeta().glob('fallida-*')))
         deshacer.assert_called_once()
         reiniciar.assert_called_once()   # algún proceso pudo cargar ya la nueva
 

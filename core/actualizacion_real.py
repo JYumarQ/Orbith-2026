@@ -9,9 +9,9 @@ Cómo va, en cuatro fases (el estado vive en `estado.json`, FUERA de la carpeta 
 Orbith, porque esa carpeta se cambia por la nueva):
 
 1. **Preparar** (`preparar`, proceso aparte, Orbith funcionando normal): abre el
-   paquete en ``/home/ebm/orbith-preparada-<versión>``, comprueba sus huellas y que la
+   paquete en ``orbith-actualizaciones/nueva``, comprueba sus huellas y que la
    versión sea más nueva, copia ``core/.env``, crea su entorno de Python en
-   ``/home/ebm/orbith-entornos/<versión>-<fecha>`` (la carpeta nueva lo enlaza como
+   ``orbith-actualizaciones/entornos/<fecha>`` (la carpeta nueva lo enlaza como
    ``venv``: así el entorno nunca cambia de sitio y sus programas siguen funcionando
    cuando la carpeta pasa a llamarse ``orbith``), instala los paquetes sin internet y
    comprueba la versión nueva. Es lo que más tarda y no molesta a nadie.
@@ -29,8 +29,13 @@ Orbith, porque esa carpeta se cambia por la nueva):
    (`comprobar_tras_reinicio`).
 
 Seguridad: nunca usa sudo, nunca borra la versión anterior ni las copias de la base, y
-solo borra lo que ella misma crea (carpetas «orbith-preparada-*» de intentos
-anteriores). El proceso que aplica no usa el ORM después de cambiar las carpetas (su
+solo borra lo que ella misma crea (la carpeta «nueva» de un intento anterior).
+
+Nombres (petición de Informática, 16-12-2026): en /home/ebm ninguna carpeta lleva el
+número de versión. La versión en uso es siempre ``orbith``; la anterior se guarda como
+``orbith-<fecha en que dejó de usarse>``, igual que hace Informática a mano (con la hora
+si ese día ya existe una); las copias de la base van a ``orbith-respaldos`` (como el
+script) y todo lo demás, dentro de ``orbith-actualizaciones``. El proceso que aplica no usa el ORM después de cambiar las carpetas (su
 código ya cargado es el de la versión anterior).
 """
 
@@ -84,12 +89,23 @@ def carpeta_de_versiones():
     return _base_dir().parent
 
 
-def carpeta_preparada(version):
-    return carpeta_de_versiones() / ('orbith-preparada-%s' % version)
+def carpeta_preparada():
+    """La versión nueva mientras se prepara; al actualizar pasa a ser /home/ebm/orbith."""
+    return ensayo.carpeta() / 'nueva'
 
 
 def carpeta_de_entornos():
-    return carpeta_de_versiones() / 'orbith-entornos'
+    return ensayo.carpeta() / 'entornos'
+
+
+def nombre_libre(prefijo):
+    """`<prefijo><fecha>`, o con la hora si ese día ya existe (dos cambios el mismo día)."""
+    ahora = datetime.now()
+    for formato in ('%Y-%m-%d', '%Y-%m-%d_%H%M', '%Y-%m-%d_%H%M%S'):
+        ruta = Path(prefijo + ahora.strftime(formato))
+        if not ruta.exists():
+            return ruta
+    raise ensayo.ErrorDeActualizacion('Ya existe %s.' % ruta)
 
 
 def carpeta_de_respaldos():
@@ -312,7 +328,7 @@ def _python_de(carpeta):
 
 
 def _borrar_preparadas_anteriores():
-    for vieja in carpeta_de_versiones().glob('orbith-preparada-*'):
+    for vieja in [carpeta_preparada(), *ensayo.carpeta().glob('nueva-temporal-*')]:
         if vieja.is_dir() and not vieja.is_symlink():
             shutil.rmtree(vieja, ignore_errors=True)
 
@@ -359,7 +375,7 @@ def preparar(paquete, nombre_registro):
 
         r.paso('Abrir el paquete')
         _borrar_preparadas_anteriores()
-        temporal = carpeta_de_versiones() / ('orbith-preparada-tmp-%s' % datetime.now().strftime('%H%M%S'))
+        temporal = ensayo.carpeta() / ('nueva-temporal-%s' % datetime.now().strftime('%H%M%S'))
         temporal.mkdir(parents=True)
         try:
             extraida = ensayo._extraer(paquete, temporal)
@@ -373,7 +389,7 @@ def preparar(paquete, nombre_registro):
             r.mal('El paquete trae la versión %s y en uso está la %s: solo se puede actualizar a una '
                   'versión más nueva.' % (version or 'desconocida', ORBITH_VERSION))
             return _fallo_preparar(r, 'La versión del paquete no es más nueva.')
-        nueva = carpeta_preparada(version)
+        nueva = carpeta_preparada()
         extraida.rename(nueva)
         shutil.rmtree(temporal, ignore_errors=True)
         r.bien('Versión %s (en uso: %s), en %s.' % (version, ORBITH_VERSION, nueva))
@@ -391,7 +407,7 @@ def preparar(paquete, nombre_registro):
         r.bien('Copiado (no se muestra su contenido).')
 
         r.paso('Entorno de Python e instalación de paquetes SIN internet')
-        entorno_python = carpeta_de_entornos() / ('%s-%s' % (version, datetime.now().strftime('%Y%m%d_%H%M%S')))
+        entorno_python = carpeta_de_entornos() / datetime.now().strftime('%Y-%m-%d_%H%M%S')
         entorno_python.parent.mkdir(parents=True, exist_ok=True)
         codigo, salida = ensayo.ejecutar([ensayo._python_base(), '-m', 'venv', str(entorno_python)], timeout=600)
         if codigo:
@@ -659,7 +675,7 @@ def aplicar():
 
         r.paso('Cambiar la carpeta de Orbith por la nueva')
         _cerrar_conexion()
-        anterior = carpeta_de_versiones() / ('orbith-%s' % datetime.now().strftime('%Y-%m-%d_%H%M'))
+        anterior = nombre_libre(str(carpeta_de_versiones() / 'orbith-'))
         os.rename(base, anterior)
         try:
             os.rename(nueva, base)
@@ -710,7 +726,7 @@ def _deshacer(r, copia, anterior, mensaje):
     carpetas_bien = True
     if anterior is not None and Path(anterior).is_dir():
         try:
-            fallida = carpeta_de_versiones() / ('orbith-fallida-%s' % datetime.now().strftime('%Y-%m-%d_%H%M'))
+            fallida = nombre_libre(str(ensayo.carpeta() / 'fallida-'))
             os.rename(base, fallida)
             os.rename(anterior, base)
             r.bien('Carpeta anterior otra vez en %s (la nueva queda en %s).' % (base, fallida))

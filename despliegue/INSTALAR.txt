@@ -88,7 +88,10 @@ ACTUALIZAR
    pequeña y sirve de prueba): el Administrador, en Soporte > Actualizar Orbith, sube orbith.tar.gz de la 3.12.1,
    pulsa «Preparar la actualización» y, cuando diga «Lista para actualizar», «Actualizar». Al terminar, Acerca de
    Orbith debe decir 3.12.1. Si algo falla, Orbith lo deshace solo; si aun así no arrancara, Informática vuelve a la
-   versión anterior como dice «SI ALGO FALLA» (la carpeta anterior queda como /home/ebm/orbith-<fecha y hora>).
+   versión anterior como dice «SI ALGO FALLA». La versión anterior queda guardada como hacen ustedes, con la fecha:
+   /home/ebm/orbith-AAAA-MM-DD (si ese día ya existe una, con la hora: orbith-AAAA-MM-DD_HHMM). Lo interno de la
+   actualización desde la web (paquetes subidos, registros, la versión en preparación y los paquetes de Python de
+   cada versión) va todo dentro de /home/ebm/orbith-actualizaciones; ninguna carpeta lleva el número de versión.
 
 
 ========================================================================================================================
