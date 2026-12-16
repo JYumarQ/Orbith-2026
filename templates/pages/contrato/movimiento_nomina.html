@@ -1,3 +1,4 @@
+{% load estaticos %}
 <style>
     /* Modal algo más ancho para que quepan Fecha Efectiva · Fecha Solicitud · Tridente
        en una sola fila sin que los campos se estrechen. */
@@ -213,6 +214,14 @@
                                         </div>
                                     </div>
                                 </div>
+                                {% if not is_readonly and not is_wizard and contrato_actual.fecha_vencimiento %}
+                                {# Vencimiento de hoy del contrato determinado (15-12-2026): static/js/vencimiento_contrato.js #}
+                                <div class="linea-vencimiento small fw-semibold ms-1" hidden
+                                     data-inicio="{{ contrato_actual.inicio_periodo|date:'Y-m-d' }}"
+                                     data-dias="{{ contrato_actual.duracion }}" data-hoy="{{ hoy|date:'Y-m-d' }}">
+                                    <i class="far fa-calendar-check me-1"></i><span class="texto-vencimiento"></span>
+                                </div>
+                                {% endif %}
 
                                 <div class="row g-2 flex-fill">
                                     <div class="col-6">
@@ -359,10 +368,11 @@
                                             <label class="form-label fw-bold text-dark text-uppercase mb-1" style="font-size: 0.7rem;">Duración</label>
                                             {% if is_readonly %}
                                                 <input class="form-control bg-light text-center" value="{{ movimiento.duracion_nueva|default:'-' }}" readonly>
+                                                {% if movimiento.tipo_movimiento == 'Movimiento de Nómina' and movimiento.duracion_nueva %}
+                                                <div class="text-muted lh-sm mt-1" style="font-size: 0.65rem;">{% if movimiento.renueva_contrato %}Renovó el contrato: los días cuentan desde aquí.{% else %}No renovó: siguió el período anterior.{% endif %}</div>
+                                                {% endif %}
                                             {% else %}
                                                 {{ form.duracion }}
-                                                {# Renovar = movimiento con los días nuevos: el vencimiento cuenta desde aquí (18-11-2026). #}
-                                                <div class="text-muted lh-sm mt-1" style="font-size: 0.65rem;">Los días cuentan desde la fecha efectiva de este movimiento.</div>
                                             {% endif %}
                                         </div>
                                         <div class="col-md-3 mt-2 {% if is_wizard %}wizard-bloqueado{% endif %}">
@@ -373,6 +383,37 @@
                                                 {{ form.tipo_salario }}
                                             {% endif %}
                                         </div>
+
+                                        {% if not is_readonly and not is_wizard %}
+                                        {% comment %} Renovar es una decisión EXPLÍCITA (15-12-2026): el vencimiento cuenta
+                                           desde el último movimiento que renovó. Viene marcada según los cambios
+                                           (static/js/vencimiento_contrato.js) y el servidor aplica la misma regla
+                                           si no llega ninguna (contratos.models.renueva_por_defecto). Solo se ve
+                                           con un contrato determinado (con días). {% endcomment %}
+                                        <div class="col-12 mt-2 bloque-renovacion" hidden
+                                             {% if form.renovacion.value %}data-elegido="1"{% endif %}
+                                             data-inicio="{{ contrato_actual.inicio_periodo|date:'Y-m-d' }}"
+                                             data-vence="{{ contrato_actual.fecha_vencimiento|date:'Y-m-d' }}"
+                                             data-hoy="{{ hoy|date:'Y-m-d' }}"
+                                             data-duracion="{{ contrato_actual.duracion|default_if_none:'' }}"
+                                             data-tipo="{{ contrato_actual.tipo_id|default_if_none:'' }}"
+                                             data-motivo="{{ contrato_actual.motivo_id|default_if_none:'' }}"
+                                             data-cargo="{{ contrato_actual.cargo_id|default_if_none:'' }}">
+                                            <label class="form-label fw-bold text-dark text-uppercase mb-1" style="font-size: 0.7rem;">
+                                                <i class="far fa-calendar-check me-1 text-secondary"></i> Duración del contrato
+                                            </label>
+                                            <div class="border rounded px-3 py-2 bg-light">
+                                                <div class="form-check mb-1">
+                                                    <input class="form-check-input" type="radio" name="renovacion" value="mantiene" id="renovacion_mantiene" {% if form.renovacion.value == 'mantiene' %}checked{% endif %}>
+                                                    <label class="form-check-label small" for="renovacion_mantiene"><strong>Se mantiene</strong>: <span class="texto-mantiene"></span></label>
+                                                </div>
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="radio" name="renovacion" value="renueva" id="renovacion_renueva" {% if form.renovacion.value == 'renueva' %}checked{% endif %}>
+                                                    <label class="form-check-label small" for="renovacion_renueva"><strong>Se renueva</strong>: <span class="texto-renueva"></span></label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        {% endif %}
 
                                         {# Fila única: Fecha Efectiva · Fecha Solicitud · Tridente #}
                                         <div class="col-md-4 mt-2 {% if is_wizard %}wizard-bloqueado{% endif %}">
@@ -579,8 +620,10 @@
         </div>
     </div>
 </div>
+{# Vencimiento y «Se mantiene / Se renueva» (15-12-2026). #}
+<script src="{% estatico 'js/vencimiento_contrato.js' %}"></script>
 <script>
-    
+
     (function() {
         var $form = $('#movimientoForm');
         // Variable clave inyectada por Django para saber en qué modo estamos
@@ -871,6 +914,8 @@
                     });
                 }
                 if ($motivo.hasClass('select2-hidden-accessible')) $motivo.trigger('change.select2');
+                // El motivo vuelve sin evento: se repinta «Se mantiene / Se renueva» (15-12-2026).
+                setTimeout(function () { if (window.OrbithVencimiento) window.OrbithVencimiento.iniciar(); }, 0);
 
                 // Duración (Indeterminado)
                 if (desc.includes('INDETERMINADO')) {

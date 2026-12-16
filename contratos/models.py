@@ -532,19 +532,21 @@ class CAlta(ContratoBase):
     
     @property
     def inicio_periodo(self):
-        """Desde cuándo cuenta la duración del contrato (decisión de RRHH del 18-11-2026).
+        """Desde cuándo cuenta la duración del contrato.
 
-        Renovar a una persona es un movimiento de nómina con los días nuevos (o el paso a
-        Indeterminado), así que la duración cuenta desde la fecha efectiva del ÚLTIMO
-        movimiento del contrato; sin movimientos, desde la fecha de alta. Antes
-        contaba siempre desde la fecha de alta y CTR-018 daba por vencidos
+        Desde la fecha efectiva del último movimiento que RENOVÓ el contrato
+        (`TMovimiento.renueva_contrato`, decisión del 15-12-2026); sin ninguno, desde la
+        fecha de alta. Del 18-11 al 15-12 contaba desde el último movimiento, fuera
+        cual fuera: uno que solo cambiaba el salario alargaba el contrato. Antes del
+        18-11 contaba siempre desde la fecha de alta y CTR-018 daba por vencidos
         contratos ya renovados. Usa `ultimo_movimiento` si viene anotado
         (`con_inicio_del_periodo`), para no hacer una consulta por contrato.
         """
         if 'ultimo_movimiento' in self.__dict__:
             ultimo = self.ultimo_movimiento
         elif self.pk:
-            ultimo = (self.trazabilidad.exclude(tipo_movimiento=TIPO_MOVIMIENTO_BAJA)
+            ultimo = (self.trazabilidad.filter(renueva_contrato=True)
+                      .exclude(tipo_movimiento=TIPO_MOVIMIENTO_BAJA)
                       .order_by('-fecha_efectiva').values_list('fecha_efectiva', flat=True).first())
         else:
             ultimo = None
@@ -1071,6 +1073,15 @@ class TMovimiento(models.Model):
     
     duracion_nueva = models.IntegerField(null=True, blank=True)
 
+    # ¿Empieza aquí un período nuevo del contrato determinado? (15-12-2026, 3.11.1).
+    # Renovar es una decisión EXPLÍCITA del movimiento («Se mantiene / Se renueva»),
+    # como en los sistemas de RRHH (Workday, SAP): un movimiento que solo cambia el
+    # salario —p. ej. el de los años de servicio— ya no alarga el contrato. El
+    # vencimiento cuenta desde la fecha efectiva del último movimiento que renovó
+    # (`CAlta.inicio_periodo`); sin ninguno, desde el alta. Los anteriores se marcaron
+    # con la migración 0037 (cambios de días, tipo, motivo o plaza, o contrato vencido).
+    renueva_contrato = models.BooleanField(default=False, verbose_name='Renueva el contrato')
+
     # «Otros» (grado científico + Instructor + CNCI + Años de servicio) antes y
     # después, CONGELADO al crear el movimiento (24-10-2026): así su documento no
     # cambia con el tiempo. Ver `CAlta.importe_otros`.
@@ -1127,12 +1138,24 @@ class TMovimientoAgrupado(TMovimiento):
 
 def con_inicio_del_periodo(queryset):
     """Anota en cada contrato `ultimo_movimiento`: la fecha efectiva de su último
-    movimiento (sin contar bajas). Con ella `CAlta.inicio_periodo` y
-    `CAlta.fecha_vencimiento` no hacen una consulta por contrato."""
-    ultimo = (TMovimiento.objects.filter(contrato_id=models.OuterRef('pk'))
+    movimiento que RENOVÓ el contrato (sin contar bajas; 15-12-2026). Con ella
+    `CAlta.inicio_periodo` y `CAlta.fecha_vencimiento` no hacen una consulta por
+    contrato."""
+    ultimo = (TMovimiento.objects.filter(contrato_id=models.OuterRef('pk'), renueva_contrato=True)
               .exclude(tipo_movimiento=TIPO_MOVIMIENTO_BAJA)
               .order_by('-fecha_efectiva').values('fecha_efectiva')[:1])
     return queryset.annotate(ultimo_movimiento=models.Subquery(ultimo))
+
+
+def renueva_por_defecto(*, determinado, cambia_condiciones, cambia_plaza, vencido):
+    """Lo que el movimiento propone marcado en «Se mantiene / Se renueva» (decisión del
+    15-12-2026): renueva si cambian los días, el tipo o el motivo, si cambia la plaza
+    (cargo, departamento o unidad: período nuevo en el puesto nuevo, caso real del
+    expediente 76065) o si el contrato ya había vencido. Un Indeterminado no vence:
+    nunca renueva. La misma regla marcó los movimientos anteriores (migración 0037)."""
+    if not determinado:
+        return False
+    return bool(cambia_condiciones or cambia_plaza or vencido)
 
 
 # ==================== BORRADO DE TMOVIMIENTO DESDE EL ADMIN ====================

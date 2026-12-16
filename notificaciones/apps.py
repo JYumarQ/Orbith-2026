@@ -14,11 +14,15 @@ class NotificacionesConfig(AppConfig):
         """
         from django.db.models.signals import post_delete
 
-        from subsanacion.signals import analisis_finalizado
+        from subsanacion.signals import analisis_finalizado, hallazgo_revisado
 
-        from .receptores import avisar_criticas_nuevas, borrar_avisos_del_contrato
+        from .receptores import (avisar_criticas_nuevas, borrar_avisos_del_contrato,
+                                 resolver_avisos_al_corregir)
 
         analisis_finalizado.connect(avisar_criticas_nuevas, dispatch_uid='notificaciones_avisar_criticas')
+        # Hallazgo corregido -> sus avisos se resuelven para todos (15-12-2026).
+        hallazgo_revisado.connect(resolver_avisos_al_corregir,
+                                  dispatch_uid='notificaciones_resolver_al_corregir')
         # Los avisos de un contrato que causa baja se van con él (ver el receptor).
         post_delete.connect(borrar_avisos_del_contrato, sender='contratos.CAlta',
                             dispatch_uid='notificaciones_borrar_avisos_del_contrato')

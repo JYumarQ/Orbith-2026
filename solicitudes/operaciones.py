@@ -276,6 +276,14 @@ def _ejecutar_contrato(solicitud, formulario, objeto):
 
     contrato.save()
     formulario.save_m2m()
+
+    # Años de servicio anteriores (15-12-2026): son de la PERSONA y no van en el modelo
+    # del contrato, así que `save()` no los aplica. Antes se perdían al aprobar. Quedan a
+    # nombre de quien los propuso.
+    from contratos.antiguedad import aplicar_cambio, recalcular_persona
+    if aplicar_cambio(contrato.aspirante, formulario.cleaned_data, solicitud.solicitante,
+                      contrato.fecha_alta_entidad):
+        recalcular_persona(contrato.aspirante_id)
     return contrato
 
 
@@ -452,6 +460,9 @@ OPERACIONES = {
         'unidad': _unidad_de_contrato,
         'descriptor': _descriptor_contrato,
         'ejecutor': _ejecutar_contrato,
+        # Con el permiso «Ajustar años de servicio», un cambio solo de años se guarda
+        # directo (15-12-2026, `integracion._solo_cambian_los_anos`).
+        'anos_anteriores_directos': True,
         # Decisión de negocio (2026-08): estos no tienen impacto en nómina ni en la
         # estructura organizativa, así que un cambio que toque solo uno de ellos (o
         # varios entre ellos) se guarda directo, sin pasar por el Administrador.

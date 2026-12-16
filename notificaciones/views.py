@@ -88,14 +88,17 @@ def notificaciones_json(request):
     Es también lo primero que pide cualquiera al abrir Orbith, así que aquí se lanza
     la limpieza diaria (una vez al día, ver `limpieza.limpiar_si_toca`) y el
     barrido diario de Cierres: cierre automático del mes anterior, estados y
-    avisos del día (`cierres.servicios.barrido_si_toca`, 08-12-2026)."""
+    avisos del día (`cierres.servicios.barrido_si_toca`, 08-12-2026). Y, desde el
+    15-12-2026, el recálculo diario de los recordatorios (`recordatorios_si_toca`)."""
     from cierres.servicios import barrido_si_toca
 
     from .campana import accionables
     from .limpieza import limpiar_si_toca
+    from .recordatorios import recordatorios_si_toca
 
     limpiar_si_toca()
     barrido_si_toca()
+    recordatorios_si_toca()
     return JsonResponse({'total': accionables(request.user).count()})
 
 def _destino_de_linea(linea):

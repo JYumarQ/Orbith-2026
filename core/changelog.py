@@ -39,6 +39,23 @@ TIPOS_CAMBIO = {
 
 CHANGELOG = [
     {
+        "version": "3.11.1",
+        "fecha": "2026-12-16",
+        "titulo": "Vencimientos desde la última renovación, avisos al día para todos, fotos que vuelven a verse",
+        "cambios": [
+            ("corregido", "Vencimiento del contrato Determinado: se cuenta desde la última renovación y no desde el Alta Inicial. En el movimiento de nómina se elige «Se mantiene» o «Se renueva»; Orbith lo deja marcado según lo que cambia (días, tipo de contrato, motivo, plaza, o si el contrato ya había vencido). Los movimientos que ya había se marcaron con la misma regla y se pueden corregir en el editor del histórico (casilla «Renueva el contrato»)."),
+            ("nuevo", "Contratación, Editar contrato y Movimiento de nómina: línea «Vence el … · quedan N días» (en rojo si ya venció). Los Indeterminados no vencen."),
+            ("mejorado", "Meses cerrados: la foto de cada cierre guarda desde cuándo cuenta el vencimiento, y los informes de meses cerrados lo usan."),
+            ("corregido", "Avisos: cuando un dato se corrige, el aviso desaparece para todos los que lo tenían (Administrador y Moderadores), no solo para quien lo corrigió. Al actualizar se cerraron los avisos que ya no aplicaban."),
+            ("corregido", "El botón de actualizar los recordatorios tardaba tanto que fallaba con «No se pudieron actualizar los recordatorios»; ahora tarda menos de un segundo. Además, los recordatorios se ponen al día solos una vez al día."),
+            ("nuevo", "Años de servicio: el Moderador con el permiso «Ajustar años de servicio» los guarda directamente y puede «Volver al cálculo de Orbith». Sin el permiso, el botón «Pedírselo al Administrador» abre una solicitud ya rellena."),
+            ("corregido", "La ventana para escribir los años de servicio, dentro de Editar contrato, no dejaba escribir y se cerraba con Escape."),
+            ("mejorado", "Años de servicio: textos más claros, como los pidió RRHH."),
+            ("corregido", "Las fotos de perfil y el logo de la empresa no se veían en el servidor (los ficheros seguían guardados). Ahora Orbith los entrega, solo a quien ha iniciado sesión."),
+            ("mejorado", "Fotos de perfil, logo e imágenes de «Reportar problema»: si son grandes se reducen antes de enviarlas, porque el servidor no acepta más de 1 MB por envío; si aun así no caben, Orbith lo dice claramente."),
+        ],
+    },
+    {
         "version": "3.11.0",
         "fecha": "2026-12-08",
         "titulo": "Años de servicio sumando etapas, Fecha Cargo Actual y editor del histórico más flexible",
@@ -202,22 +219,6 @@ CHANGELOG = [
             ("corregido", "Un movimiento de nómina que pasaba a un tipo que ocupa plaza sin cambiar de cargo no comprobaba si había plaza libre."),
             ("corregido", "Editor del histórico: no reconocía el cargo de un evento cuando la unidad o el departamento se habían renombrado, y el tridente se bloqueaba según el tipo de salario sin mirar si el cargo era de cuadro."),
             ("corregido", "«Marcar todas como leídas» de un Administrador marcaba también las copias de los Moderadores."),
-        ],
-    },
-    {
-        "version": "3.7.1",
-        "fecha": "2026-10-25",
-        "titulo": "Histórico completo: tipo y motivo obligatorios, departamento y situación tras los cambios externos",
-        "cambios": [
-            ("nuevo", "Histórico del trabajador: columna Departamento en la ventana, en el PDF «Exportar Todo» y en el editor del histórico."),
-            ("nuevo", "Histórico: debajo de cada cambio externo, una fila «Actualizado por cambio externo» con cómo quedó la persona (unidad, departamento, cargo y salario) y las fechas del movimiento al que afecta."),
-            ("nuevo", "Histórico con los cambios externos ocultos: el último movimiento muestra la situación final, con la insignia «actualizado» y las celdas que cambiaron marcadas; al pasar el ratón se ve el dato del movimiento. En el PDF, un asterisco y una nota al final con los datos anteriores."),
-            ("nuevo", "Subsanación: regla MOV-016 «Histórico sin tipo de contrato o sin motivo», con botón al editor del histórico."),
-            ("nuevo", "Comando «reparar_tipos_historico»: rellena el tipo de contrato y el motivo que faltan en el histórico cuando se pueden saber con certeza (el contrato vigente, la baja o el movimiento siguiente)."),
-            ("mejorado", "Editor del histórico: el tipo de contrato es obligatorio, y el motivo cuando el tipo lo pide. Ya no se ofrece «Sin tipo» ni se puede guardar sin ellos."),
-            ("corregido", "La Lista de Contratos mostraba «None» cuando un contrato no tenía salario calculable; ahora dice «Sin salario» y explica por qué (también en el Excel)."),
-            ("corregido", "Nomenclador de cargos: «Director Funcional» estaba en el grupo escala XIV (errata del Excel de cargos); pasa al XXIV y sus contratos recuperan el salario."),
-            ("eliminado", "Una plantilla antigua de informe de contratos que ninguna pantalla usaba."),
         ],
     },
 ]

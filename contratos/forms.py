@@ -168,13 +168,18 @@ class CAltaForm(forms.ModelForm):
     # Servicio» y se guardan en la PERSONA al guardar el contrato
     # (`contratos.antiguedad.aplicar_cambio`). `anos_anteriores_accion`: '' (sin
     # cambios), 'poner' o 'quitar' (volver al cálculo de Orbith).
+    # Etiquetas y textos legibles: así salen en la revisión de una solicitud (15-12-2026).
     anos_anteriores_accion = forms.ChoiceField(
-        required=False, choices=(('', ''), ('poner', 'poner'), ('quitar', 'quitar')),
+        label='Años de servicio anteriores',
+        required=False, choices=(('', 'Sin cambios'), ('poner', 'Escritos a mano'),
+                                 ('quitar', 'Volver al cálculo de Orbith')),
         widget=forms.HiddenInput())
     anos_anteriores = forms.DecimalField(
+        label='Años anteriores escritos a mano',
         required=False, min_value=0, max_value=80, max_digits=4, decimal_places=2,
         widget=forms.HiddenInput())
-    anos_anteriores_motivo = forms.CharField(required=False, max_length=255, widget=forms.HiddenInput())
+    anos_anteriores_motivo = forms.CharField(label='Motivo de los años anteriores', required=False,
+                                             max_length=255, widget=forms.HiddenInput())
 
     funcionario = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
     designado = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
@@ -925,6 +930,13 @@ class MovimientoForm(CAltaForm):
         widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
         required=False
     )
+    # «Se mantiene / Se renueva» (15-12-2026): renovar es una decisión explícita. La
+    # pantalla la trae marcada según los cambios; si no llega (otra pantalla, un envío
+    # antiguo), la vista aplica la misma regla (`contratos.models.renueva_por_defecto`).
+    renovacion = forms.ChoiceField(
+        label='Duración del contrato',
+        choices=(('mantiene', 'Se mantiene'), ('renueva', 'Se renueva')),
+        required=False, widget=forms.RadioSelect)
 
     class Meta(CAltaForm.Meta):
         fields = ('unidad', 'departamento', 'cargo', 'tipo', 'motivo', 'duracion',

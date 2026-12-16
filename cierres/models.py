@@ -315,6 +315,11 @@ class CierreContrato(models.Model):
     # cargo, el departamento o la unidad; sin ninguno, la del alta. Los cierres
     # anteriores a este campo se rellenaron con los movimientos hasta su fin de mes.
     fecha_cargo_actual = models.DateField(null=True, blank=True)
+    # Desde cuándo contaban ese día los días del contrato determinado (15-12-2026): el
+    # último movimiento que renovó; sin ninguno, el alta. Con él sale el vencimiento de
+    # un mes cerrado (antes contaba desde la fecha de alta). Los cierres anteriores se
+    # rellenaron con los movimientos hasta su fin de mes (migración 0015).
+    inicio_periodo = models.DateField(null=True, blank=True)
     # Fecha de antigüedad de ese día (08-12-2026): los años de servicio de la foto salen
     # de ella. Los cierres anteriores, vacía (se usa la F. Alta Ininterrumpida).
     fecha_antiguedad = models.DateField(null=True, blank=True)

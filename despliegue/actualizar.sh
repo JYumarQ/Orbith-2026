@@ -234,6 +234,14 @@ if ! venv/bin/python manage.py reparar_tipos_historico --aplicar; then
     echo "*** Orbith funciona igual. Envie a Juan el registro: $LOG"
 fi
 
+# Avisos de la campana ya corregidos y recordatorios (3.11.1, 15-12-2026): cada copia
+# de un aviso solo se cerraba cuando SU destinatario buscaba incidencias.
+paso "Poner al dia los avisos y los recordatorios"
+if ! venv/bin/python manage.py poner_avisos_al_dia; then
+    echo "*** AVISO: no se pudieron poner al dia los avisos (no se borro nada)."
+    echo "*** Orbith funciona igual y lo hace solo al dia siguiente. Envie a Juan el registro: $LOG"
+fi
+
 echo
 echo "==============================================================================="
 echo " TERMINADO. Ahora usted:"

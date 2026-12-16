@@ -9,6 +9,7 @@ import logging
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from auditoria.middleware import get_current_user
@@ -130,41 +131,69 @@ def _registrar_recordatorio(*, tipo_ct, object_id, destinatario, codigo, clave_e
 
 
 def _resolver_notificaciones_obsoletas(*, destinatario, codigos_relevantes, claves_vigentes, alcance=None):
-    """Marca `RESUELTA` (sin tocar `leido`) las notificaciones `ACTIVA` de
-    `destinatario` cuyo `codigo_regla` está en `codigos_relevantes` pero cuya clave
+    """Marca `RESUELTA` (sin tocar `leido`) las notificaciones `ACTIVA` cuyo
+    `codigo_regla` está en `codigos_relevantes` pero cuya clave
     `(content_type_id, object_id, codigo_regla, clave_extra)` NO está en
     `claves_vigentes` — es decir, ya no se detectan. No se borran aquí: quedan
     `RESUELTA` y las purga `notificaciones/limpieza.py::purgar_notificaciones_antiguas()`
     a los 60 días (bandeja enfocada en lo vigente, no un historial permanente).
 
-    `alcance` es un filtro adicional opcional sobre el queryset de candidatas (por
-    ejemplo `{'content_type': tipo_ct, 'object_id': object_id}`): lo usa
-    `avisar_hallazgos_en_caliente()` para acotar la resolución a la MISMA instancia
-    que se acaba de guardar, sin tocar notificaciones de otros registros con el mismo
-    código de regla. El escaneo en lote (`notificaciones/escaneo.py`) no lo pasa: su
-    `claves_vigentes` ya cubre toda la empresa, así que no hace falta acotar más.
+    `destinatario`: solo sus copias. Con `None` (15-12-2026), las de TODOS los
+    destinatarios: lo que dejó de detectarse dejó de ser cierto para todos, no solo
+    para quien buscó o guardó. Antes cada uno cerraba únicamente su copia y las de
+    los demás —sobre todo de administradores que entran poco— seguían activas para
+    siempre; el panel del registro las junta, así que el aviso «volvía» aunque ya
+    estuviera corregido (caso real: «contrato vencido» del expediente 76065).
+
+    `alcance` (un dict de filtros o un `Q`) acota las candidatas: lo usa
+    `avisar_hallazgos_en_caliente()` para no salir de la instancia que se acaba de
+    guardar, y la búsqueda de un Moderador para no salir de SUS registros (lo que no
+    revisó no puede darlo por corregido).
     """
     if not codigos_relevantes:
         return 0
 
     candidatas = Notificacion.objects.filter(
-        destinatario=destinatario, estado=Notificacion.Estado.ACTIVA,
-        codigo_regla__in=codigos_relevantes)
-    if alcance:
-        candidatas = candidatas.filter(**alcance)
+        estado=Notificacion.Estado.ACTIVA, codigo_regla__in=codigos_relevantes)
+    if destinatario is not None:
+        candidatas = candidatas.filter(destinatario=destinatario)
+    if alcance is not None:
+        candidatas = (candidatas.filter(alcance) if isinstance(alcance, Q)
+                      else candidatas.filter(**alcance))
 
+    obsoletas = [
+        pk for pk, tipo_id, object_id, codigo, clave_extra in candidatas.values_list(
+            'pk', 'content_type_id', 'object_id', 'codigo_regla', 'clave_extra').iterator()
+        if (tipo_id, object_id, codigo, clave_extra) not in claves_vigentes
+    ]
+    return _marcar_resueltas(obsoletas)
+
+
+def _marcar_resueltas(ids):
+    """Pasa a `RESUELTA` esas notificaciones si siguen `ACTIVA`, en lotes y sin tocar
+    `leido`. Un `UPDATE` por lote en vez de un `save()` por fila: al resolver para
+    todos los destinatarios pueden ser miles (no hay señales sobre `Notificacion`)."""
     ahora = timezone.now()
-    resueltas = 0
-    for notificacion in candidatas:
-        clave = (notificacion.content_type_id, notificacion.object_id,
-                  notificacion.codigo_regla, notificacion.clave_extra)
-        if clave in claves_vigentes:
-            continue
-        notificacion.estado = Notificacion.Estado.RESUELTA
-        notificacion.fecha_resolucion = ahora
-        notificacion.save(update_fields=['estado', 'fecha_resolucion'])
-        resueltas += 1
-    return resueltas
+    total = 0
+    for inicio in range(0, len(ids), 1000):
+        total += Notificacion.objects.filter(
+            pk__in=ids[inicio:inicio + 1000], estado=Notificacion.Estado.ACTIVA,
+        ).update(estado=Notificacion.Estado.RESUELTA, fecha_resolucion=ahora)
+    return total
+
+
+def resolver_avisos_de_hallazgo(*, content_type_id, object_id, codigo_regla, clave_extra=''):
+    """El hallazgo de Subsanación con esta clave ya no se detecta (o se marcó
+    Corregido): sus avisos activos se resuelven para TODOS los destinatarios a la vez
+    (15-12-2026). Lo llama el receptor de `hallazgo_revisado`
+    (`receptores.resolver_avisos_al_corregir`): así la campana y Advertencias dicen lo
+    mismo que Subsanación y los triángulos, también cuando el análisis diario o la
+    revisión al guardar cierran el hallazgo sin que nadie busque incidencias."""
+    ids = list(Notificacion.objects.filter(
+        estado=Notificacion.Estado.ACTIVA, content_type_id=content_type_id,
+        object_id=str(object_id), codigo_regla=codigo_regla, clave_extra=clave_extra or '',
+    ).values_list('pk', flat=True))
+    return _marcar_resueltas(ids)
 
 
 def avisar_hallazgos_en_caliente(instancia):
@@ -194,15 +223,14 @@ def avisar_hallazgos_en_caliente(instancia):
         if r.evaluable_en_caliente and r.modelo.lower() == etiqueta
     }
 
-    if destinatario is None:
+    if destinatario is None and resultados:
         # Comando de consola, script, migración de datos: no hay a quién notificar.
         # No es un error, así que no se lanza excepción; solo se registra para que
-        # quede constancia de que la evaluación ocurrió sin destinatario.
-        if resultados:
-            logger.info(
-                "Alertas de integridad detectadas en %s #%s sin usuario en contexto "
-                "(script o migración); no se notifica a nadie.", etiqueta, instancia.pk)
-        return
+        # quede constancia de que la evaluación ocurrió sin destinatario. Lo que se
+        # corrigió sí se resuelve abajo: no depende de quién guardó.
+        logger.info(
+            "Alertas de integridad detectadas en %s #%s sin usuario en contexto "
+            "(script o migración); no se notifica a nadie.", etiqueta, instancia.pk)
 
     claves_vigentes = set()
     # La ficha de quien causó baja no recibe alertas (ver `escaneo.notificar_resultados`).
@@ -213,12 +241,15 @@ def avisar_hallazgos_en_caliente(instancia):
         for detectado in detectados:
             claves_vigentes.add(
                 (tipo_ct.id, object_id, regla.codigo, detectado.clave_extra or ''))
-            _registrar_notificacion_de_hallazgo(
-                tipo_ct=tipo_ct, object_id=object_id, destinatario=destinatario,
-                regla=regla, hallazgo=detectado)
+            if destinatario is not None:
+                _registrar_notificacion_de_hallazgo(
+                    tipo_ct=tipo_ct, object_id=object_id, destinatario=destinatario,
+                    regla=regla, hallazgo=detectado)
 
+    # Lo que este guardado corrigió se resuelve para TODOS los destinatarios, no solo
+    # para quien guardó (15-12-2026): el problema dejó de existir para todos.
     _resolver_notificaciones_obsoletas(
-        destinatario=destinatario, codigos_relevantes=codigos_relevantes,
+        destinatario=None, codigos_relevantes=codigos_relevantes,
         claves_vigentes=claves_vigentes,
         alcance={'content_type': tipo_ct, 'object_id': object_id})
 

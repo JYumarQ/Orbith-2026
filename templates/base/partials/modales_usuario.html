@@ -467,9 +467,16 @@ las páginas autenticadas sin que cada vista tenga que inyectar nada.
   if (btnSeleccionar && inputAvatar) {
     btnSeleccionar.addEventListener('click', () => inputAvatar.click());
 
-    inputAvatar.addEventListener('change', function () {
-      const fichero = this.files && this.files[0];
+    inputAvatar.addEventListener('change', async function () {
+      let fichero = this.files && this.files[0];
       if (!fichero) return;
+
+      // Las grandes se achican antes de enviarlas (16-12-2026): Nginx rechaza más de 1 MB.
+      if (window.OrbithImagen) {
+        fichero = await window.OrbithImagen.achicar(fichero, 1200, 0.85);
+        const aviso = window.OrbithImagen.demasiadoGrande([fichero]);
+        if (aviso) { avisar('warning', 'Imagen demasiado grande', aviso); this.value = ''; return; }
+      }
 
       // Validación en cliente para no subir en balde; el servidor la repite.
       if (fichero.size > 2 * 1024 * 1024) {
@@ -489,7 +496,10 @@ las páginas autenticadas sin que cada vista tenga que inyectar nada.
         body: datos,
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
       })
-      .then(r => r.json().then(d => ({ ok: r.ok, d })))
+      .then(r => {
+        if (r.status === 413) return { ok: false, d: { mensaje: window.OrbithImagen ? window.OrbithImagen.MENSAJE_413 : 'La imagen es demasiado grande.' } };
+        return r.json().then(d => ({ ok: r.ok, d }));
+      })
       .then(({ ok, d }) => {
         if (!ok || !d.exito) { avisar('error', 'No se pudo guardar', d.mensaje); return; }
         // Cache-busting: si no, el navegador reutiliza la imagen antigua.
@@ -754,11 +764,13 @@ las páginas autenticadas sin que cada vista tenga que inyectar nada.
     if (btnAnadirImagen && inputImagenes) {
       btnAnadirImagen.addEventListener('click', () => inputImagenes.click());
 
-      inputImagenes.addEventListener('change', function () {
+      inputImagenes.addEventListener('change', async function () {
         const nuevos = Array.from(this.files || []);
         this.value = ''; // permite volver a elegir el mismo fichero más tarde
 
-        for (const fichero of nuevos) {
+        for (let fichero of nuevos) {
+          // Capturas grandes: a 2000 px y calidad alta, el texto se sigue leyendo (16-12-2026).
+          if (window.OrbithImagen) fichero = await window.OrbithImagen.achicar(fichero, 2000, 0.92);
           if (imagenesReporte.length >= MAX_IMAGENES_REPORTE) {
             avisar('warning', 'Límite alcanzado', `Solo se admiten hasta ${MAX_IMAGENES_REPORTE} imágenes.`);
             break;
@@ -802,6 +814,9 @@ las páginas autenticadas sin que cada vista tenga que inyectar nada.
 
     formReporte.addEventListener('submit', function (e) {
       e.preventDefault();
+      // Todo el reporte va en un solo envío, y Nginx corta a 1 MB (16-12-2026).
+      const aviso = window.OrbithImagen ? window.OrbithImagen.demasiadoGrande(imagenesReporte) : '';
+      if (aviso) { avisar('warning', 'Imágenes demasiado grandes', aviso); return; }
       const datos = new FormData(formReporte);
       datos.append('url_origen', window.location.pathname);
       imagenesReporte.forEach(fichero => datos.append('imagenes', fichero));
@@ -813,7 +828,10 @@ las páginas autenticadas sin que cada vista tenga que inyectar nada.
         method: 'POST', body: datos,
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
       })
-      .then(r => r.json().then(d => ({ ok: r.ok, d })))
+      .then(r => {
+        if (r.status === 413) return { ok: false, d: { mensaje: window.OrbithImagen ? window.OrbithImagen.MENSAJE_413 : 'Las imágenes son demasiado grandes.' } };
+        return r.json().then(d => ({ ok: r.ok, d }));
+      })
       .then(({ ok, d }) => {
         if (!ok || !d.exito) { avisar('warning', 'Revise el reporte', d.mensaje); return; }
         formReporte.classList.add('d-none');

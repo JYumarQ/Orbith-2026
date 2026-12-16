@@ -76,6 +76,7 @@ ETIQUETAS = {
     'causa_baja': 'Causa de la baja', 'fecha_documento': 'Fecha del documento',
     'a_mano': 'Escrito a mano', 'unidad_fk': 'Unidad de hoy a la que corresponde',
     'fecha_alta_entidad': 'F. Alta Ininterrumpida', 'tipo': 'Tipo de evento',
+    'renueva': 'Renueva el contrato',
 }
 
 SIN_DATO = '---'
@@ -91,6 +92,8 @@ CAMPOS_EDITABLES = {
     'cat_ocupacional', 'rol', 'unidad_id',
     # F. Alta Ininterrumpida de cada etapa (08-12-2026): va en el alta de la etapa.
     'fecha_alta_entidad',
+    # «Renueva el contrato» de un movimiento de nómina (15-12-2026): de ahí cuenta el vencimiento.
+    'renueva',
 }
 
 #: Texto libre del modo «a mano» -> dato del estado.
@@ -136,6 +139,9 @@ class Evento:
     # cerrada vive en su CBaja; la del contrato vigente, en el contrato.
     fecha_alta_entidad: date = None
     era_alta: bool = False          # era un alta y pasa a movimiento (alta anterior / baja quitada)
+    # El movimiento renueva el contrato determinado: el vencimiento cuenta desde su
+    # fecha (`TMovimiento.renueva_contrato`, 15-12-2026). Solo en movimientos.
+    renueva: bool = False
     quitada: bool = False           # baja quitada: su etapa se une con la siguiente
     borrado: bool = False
     nuevo: bool = False
@@ -248,7 +254,7 @@ def cargar(aspirante):
             # antiguos sin ella se leen como 0).
             duracion=(m.duracion_nueva if tipo == BAJA or es_indeterminado(m.tipo_contrato_nuevo)
                       else (m.duracion_nueva or 0)),
-            mov_pk=m.pk, a_mano=m.escrito_a_mano,
+            mov_pk=m.pk, a_mano=m.escrito_a_mano, renueva=bool(m.renueva_contrato),
             unidad_fk_id=m.unidad_nueva_fk_id,
             unidad_fk=m.unidad_nueva_fk.descripcion if m.unidad_nueva_fk_id else '')
         if tipo != BAJA:
@@ -479,6 +485,10 @@ def _aplicar_campos(evento, campos):
             raise ErrorDeBorrador('La causa de baja elegida no existe.')
         evento.causa_baja_id = causa.pk
         evento.causa_baja = marcar('causa_baja', causa.descripcion)
+    if 'renueva' in campos:
+        if evento.tipo != MOV:
+            raise ErrorDeBorrador('Solo un movimiento de nómina puede renovar el contrato.')
+        evento.renueva = marcar('renueva', campos['renueva'] in (True, 1, '1', 'true', 'True', 'si', 'sí'))
     if 'fecha_alta_entidad' in campos:
         if evento.tipo != ALTA:
             raise ErrorDeBorrador('La F. Alta Ininterrumpida se pone en el alta de cada etapa.')
@@ -567,6 +577,9 @@ def _aplicar_campos(evento, campos):
         if es_indeterminado(estado.get('tipo_contrato')):
             if evento.duracion is not None and not ('duracion' in campos and evento.duracion):
                 evento.duracion = marcar('duracion', None)
+            if evento.renueva:
+                # El Indeterminado no vence: no hay período que renovar (15-12-2026).
+                evento.renueva = marcar('renueva', False)
         elif evento.duracion is None:
             evento.duracion = marcar('duracion', 0)
     for clave in ('salario', 'otros'):
@@ -657,6 +670,9 @@ def aplicar(historico, cambios):
     """
     propuesto = copy.deepcopy(historico)
     nuevos = 0
+    # «Renueva el contrato» se aplica al FINAL (15-12-2026): un alta que pasa a
+    # movimiento (alta anterior, baja quitada) solo es movimiento tras su operación.
+    renovaciones = []
     for cambio in cambios:
         op = cambio.get('op')
         if op == 'fecha_contrato':
@@ -687,7 +703,10 @@ def aplicar(historico, cambios):
             evento = propuesto.evento(cambio.get('evento'))
             if evento.borrado:
                 raise ErrorDeBorrador('No se puede corregir %s: está marcado para borrar.' % evento.nombre)
-            _aplicar_campos(evento, cambio.get('campos') or {})
+            campos = dict(cambio.get('campos') or {})
+            if 'renueva' in campos:
+                renovaciones.append((evento.clave, {'renueva': campos.pop('renueva')}))
+            _aplicar_campos(evento, campos)
         elif op == 'borrar':
             propuesto.evento(cambio.get('evento')).borrado = True
         elif op == 'insertar':
@@ -717,6 +736,8 @@ def aplicar(historico, cambios):
             _quitar_baja(propuesto, cambio.get('evento'))
         else:
             raise ErrorDeBorrador('Operación desconocida: %s.' % op)
+    for clave, campos in renovaciones:
+        _aplicar_campos(propuesto.evento(clave), campos)
     propuesto.eventos.sort(key=lambda e: (e.fecha, {ALTA: 0, MOV: 1, BAJA: 2}[e.tipo]))
     return propuesto
 
@@ -779,6 +800,7 @@ def _alta_anterior(propuesto, clave, cambio):
     vieja.era_alta = True
     vieja.editado.add('tipo')
     vieja.fecha_alta_entidad = None
+    _renueva_donde_empezaba(vieja)
     propuesto.eventos.append(nueva)
 
 
@@ -813,6 +835,16 @@ def _quitar_baja(propuesto, clave):
     siguiente.era_alta = True
     siguiente.editado.add('tipo')
     siguiente.fecha_alta_entidad = None
+    _renueva_donde_empezaba(siguiente)
+
+
+def _renueva_donde_empezaba(evento):
+    """Un alta que pasa a movimiento era donde empezaba aquel contrato: si es
+    determinado, ese movimiento renueva (los días cuentan desde él, 15-12-2026)."""
+    renueva = bool(evento.duracion) and not es_indeterminado(evento.estado.get('tipo_contrato'))
+    if renueva != evento.renueva:
+        evento.renueva = renueva
+        evento.editado.add('renueva')
 
 
 # --------------------------------------------------------------------------
@@ -1359,7 +1391,8 @@ def guardar(aspirante, cambios, motivo, version=None, usuario=None):
                         observaciones=e.observaciones, duracion_nueva=e.duracion,
                         # Un movimiento insertado, o el Alta Inicial que faltaba (MOV-014).
                         tipo_movimiento=NOMBRE_TIPO[e.tipo], usuario=nombre_usuario,
-                        unidad_nueva_fk_id=e.unidad_fk_id, escrito_a_mano=e.a_mano)
+                        unidad_nueva_fk_id=e.unidad_fk_id, escrito_a_mano=e.a_mano,
+                        renueva_contrato=e.tipo == MOV and e.renueva)
                     # Una baja nueva (etapa antigua) deja «---» y 0, como todas las bajas.
                     _volcar_estado(mov, e.antes, e.estado or estado_vacio())
                     mov.save()
@@ -1397,6 +1430,7 @@ def guardar(aspirante, cambios, motivo, version=None, usuario=None):
                         mov.duracion_nueva = e.duracion
                         mov.unidad_nueva_fk_id = e.unidad_fk_id
                         mov.escrito_a_mano = e.a_mano
+                        mov.renueva_contrato = e.tipo == MOV and e.renueva
                     if 'tipo' in e.editado:
                         # Era un alta y pasa a movimiento (alta anterior o baja quitada).
                         mov.tipo_movimiento = NOMBRE_TIPO[e.tipo]

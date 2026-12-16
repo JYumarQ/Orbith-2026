@@ -71,6 +71,8 @@ def _eventos_json(historico, meses=None):
                 # Editor flexible (08-12-2026)
                 'fecha_alta_entidad': _iso(e.fecha_alta_entidad),
                 'era_alta': e.era_alta, 'quitada': e.quitada,
+                # «Renueva el contrato» del movimiento (15-12-2026).
+                'renueva': e.renueva,
                 'puede_quitar': (e.tipo == eh.BAJA and not e.borrado and not e.nuevo
                                  and getattr(siguiente.get(e.clave), 'tipo', None) == eh.ALTA),
             })

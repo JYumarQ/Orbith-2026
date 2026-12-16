@@ -110,7 +110,13 @@ def _solo_cambia_campos_libres(definicion, objeto, request):
     campos_libres = set(definicion.get('campos_libres', ()))
     if not campos_libres or objeto is None:
         return False
+    cambiados = _campos_cambiados(definicion, objeto, request)
+    return bool(cambiados) and cambiados.issubset(campos_libres)
 
+
+def _campos_cambiados(definicion, objeto, request):
+    """Campos persistidos que cambia el envío respecto al registro real, o None si el
+    envío no es válido (ver `_solo_cambia_campos_libres`)."""
     from solicitudes import serializacion
 
     form_kwargs = form_kwargs_de(definicion, request.user)
@@ -120,7 +126,7 @@ def _solo_cambia_campos_libres(definicion, objeto, request):
     formulario = serializacion.construir_formulario(
         definicion['form'], instancia=copia, datos=request.POST, form_kwargs=form_kwargs)
     if not formulario.is_valid():
-        return False
+        return None
 
     propuestos = serializacion.serializar(formulario)
     cambiados = serializacion.comparar(originales, propuestos)
@@ -132,8 +138,23 @@ def _solo_cambia_campos_libres(definicion, objeto, request):
     # tener un valor inicial real, aparecerían como «cambiados» en CUALQUIER envío
     # aunque nada de lo que se guarda haya cambiado, bloqueando el atajo siempre.
     campos_persistidos = set(getattr(definicion['form']._meta, 'fields', ()) or ())
-    cambiados &= campos_persistidos
-    return bool(cambiados) and cambiados.issubset(campos_libres)
+    return cambiados & campos_persistidos
+
+
+def _solo_cambian_los_anos(definicion, objeto, request):
+    """¿Un Moderador con el permiso especial «Ajustar años de servicio» solo cambia los
+    años anteriores (y, como mucho, campos libres)? Entonces se guarda directo, sin
+    solicitud (decisión del 15-12-2026). Si además cambia otros datos, todo va en la
+    solicitud y al aprobarla se aplican también los años
+    (`operaciones._ejecutar_contrato`)."""
+    if not definicion.get('anos_anteriores_directos') or objeto is None:
+        return False
+    from contratos.antiguedad import leer_cambio, puede_ajustar
+    accion, _, _ = leer_cambio(request.POST)
+    if not accion or not puede_ajustar(request.user):
+        return False
+    cambiados = _campos_cambiados(definicion, objeto, request)
+    return cambiados is not None and cambiados <= set(definicion.get('campos_libres', ()))
 
 
 def interceptar(vista, request, accion):
@@ -165,6 +186,10 @@ def interceptar(vista, request, accion):
     # petición (URL, PK, o el desplegable de unidad en una creación).
     if _fuera_de_alcance(request.user, definicion, objeto, request.POST):
         return HttpResponseForbidden('Fuera de su Unidad Organizativa asignada.')
+
+    if _solo_cambian_los_anos(definicion, objeto, request):
+        # Moderador con «Ajustar años de servicio»: se guarda directo (15-12-2026).
+        return None
 
     if _solo_cambia_campos_libres(definicion, objeto, request):
         # Nada que proponer: se deja seguir como si fuera un Administrador, y

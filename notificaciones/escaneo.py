@@ -20,6 +20,7 @@ notificaciones "colgadas" en ACTIVA para siempre.
 from collections import defaultdict
 
 from django.contrib.contenttypes.models import ContentType
+from django.db.models import Q
 
 from subsanacion.contexto import ContextoAnalisis
 from subsanacion.reglas import obtener_reglas
@@ -74,10 +75,15 @@ def _claves_vigentes_de(resultados):
 
 
 def notificar_resultados(resultados_creacion, destinatario, *, resultados_globales=None,
-                         codigos_relevantes=None):
+                         codigos_relevantes=None, alcance_de_todos=None, resolver=True):
     """Traduce `resultados_creacion` (ya filtrado por alcance) en `Notificacion` para
     `destinatario`, reutilizando el helper de `avisos.py`. Resuelve comparando contra
     `resultados_globales` (por defecto, los mismos `resultados_creacion`).
+
+    `alcance_de_todos` (15-12-2026): un `Q` con lo que esta búsqueda revisó entero
+    (`Q()` = toda la empresa). Dentro de él, lo que ya no se detecta se resuelve
+    también en las copias de los DEMÁS destinatarios, no solo en las de quien buscó.
+    `resolver=False` solo crea: el escaneo automático resuelve una sola vez al final.
 
     `codigos_relevantes` para la resolución se calcula sobre TODAS las reglas
     evaluables en caliente (`obtener_reglas()`), no sobre las que aparecen en
@@ -104,12 +110,18 @@ def notificar_resultados(resultados_creacion, destinatario, *, resultados_global
                 tipo_ct=tipo_ct, object_id=hallazgo.object_id,
                 destinatario=destinatario, regla=regla, hallazgo=hallazgo)
 
+    if not resolver:
+        return
     if codigos_relevantes is None:
         codigos_relevantes = {r.codigo for r in obtener_reglas() if r.evaluable_en_caliente}
     claves_vigentes = _claves_vigentes_de(resultados_globales)
     _resolver_notificaciones_obsoletas(
         destinatario=destinatario, codigos_relevantes=codigos_relevantes,
         claves_vigentes=claves_vigentes)
+    if alcance_de_todos is not None:
+        _resolver_notificaciones_obsoletas(
+            destinatario=None, codigos_relevantes=codigos_relevantes,
+            claves_vigentes=claves_vigentes, alcance=alcance_de_todos)
 
 
 def reglas_de_la_busqueda():
@@ -173,17 +185,35 @@ def escanear_para_usuario(usuario, modulo=None):
         usuario.unidades.values_list('pk', flat=True))
     if unidades is None:
         resultados_globales = evaluar_reglas_en_caliente(reglas)
+        alcance_de_todos = Q()   # el Administrador revisa toda la empresa
     else:
         # Moderador: las reglas solo recorren SUS contratos, fichas y cargos (24-10-2026),
         # no los ~2.000 de la empresa para luego descartar casi todo. Mismas reglas,
         # limitadas con `solo_registros` (ver `subsanacion.reglas.base`).
         from subsanacion.reglas.base import solo_registros
-        with solo_registros(_registros_de_unidades(unidades)):
+        registros = _registros_de_unidades(unidades)
+        with solo_registros(registros):
             resultados_globales = evaluar_reglas_en_caliente(reglas)
+        alcance_de_todos = _alcance_de_registros(registros)
     resultados_creacion = filtrar_por_unidades(resultados_globales, unidades)
     notificar_resultados(resultados_creacion, usuario, resultados_globales=resultados_globales,
-                         codigos_relevantes={r.codigo for r in reglas})
+                         codigos_relevantes={r.codigo for r in reglas},
+                         alcance_de_todos=alcance_de_todos)
     return sum(len(detectados) for _, detectados in resultados_creacion)
+
+
+def _alcance_de_registros(registros):
+    """`Q` con las notificaciones de esos registros (`_registros_de_unidades`): lo que
+    la búsqueda de un Moderador revisó entero. Fuera de él no puede dar nada por
+    corregido para los demás."""
+    from django.apps import apps
+
+    alcance = Q(pk__in=[])
+    for etiqueta, ids in registros.items():
+        if ids:
+            tipo = ContentType.objects.get_for_model(apps.get_model(etiqueta))
+            alcance |= Q(content_type=tipo, object_id__in=[str(i) for i in ids])
+    return alcance
 
 
 def escanear_globalmente_y_notificar_por_unidad():
@@ -196,8 +226,6 @@ def escanear_globalmente_y_notificar_por_unidad():
     Devuelve `{'notificados': N, 'sin_unidad': M}`.
     """
     from usuarios.models import CustomUser
-
-    from .models import Notificacion
 
     resultados_globales = evaluar_reglas_en_caliente()
 
@@ -219,33 +247,23 @@ def escanear_globalmente_y_notificar_por_unidad():
         for admin in CustomUser.objects.filter(es_admin=True, is_active=True):
             hallazgos_por_destinatario[admin].extend(sin_unidad)
 
-    # Además de quienes tienen hallazgos en ESTA pasada, hay que volver a evaluar a
-    # cualquier destinatario que hoy tenga una notificación ACTIVA de una regla
-    # evaluable en caliente: si su unidad dejó de tener hallazgos por completo (se
-    # corrigieron todos), ese destinatario no aparece en `hallazgos_por_destinatario`
-    # y sin este añadido nunca volvería a pasar por `notificar_resultados()` — sus
-    # notificaciones quedarían `ACTIVA` para siempre en vez de resolverse, salvo que
-    # alguien vuelva a guardar el registro individualmente (que sí resuelve en
-    # caliente). `notificar_resultados()` ya calcula `codigos_relevantes`/
-    # `claves_vigentes` de forma global (no a partir de `resultados_creacion`), así que
-    # llamarla con una lista vacía para estos destinatarios basta para resolver.
-    codigos_relevantes = {r.codigo for r in obtener_reglas() if r.evaluable_en_caliente}
-    destinatarios_con_activas = CustomUser.objects.filter(
-        notificaciones_personales__tipo=Notificacion.Tipo.ALERTA,
-        notificaciones_personales__estado=Notificacion.Estado.ACTIVA,
-        notificaciones_personales__codigo_regla__in=codigos_relevantes,
-    ).distinct()
-
     notificados = 0
-    destinatarios_a_procesar = set(hallazgos_por_destinatario) | set(destinatarios_con_activas)
-    for destinatario in destinatarios_a_procesar:
-        pares = hallazgos_por_destinatario.get(destinatario, [])
+    for destinatario, pares in hallazgos_por_destinatario.items():
         agrupado = defaultdict(list)
         for regla, hallazgo in pares:
             agrupado[regla].append(hallazgo)
         resultados_creacion = list(agrupado.items())
         notificar_resultados(
-            resultados_creacion, destinatario, resultados_globales=resultados_globales)
+            resultados_creacion, destinatario, resultados_globales=resultados_globales,
+            resolver=False)
         notificados += sum(len(detectados) for _, detectados in resultados_creacion)
+
+    # Lo que ya no se detecta se resuelve UNA vez y para TODOS los destinatarios
+    # (15-12-2026): este escaneo recorre toda la empresa. Antes se repetía por cada
+    # destinatario con avisos activos, y cada pasada solo cerraba los suyos.
+    codigos_relevantes = {r.codigo for r in obtener_reglas() if r.evaluable_en_caliente}
+    _resolver_notificaciones_obsoletas(
+        destinatario=None, codigos_relevantes=codigos_relevantes,
+        claves_vigentes=_claves_vigentes_de(resultados_globales))
 
     return {'notificados': notificados, 'sin_unidad': len(sin_unidad)}

@@ -29,11 +29,14 @@
        data-historico="{% if a %}{{ a.anteriores.historico|stringformat:'.2f' }}{% else %}0.00{% endif %}"
        data-a-mano="{% if a and a.anteriores.a_mano %}1{% else %}0{% endif %}"
        data-motivo="{% if a %}{{ a.anteriores.motivo }}{% endif %}"
+       data-directo="{{ guarda_directo|yesno:'1,0' }}"
+       data-url-pedir="{{ url_pedir|default:'' }}"
        title="Años de servicio como el Excel de RRHH: los anteriores más los de desde la F. Alta Ininterrumpida.{% if puede_ajustar %} Doble clic para escribir los años anteriores.{% endif %}">
 
-<div id="linea_antiguedad" hx-swap-oob="true" class="col-12 small text-muted" style="margin-top: -.35rem;">
+{# «Años de servicio» y algo más separada de las casillas: lo pidió RRHH (15-12-2026). #}
+<div id="linea_antiguedad" hx-swap-oob="true" class="col-12 small text-muted mt-1">
   {% if a %}
-    Antigüedad: <strong>{{ a.total|stringformat:'.2f' }} años</strong>
+    Años de servicio: <strong>{{ a.total|stringformat:'.2f' }} años</strong>
     = {{ a.anteriores.valor|stringformat:'.2f' }} anteriores
     ({% if a.anteriores.a_mano %}escritos a mano{% if a.anteriores.por %} por {{ a.anteriores.por }}{% endif %}{% if a.anteriores.el %} el {{ a.anteriores.el|date:'d/m/Y' }}{% endif %}{% if a.anteriores.sumado_despues %}, más {{ a.anteriores.sumado_despues|stringformat:'.2f' }} de etapas posteriores{% endif %}{% if a.anteriores.motivo %}: «{{ a.anteriores.motivo }}»{% endif %}{% else %}los calcula Orbith con el histórico{% endif %})
     + {{ a.actual|stringformat:'.2f' }} desde la F. Alta Ininterrumpida

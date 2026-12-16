@@ -43,8 +43,10 @@ def _cargos_de(unidad):
 
 
 def _contratos_de(unidad):
-    # La «Fecha Cargo Actual» de cada contrato en la misma consulta (08-12-2026).
-    return (CAlta.con_fecha_cargo_actual(CAlta.objects)
+    # La «Fecha Cargo Actual» y el inicio del período de cada contrato en la misma
+    # consulta (08-12-2026 y 15-12-2026).
+    from contratos.models import con_inicio_del_periodo
+    return (con_inicio_del_periodo(CAlta.con_fecha_cargo_actual(CAlta.objects))
             .filter(cargo__departamento__unidad_organizativa=unidad)
             .select_related('aspirante', 'aspirante__especialidad',
                             'cargo', 'cargo__departamento',
@@ -135,6 +137,7 @@ def _fila_de_contrato(cierre, contrato, cierre_cargo):
         mision_importe=contrato.mision_importe,
         fecha_alta=contrato.fecha_alta,
         fecha_cargo_actual=contrato.fecha_cargo_actual,
+        inicio_periodo=contrato.inicio_periodo,
         duracion=contrato.duracion,
         salario=contrato.salario_actual,
 

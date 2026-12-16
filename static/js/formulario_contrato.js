@@ -711,18 +711,62 @@
         if (campo) campo.value = valor;
     }
 
+    // El contrato se edita dentro de una ventana (modal) de Bootstrap, y Bootstrap
+    // «atrapa» el cursor: si sale de la ventana, lo devuelve a su primera casilla.
+    // Estas ventanitas se pintan FUERA del modal, así que no se podía escribir en
+    // ellas, y Escape llegaba al modal y lo cerraba (fallo de la 3.11.0, 15-12-2026).
+    // Se corta el aviso «el cursor ha cambiado» antes de que llegue a Bootstrap.
+    function soltarFoco() {
+        const contenedor = Swal.getContainer();
+        if (contenedor) {
+            contenedor.addEventListener('focusin', function (e) { e.stopPropagation(); });
+        }
+    }
+
+    // Moderador SIN el permiso (15-12-2026): escribe los años y el motivo y se abre, en
+    // otra pestaña para no perder el contrato, una solicitud personalizada ya escrita.
+    function pedirAlAdministrador(d) {
+        Swal.fire({
+            title: 'Años de servicio anteriores',
+            html: '<p class="text-start small mb-2">Los años anteriores de un contrato ya creado solo los cambia el ' +
+                  '<strong>Administrador</strong> (o quien tenga el permiso especial «Ajustar años de servicio»). ' +
+                  'Escriba cuántos son y se le preparará la solicitud.</p>' +
+                  '<input id="swalPedirAnnos" type="text" inputmode="decimal" maxlength="5" class="swal2-input" placeholder="Años, p. ej. 4.56">' +
+                  '<input id="swalPedirMotivo" type="text" maxlength="255" class="swal2-input" placeholder="Motivo: p. ej. expediente laboral">',
+            showCancelButton: true, cancelButtonText: 'Cancelar',
+            confirmButtonText: '<i class="fas fa-paper-plane me-1"></i> Pedírselo al Administrador',
+            confirmButtonColor: '#696cff', focusConfirm: false, willOpen: soltarFoco,
+            didOpen: function () { document.getElementById('swalPedirAnnos').focus(); },
+            preConfirm: function () {
+                const v = leer(document.getElementById('swalPedirAnnos').value);
+                if (isNaN(v) || v > 80) {
+                    Swal.showValidationMessage('Escriba un número de 0 a 80, con 2 decimales como mucho.');
+                    return false;
+                }
+                return { valor: v.toFixed(2), motivo: document.getElementById('swalPedirMotivo').value.trim() };
+            }
+        }).then(function (r) {
+            if (!r.isConfirmed) return;
+            const texto = 'Pido poner ' + r.value.valor + ' años de servicio anteriores a la F. Alta Ininterrumpida ' +
+                'de este trabajador.' + (r.value.motivo ? ' Motivo: ' + r.value.motivo + '.' : '');
+            window.open(d.urlPedir + '&asunto=' + encodeURIComponent('Años de servicio anteriores') +
+                        '&descripcion=' + encodeURIComponent(texto), '_blank');
+        });
+    }
+
     document.addEventListener('dblclick', function (evento) {
         const caja = evento.target && evento.target.closest ? evento.target.closest('#id_annos_servicio') : null;
         if (!caja || typeof Swal === 'undefined') return;
         const d = caja.dataset;
         const fecha = document.getElementById('id_fecha_alta_entidad');
         if (!fecha || !fecha.value) {
-            Swal.fire({ icon: 'info', title: 'Años de servicio',
+            Swal.fire({ icon: 'info', title: 'Años de servicio', willOpen: soltarFoco,
                         text: 'Escriba primero la F. Alta Ininterrumpida.' });
             return;
         }
         if (d.puede !== '1') {
-            Swal.fire({ icon: 'info', title: 'Años de servicio anteriores',
+            if (d.urlPedir) { pedirAlAdministrador(d); return; }
+            Swal.fire({ icon: 'info', title: 'Años de servicio anteriores', willOpen: soltarFoco,
                 html: 'Los años anteriores de un contrato ya creado solo los cambia el <strong>Administrador</strong> ' +
                       'o quien tenga el permiso especial <strong>«Ajustar años de servicio»</strong>. ' +
                       'Si hay un error, envíe una solicitud personalizada.' });
@@ -735,8 +779,12 @@
         const puedeVolver = d.guardadoAMano === '1' || d.pendiente === '1';
         Swal.fire({
             title: 'Años de servicio anteriores',
-            html: '<p class="text-start small mb-2">Años trabajados en la Unión Eléctrica <strong>antes</strong> de la ' +
-                  'F. Alta Ininterrumpida, como en el Excel de RRHH (por ejemplo 4.56). Orbith suma solo lo de después.</p>' +
+            // Texto de RRHH (Armides, 15-12-2026).
+            html: '<p class="text-start small mb-2">Años trabajados en el sector <strong>antes</strong> de la ' +
+                  'F. Alta Ininterrumpida (por ejemplo 4.56). Orbith suma automáticamente estos años a los ' +
+                  'ininterrumpidos en la entidad.</p>' +
+                  (d.directo === '1' ? '<p class="text-start small text-primary mb-2">Con su permiso especial, si solo ' +
+                      'cambia los años, se guardan al guardar el contrato, sin pasar por el Administrador.</p>' : '') +
                   '<p class="text-start small text-muted mb-1">Ahora: ' + esc(anteriores) + ' (' + esc(fuente) + ').</p>' +
                   '<input id="swalAnteriores" type="text" inputmode="decimal" maxlength="5" class="swal2-input mt-2" value="' + esc(anteriores) + '">' +
                   '<input id="swalMotivo" type="text" maxlength="255" class="swal2-input" ' +
@@ -749,6 +797,7 @@
             confirmButtonText: 'Usar estos años',
             confirmButtonColor: '#696cff',
             focusConfirm: false,
+            willOpen: soltarFoco,
             didOpen: function () {
                 const entrada = document.getElementById('swalAnteriores');
                 const pintar = function () {

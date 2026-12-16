@@ -1264,11 +1264,11 @@ class ContratoDeterminadoVencido(ReglaContratos):
                  .iterator(chunk_size=TAMANO_LOTE))
 
         for fila in filas:
-            # La duración cuenta desde el último movimiento del contrato: renovar es un
-            # movimiento de nómina con los días nuevos (decisión de RRHH del 18-11-2026).
-            # Antes contaba desde la fecha de alta y daba por vencidos contratos
-            # ya renovados (16 de 28 en la empresa). Mismo criterio que
-            # `CAlta.inicio_periodo`.
+            # La duración cuenta desde el último movimiento que RENOVÓ el contrato
+            # («Se mantiene / Se renueva», 15-12-2026). Del 18-11 al 15-12 contaba
+            # desde el último movimiento, fuera cual fuera; antes, desde la fecha de
+            # alta, y daba por vencidos contratos ya renovados (16 de 28 en la
+            # empresa). Mismo criterio que `CAlta.inicio_periodo`.
             inicio = max(f for f in (fila['fecha_alta'], fila.get('ultimo_movimiento')) if f)
             vence = _vencimiento_de(inicio, fila.get('duracion'))
             # Crítica desde el mismo día del vencimiento (antes de vencer avisa el
@@ -1285,7 +1285,7 @@ class ContratoDeterminadoVencido(ReglaContratos):
                 detalle=(
                     f'El contrato es de {fila["duracion"]} días desde el '
                     f'{inicio:%d/%m/%Y}'
-                    f'{" (su último movimiento)" if inicio != fila["fecha_alta"] else ""}, así que '
+                    f'{" (su última renovación)" if inicio != fila["fecha_alta"] else ""}, así que '
                     f'{"vence hoy" if vence == hoy else f"venció el {vence:%d/%m/%Y}"}, '
                     f'y el trabajador sigue activo.'),
                 # `dias` NO entra en `datos`: cambia cada día que pasa y movería la
@@ -1565,21 +1565,24 @@ class CambioDeAnnosDeServicioSinMovimiento(ReglaContratos):
 
     def ejecutar(self, contexto):
         from contratos.annos_servicio import avisos_desde, cambios_de_importe
-        from contratos.models import con_inicio_del_periodo
+        from contratos.models import CAlta
         from prenomina.models import NEscalaAnnosServicio
 
         hoy = date.today()
         desde = avisos_desde()
         escala = NEscalaAnnosServicio.como_diccionario()
         # Los años salen de la fecha de antigüedad (08-12-2026): la F. Alta
-        # Ininterrumpida menos los años anteriores.
-        filas = (con_inicio_del_periodo(self.base_queryset())
+        # Ininterrumpida menos los años anteriores. El movimiento que lo cierra es
+        # CUALQUIERA con esa fecha efectiva o posterior (no hace falta que renueve el
+        # contrato, 15-12-2026): por eso la fecha del último movimiento, no el inicio
+        # del período.
+        filas = (CAlta.con_fecha_ultimo_movimiento(self.base_queryset())
                  .filter(aspirante__estado='ACTIVO')
                  .filter(Q(fecha_antiguedad__isnull=False) | Q(ajuste_antiguedad__isnull=False))
-                 .values(*self.COLUMNAS_BASE, 'fecha_antiguedad', 'ajuste_antiguedad', 'ultimo_movimiento')
+                 .values(*self.COLUMNAS_BASE, 'fecha_antiguedad', 'ajuste_antiguedad', 'fecha_ultimo_movimiento')
                  .iterator(chunk_size=TAMANO_LOTE))
         for fila in filas:
-            ultimo = fila.get('ultimo_movimiento')
+            ultimo = fila.get('fecha_ultimo_movimiento')
             pendientes = [c for c in cambios_de_importe(fila['fecha_antiguedad'], desde, hoy, escala)
                           if not (ultimo and ultimo >= c[0])]
             ajuste = self._ajuste_pendiente(fila.get('ajuste_antiguedad'), ultimo, escala)

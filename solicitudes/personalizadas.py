@@ -134,6 +134,9 @@ def crear_personalizada(request):
             inicial['contrato'] = contrato
         if request.GET.get('asunto'):
             inicial['asunto'] = request.GET['asunto'][:150]
+        # Ya escrita (15-12-2026): p. ej. «Pedírselo al Administrador» de los años de servicio.
+        if request.GET.get('descripcion'):
+            inicial['descripcion'] = request.GET['descripcion'][:2000]
         formulario = SolicitudPersonalizadaForm(initial=inicial, usuario=request.user)
 
     return render(request, 'pages/solicitudes/add_personalizada.html', {'form': formulario})

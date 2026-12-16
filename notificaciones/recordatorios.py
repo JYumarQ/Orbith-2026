@@ -34,7 +34,7 @@ from django.contrib.contenttypes.models import ContentType
 
 from contratos.models import CAlta, con_inicio_del_periodo
 
-from .avisos import _registrar_recordatorio, _resolver_notificaciones_obsoletas
+from .avisos import _resolver_notificaciones_obsoletas
 from .destinatarios import destinatarios_de_unidad
 from .models import Notificacion
 
@@ -77,7 +77,8 @@ def detectar_contratos_por_vencer(queryset=None):
     contratos = queryset if queryset is not None else (
         CAlta.objects.filter(aspirante__estado='ACTIVO')
         .select_related('aspirante', 'tipo', 'cargo__departamento__unidad_organizativa'))
-    # El vencimiento cuenta desde el último movimiento (renovación, 18-11-2026).
+    # El vencimiento cuenta desde el último movimiento que renovó el contrato
+    # («Se mantiene / Se renueva», 15-12-2026; antes, desde el último, 18-11-2026).
     contratos = con_inicio_del_periodo(contratos)
     for contrato in contratos:
         if contrato.tipo and 'INDETERMINADO' in (contrato.tipo.descripcion or '').upper():
@@ -170,13 +171,16 @@ def detectar_proximo_aniversario_antiguedad(queryset=None):
     contratos = queryset if queryset is not None else (
         CAlta.objects.filter(aspirante__estado='ACTIVO')
         .select_related('aspirante', 'cargo__departamento__unidad_organizativa'))
-    contratos = con_inicio_del_periodo(contratos)
+    # Cualquier movimiento cierra el aviso, también uno que no renueva el contrato (el
+    # de años de servicio no lo renueva): por eso no se usa el inicio del período
+    # (`con_inicio_del_periodo`, que desde el 15-12-2026 solo cuenta renovaciones).
+    contratos = CAlta.con_fecha_ultimo_movimiento(contratos)
     hoy = date.today()
     desde = avisos_desde()
     hasta = hoy + timedelta(days=HORIZONTE_ANTIGUEDAD_DIAS)
     escala = NEscalaAnnosServicio.como_diccionario()
     for contrato in contratos:
-        ultimo = contrato.ultimo_movimiento
+        ultimo = contrato.fecha_ultimo_movimiento
         for dia, annos, antes, despues in cambios_de_importe(
                 contrato.fecha_para_antiguedad, desde, hasta, escala):
             if ultimo and ultimo >= dia:
@@ -211,12 +215,15 @@ def generar_recordatorios():
     """Corre los detectores, reparte cada recordatorio a los destinatarios de la
     unidad correspondiente (moderador(es) + administradores, vía
     `destinatarios_de_unidad()`; sin unidad -> todos los administradores activos,
-    mismo criterio que `notificaciones/escaneo.py`) y resuelve los que ya no aplican.
+    mismo criterio que `notificaciones/escaneo.py`) y resuelve los que ya no aplican,
+    para TODOS los destinatarios (también los que ya no lo son de esa unidad).
 
-    La resolución se comprueba contra CUALQUIER destinatario que tenga hoy una fila
-    ACTIVA de ese código (no solo los notificados en esta misma pasada): así, si un
-    recordatorio deja de detectarse para todo el mundo, se resuelve igual aunque su
-    antiguo destinatario ya no sea moderador de la unidad que lo originó.
+    En bloque (15-12-2026, versión 3.11.1): antes escribía fila a fila —una consulta
+    para buscar y otra para guardar por cada recordatorio y destinatario, unas 9 000
+    con los datos de la empresa— y en el servidor pasaba del límite de 30 s: el botón
+    «Actualizar recordatorios» acababa en «No se pudo actualizar los recordatorios».
+    Ahora carga lo que hay de una vez y solo escribe lo que cambia. Un recordatorio
+    descartado («no molestar») no se reabre, igual que antes.
 
     Devuelve `{'generados': N, 'sin_unidad': M}`.
     """
@@ -224,43 +231,85 @@ def generar_recordatorios():
 
     generados = 0
     sin_unidad = 0
+    por_unidad = {}
+    administradores = None
 
     for modelo, codigo, detector in DETECTORES:
         tipo_ct = ContentType.objects.get_for_model(modelo)
         detectados = list(detector())
-
+        existentes = {
+            (n.object_id, n.destinatario_id, n.clave_extra or ''): n
+            for n in Notificacion.objects.filter(content_type=tipo_ct, codigo_regla=codigo)
+        }
+        crear, cambiar = [], {}
         claves_vigentes = set()
-        destinatarios_notificados = set()
 
         for detectado in detectados:
+            clave_extra = detectado.clave_extra or ''
             if detectado.unidad_organizativa_id is not None:
-                destinatarios = list(destinatarios_de_unidad(detectado.unidad_organizativa_id))
+                unidad = detectado.unidad_organizativa_id
+                if unidad not in por_unidad:
+                    por_unidad[unidad] = list(destinatarios_de_unidad(unidad))
+                destinatarios = por_unidad[unidad]
             else:
-                destinatarios = list(CustomUser.objects.filter(es_admin=True, is_active=True))
+                if administradores is None:
+                    administradores = list(CustomUser.objects.filter(es_admin=True, is_active=True))
+                destinatarios = administradores
                 sin_unidad += 1
 
+            valores = {
+                'titulo': detectado.titulo, 'mensaje': detectado.mensaje,
+                'tipo': Notificacion.Tipo.RECORDATORIO, 'origen': Notificacion.Origen.SISTEMA,
+                'estado': Notificacion.Estado.ACTIVA, 'fecha_resolucion': None,
+                'fecha_objetivo': detectado.fecha_objetivo,
+                'unidad_id': detectado.unidad_organizativa_id,
+            }
             for destinatario in destinatarios:
-                _registrar_recordatorio(
-                    tipo_ct=tipo_ct, object_id=detectado.object_id, destinatario=destinatario,
-                    codigo=codigo, clave_extra=detectado.clave_extra,
-                    titulo=detectado.titulo, mensaje=detectado.mensaje,
-                    fecha_objetivo=detectado.fecha_objetivo,
-                    unidad_id=detectado.unidad_organizativa_id)
-                destinatarios_notificados.add(destinatario)
                 generados += 1
+                clave = (detectado.object_id, destinatario.pk, clave_extra)
+                existente = existentes.get(clave)
+                if existente is None:
+                    nueva = Notificacion(content_type=tipo_ct, object_id=detectado.object_id,
+                                         destinatario=destinatario, codigo_regla=codigo,
+                                         clave_extra=clave_extra, **valores)
+                    crear.append(nueva)
+                    existentes[clave] = nueva
+                elif existente.pk is None or existente.estado == Notificacion.Estado.DESCARTADA:
+                    continue
+                elif any(getattr(existente, campo) != valor for campo, valor in valores.items()):
+                    for campo, valor in valores.items():
+                        setattr(existente, campo, valor)
+                    cambiar[existente.pk] = existente
+            claves_vigentes.add((tipo_ct.id, detectado.object_id, codigo, clave_extra))
 
-            claves_vigentes.add(
-                (tipo_ct.id, detectado.object_id, codigo, detectado.clave_extra))
-
-        destinatarios_con_activas = CustomUser.objects.filter(
-            notificaciones_personales__tipo=Notificacion.Tipo.RECORDATORIO,
-            notificaciones_personales__estado=Notificacion.Estado.ACTIVA,
-            notificaciones_personales__codigo_regla=codigo,
-        ).distinct()
-
-        for destinatario in set(destinatarios_con_activas) | destinatarios_notificados:
-            _resolver_notificaciones_obsoletas(
-                destinatario=destinatario, codigos_relevantes={codigo},
-                claves_vigentes=claves_vigentes)
+        # `ignore_conflicts`: si otro proceso creó la misma a la vez, gana la suya.
+        Notificacion.objects.bulk_create(crear, batch_size=500, ignore_conflicts=True)
+        Notificacion.objects.bulk_update(list(cambiar.values()), [
+            'titulo', 'mensaje', 'tipo', 'origen', 'estado', 'fecha_resolucion',
+            'fecha_objetivo', 'unidad_id'], batch_size=500)
+        _resolver_notificaciones_obsoletas(
+            destinatario=None, codigos_relevantes={codigo}, claves_vigentes=claves_vigentes)
 
     return {'generados': generados, 'sin_unidad': sin_unidad}
+
+
+def recordatorios_si_toca():
+    """Recalcula los recordatorios la primera vez de cada día que alguien abre Orbith
+    (la llama el contador de la campana, como la limpieza y el barrido de Cierres;
+    decisión del 15-12-2026). Antes solo se recalculaban con el botón y, sin él, los
+    avisos se quedaban viejos. Nunca rompe la petición que la dispara."""
+    import logging
+
+    from django.core.cache import cache
+    from django.db import transaction
+    from django.utils import timezone
+
+    if not cache.add(f'notificaciones-recordatorios-{timezone.localdate().isoformat()}', True, 60 * 60 * 26):
+        return None
+    try:
+        with transaction.atomic():
+            return generar_recordatorios()
+    except Exception:                                   # noqa: BLE001
+        logging.getLogger(__name__).exception('No se pudieron recalcular los recordatorios del día')
+        cache.delete(f'notificaciones-recordatorios-{timezone.localdate().isoformat()}')
+        return None

@@ -485,7 +485,24 @@
               const defaultState = document.getElementById('logo-default-state');
               
               if(logoInput) {
-                  logoInput.addEventListener('change', function(e) {
+                  logoInput.addEventListener('change', async function(e) {
+                      // Un logo grande se achica antes de guardarlo (16-12-2026): Nginx, en el
+                      // servidor, rechaza envíos de más de 1 MB. Se cambia el fichero elegido.
+                      if (window.OrbithImagen && e.target.files && e.target.files[0]) {
+                          const original = e.target.files[0];
+                          const nuevo = await window.OrbithImagen.achicar(original, 1200, 0.9);
+                          if (nuevo !== original && window.DataTransfer) {
+                              const lista = new DataTransfer();
+                              lista.items.add(nuevo);
+                              logoInput.files = lista.files;
+                          }
+                          const aviso = window.OrbithImagen.demasiadoGrande([logoInput.files[0]]);
+                          if (aviso) {
+                              logoInput.value = '';
+                              if (window.Swal) Swal.fire({ icon: 'warning', title: 'Logo demasiado grande', text: aviso });
+                              return;
+                          }
+                      }
                       // Verificamos si el usuario realmente seleccionó un archivo
                       if (e.target.files && e.target.files[0]) {
                           const reader = new FileReader();

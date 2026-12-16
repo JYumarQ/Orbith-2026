@@ -78,10 +78,47 @@ def borrar_advertencias_informativas():
     return borradas
 
 
+def resolver_avisos_ya_corregidos():
+    """Resuelve, para todos los destinatarios, las advertencias activas cuyo hallazgo
+    de Subsanación ya está cerrado (15-12-2026). Hay un solo hallazgo por clave
+    (`subs_hallazgo_clave_natural`): si reaparece, esa misma fila vuelve a vigente.
+    Las que no tienen hallazgo (resúmenes de críticas, cierres desactualizados…) no
+    se tocan. Tampoco las de reglas que se evalúan al guardar: su hallazgo solo se
+    cierra en ese momento y no se reabre hasta el análisis completo, así que puede
+    estar cerrado con el problema de vuelta; esos avisos ya los ponen al día el
+    guardado y la búsqueda de incidencias (revisión de la 3.11.1).
+
+    Desde la 3.11.1 se cierran en el momento (`receptores.resolver_avisos_al_corregir`);
+    esto pone al día lo que quedó de antes —en la copia de la empresa del 14-12 eran
+    4957 de 6052 advertencias activas, ya corregidas— y recoge lo que pudiera
+    escaparse."""
+    from django.db.models import Exists, OuterRef
+
+    from subsanacion.models import Hallazgo
+    from subsanacion.reglas import obtener_reglas
+
+    from .avisos import _marcar_resueltas
+
+    misma_clave = {
+        'codigo_regla': OuterRef('codigo_regla'), 'content_type': OuterRef('content_type'),
+        'object_id': OuterRef('object_id'), 'clave_extra': OuterRef('clave_extra'),
+    }
+    ids = list(
+        Notificacion.objects
+        .filter(tipo=Notificacion.Tipo.ALERTA, estado=Notificacion.Estado.ACTIVA)
+        .exclude(codigo_regla='')
+        .exclude(codigo_regla__in=[r.codigo for r in obtener_reglas(solo_activas=False)
+                                   if r.evaluable_en_caliente])
+        .filter(Exists(Hallazgo.objects.filter(vigente=False, **misma_clave)))
+        .values_list('pk', flat=True))
+    return _marcar_resueltas(ids)
+
+
 def limpieza_diaria():
     """Todo lo que se limpia una vez al día."""
     resumen = purgar_notificaciones_antiguas()
     resumen['informativas'] = borrar_advertencias_informativas()
+    resumen['ya_corregidas'] = resolver_avisos_ya_corregidos()
     return resumen
 
 

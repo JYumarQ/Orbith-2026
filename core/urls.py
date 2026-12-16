@@ -76,7 +76,17 @@ urlpatterns = [
 
 ]
 
-# CONFIGURACIÓN PARA ARCHIVOS ESTÁTICOS Y MULTIMEDIA EN DESARROLLO
+# Ficheros subidos (fotos de perfil, logo, «Reportar problema»): los entrega Orbith,
+# con DEBUG o sin él, solo a quien ha iniciado sesión (16-12-2026, ver core/vistas_media.py).
+# Antes solo se entregaban con DEBUG=True y en el servidor dejaron de verse.
+from django.urls import re_path  # noqa: E402
+
+from core.vistas_media import servir_media  # noqa: E402
+
+urlpatterns += [
+    re_path(r'^%s(?P<ruta>.+)$' % settings.MEDIA_URL.lstrip('/'), servir_media, name='servir_media'),
+]
+
+# ESTÁTICOS EN DESARROLLO (en el servidor los entrega WhiteNoise)
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

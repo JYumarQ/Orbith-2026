@@ -133,8 +133,9 @@ class FilaContrato:
     # Para abrir el histórico del trabajador desde un informe (la cifra que se
     # pulsa enseña quiénes son). En un cierre es el id que tenía al cerrar.
     aspirante_id: object = None
-    # Desde cuándo cuenta la duración: el último movimiento del contrato (renovación,
-    # 18-11-2026). En un cierre no se sabe: cuenta desde la fecha de alta.
+    # Desde cuándo cuenta la duración: el último movimiento que renovó el contrato
+    # (15-12-2026). En un cierre, el que guardó su foto; las fotos sin ese dato
+    # cuentan desde la fecha de alta.
     inicio_periodo: object = None
 
     @property
@@ -144,7 +145,7 @@ class FilaContrato:
     @property
     def fecha_vencimiento(self):
         """Réplica de `CAlta.fecha_vencimiento`, que la plantilla de Motivos usa: la
-        duración cuenta desde `inicio_periodo` (el último movimiento, 18-11-2026)."""
+        duración cuenta desde `inicio_periodo` (el último movimiento que renovó, 15-12-2026)."""
         inicio = self.inicio_periodo or self.fecha_alta
         if not inicio or self.duracion is None:
             return None
@@ -559,8 +560,12 @@ def fuente_de_cierre(periodo, unidades_ids=None):
             fecha_alta=fila.fecha_alta,
             duracion=fila.duracion,
             salario=fila.salario,
+            # El vencimiento de un mes cerrado cuenta desde el inicio del período que
+            # guardó la foto (15-12-2026); antes, siempre desde la fecha de alta.
+            inicio_periodo=fila.inicio_periodo,
             dias_restantes=_dias_restantes(
-                fila.fecha_alta, fila.duracion, fecha_de_cierre.get(fila.cierre_id)),
+                fila.inicio_periodo or fila.fecha_alta, fila.duracion,
+                fecha_de_cierre.get(fila.cierre_id)),
             en_plantilla=datos_por_cargo.get(fila.cierre_cargo_id, SIN_CARGO)[1],
         )
         for fila in CierreContrato.objects.filter(cierre_id__in=ids)

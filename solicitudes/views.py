@@ -198,12 +198,18 @@ def _filas_de_comparacion(solicitud, usuario, formulario=None):
 
     filas = []
     for nombre, campo in referencia.fields.items():
+        # Campos ocultos (los años de servicio anteriores del contrato, 15-12-2026): viajan
+        # escondidos en el formulario (`comparacion.html`, `form.hidden_fields`) y solo se
+        # enseñan, como texto, si la propuesta los cambia.
+        oculto = campo.widget.is_hidden
+        if oculto and nombre not in cambiados:
+            continue
         filas.append({
             'nombre': nombre,
             'etiqueta': campo.label or nombre.replace('_', ' ').capitalize(),
             'original': originales.get(nombre, serializacion.VACIO),
             'propuesto_texto': propuestos_texto.get(nombre, serializacion.VACIO),
-            'campo': None if (es_eliminacion or nombre in campos_calculados) else referencia[nombre],
+            'campo': None if (es_eliminacion or oculto or nombre in campos_calculados) else referencia[nombre],
             'cambiado': nombre in cambiados,
         })
     return filas, (None if es_eliminacion else formulario)

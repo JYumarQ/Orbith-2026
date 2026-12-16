@@ -141,14 +141,21 @@
     btnActualizarRecordatorios.addEventListener('click', function () {
       btnActualizarRecordatorios.disabled = true;
       fetch("{% url 'actualizar_recordatorios' %}", { method: 'POST', headers: { 'X-CSRFToken': csrftoken } })
-        .then(function (res) { return res.json(); })
+        .then(function (res) {
+          // Se dice POR QUÉ falló (15-12-2026): antes todo era «No se pudo…».
+          if (res.status === 502 || res.status === 504) throw new Error('El servidor tardó demasiado en responder. Inténtelo de nuevo en unos minutos.');
+          if (res.status === 403) throw new Error('Su sesión caducó o no tiene permiso. Recargue la página.');
+          if (!res.ok) throw new Error('El servidor respondió con un error (' + res.status + '). Avise al Administrador.');
+          return res.json();
+        })
         .then(function (data) {
           window.mostrarToast(data.mensaje, 'success');
           setTimeout(function () { window.location.reload(); }, 1200);
         })
-        .catch(function () {
+        .catch(function (error) {
           btnActualizarRecordatorios.disabled = false;
-          window.mostrarToast('No se pudo actualizar los recordatorios.', 'error');
+          const detalle = error && error.message && !/JSON|fetch/i.test(error.message) ? ' ' + error.message : ' Compruebe la conexión.';
+          window.mostrarToast('No se pudieron actualizar los recordatorios.' + detalle, 'error');
         });
     });
   }

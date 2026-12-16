@@ -89,6 +89,7 @@ permite al Administrador ajustar la propuesta antes de aprobar.
             </tr>
         </thead>
         <tbody>
+            {% if editable and form %}{% for oculto in form.hidden_fields %}{{ oculto }}{% endfor %}{% endif %}
             {% for fila in filas %}
             <tr class="{% if fila.cambiado %}campo-modificado{% endif %} {% if es_eliminacion %}fila-eliminacion{% endif %}">
                 <td class="fw-semibold">

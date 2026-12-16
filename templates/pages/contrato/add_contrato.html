@@ -111,7 +111,13 @@
                                 </div>
                                 {# Detalle de la antigüedad: lo pinta `cargar_annos_servicio` (fuera de banda). #}
                                 <div id="linea_antiguedad" class="col-12 small text-muted"></div>
-                                
+                                {% comment %} Vencimiento del contrato determinado (15-12-2026): desde la fecha de alta que se
+                                   escribe arriba. static/js/vencimiento_contrato.js {% endcomment %}
+                                <div class="col-12 small fw-semibold mt-0 linea-vencimiento" hidden
+                                     data-inicio-campo="#id_fecha_alta" data-hoy="{% now 'Y-m-d' %}">
+                                    <i class="far fa-calendar-check me-1"></i>Contrato: <span class="texto-vencimiento"></span>
+                                </div>
+
                                 <!--UNIDAD ORGANIZATIVA-->
                                 <div class="col-md-6">
                                     {{ form.unidad.label }}  
@@ -482,6 +488,7 @@
 {% comment %} El código del formulario es común con «Editar contrato» y vive en
    static/js/formulario_contrato.js (18-11-2026). Aquí solo van los datos de esta pantalla. {% endcomment %}
 <script src="{% estatico 'js/formulario_contrato.js' %}"></script>
+<script src="{% estatico 'js/vencimiento_contrato.js' %}"></script>
 <script>
 
     window.initOrbithContrato = function() {

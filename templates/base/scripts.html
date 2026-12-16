@@ -72,6 +72,8 @@
    de los formularios. Lo activa cada plantilla con su lista de campos. {% endcomment %}
 <script src="{% estatico 'js/validacion_visual.js' %}"></script>
 <script src="{% estatico 'js/aviso_guardar.js' %}"></script>
+{# Fotos grandes: se achican antes de enviarlas (16-12-2026). #}
+<script src="{% estatico 'js/achicar_imagen.js' %}"></script>
 {% comment %} Selector de período (año + mes) en rejilla de meses. Es global porque
    varias de las pantallas que lo usan lo reciben por HTMX o dentro de un modal, y
    un <script> incrustado ahí no se ejecutaría de forma fiable. {% endcomment %}

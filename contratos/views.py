@@ -1590,6 +1590,33 @@ class ContratoBajaView(RequiereEdicionMixin, DeleteView):
         
 
 
+def _movimiento_determinado(form):
+    """¿El contrato queda determinado (con días) tras este movimiento? El Indeterminado
+    no vence: nunca renueva."""
+    tipo = form.cleaned_data.get('tipo')
+    dias = form.cleaned_data.get('duracion') or 0
+    return dias > 0 and 'INDETERMINADO' not in ((tipo.descripcion if tipo else '') or '').upper()
+
+
+def _decidir_renovacion(form, contrato_previo, fecha_efectiva):
+    """¿El movimiento renueva el contrato? (15-12-2026) Lo que eligió la persona en «Se
+    mantiene / Se renueva»; si no llega elección, la misma regla que la pantalla propone
+    (`contratos.models.renueva_por_defecto`)."""
+    from .models import renueva_por_defecto
+
+    if not _movimiento_determinado(form):
+        return False
+    elegido = form.cleaned_data.get('renovacion')
+    if elegido in ('mantiene', 'renueva'):
+        return elegido == 'renueva'
+    vence = contrato_previo.fecha_vencimiento
+    return renueva_por_defecto(
+        determinado=True,
+        cambia_condiciones=any(c in form.changed_data for c in ('tipo', 'motivo', 'duracion')),
+        cambia_plaza='cargo' in form.changed_data,
+        vencido=bool(vence and fecha_efectiva and fecha_efectiva >= vence))
+
+
 class MovimientoUpdateView(RequiereEdicionMixin, ModalOPaginaCompletaMixin, VolverAlOrigenMixin, UpdateView):
     model = CAlta
     form_class = MovimientoForm
@@ -1622,7 +1649,10 @@ class MovimientoUpdateView(RequiereEdicionMixin, ModalOPaginaCompletaMixin, Volv
         contrato = self.object
         context['contrato_actual'] = contrato
         context['aspirante'] = contrato.aspirante
-        
+        # «Hoy» de Cuba para el vencimiento y «Se mantiene / Se renueva» (15-12-2026).
+        from django.utils import timezone as _tz
+        context['hoy'] = _tz.localdate()
+
         if contrato.cargo:
             # Usamos el método centralizado. ¡Ya no hay lógica duplicada!
             salario_base = contrato.calcular_salario_escala()
@@ -1702,6 +1732,10 @@ class MovimientoUpdateView(RequiereEdicionMixin, ModalOPaginaCompletaMixin, Volv
             # confirmación (decisión de RRHH): sirve, por ejemplo, para registrar el
             # cambio de años de servicio, que solo cambia «Otros».
             cambios = [c for c in form.changed_data if c in MovimientoForm.CAMPOS_DEL_MOVIMIENTO]
+            # Renovar con los mismos días también cambia el contrato: empieza un
+            # período nuevo (15-12-2026).
+            if form.cleaned_data.get('renovacion') == 'renueva' and _movimiento_determinado(form):
+                cambios.append('renovacion')
             if not cambios and self.request.POST.get('confirmar_sin_cambios') != '1':
                 mensaje = ("Este movimiento no cambia ningún dato del contrato (cargo, tipo, motivo, "
                            "duración, tipo de salario ni tridente). ¿Registrarlo igual? Sirve, por "
@@ -1798,7 +1832,9 @@ class MovimientoUpdateView(RequiereEdicionMixin, ModalOPaginaCompletaMixin, Volv
                 tipo_contrato_nuevo=tipo_nuevo_obj.descripcion if tipo_nuevo_obj else "---", # <--- NUEVO
                 motivo_nuevo=motivo_nuevo_obj.descripcion if motivo_nuevo_obj else "---",   # <--- NUEVO
                 duracion_nueva=duracion_nueva_val,                                           # <--- NUEVO
-                
+                # «Se mantiene / Se renueva» (15-12-2026): de aquí cuenta el vencimiento.
+                renueva_contrato=_decidir_renovacion(form, contrato_previo, nueva_fecha),
+
                 tipo_movimiento="Movimiento de Nómina"
             )
 
@@ -2286,6 +2322,13 @@ def cargar_annos_servicio(request):
 
     contexto = {'annos_servicio': '', 'pago_annos_servicio': '', 'a': None, 'puede_ajustar': puede,
                 'pendiente': pendiente, 'guardado_a_mano': guardado_a_mano}
+    # Moderador (15-12-2026): con el permiso, un cambio solo de años se guarda directo
+    # (se le avisa en la ventanita); sin él, se le ofrece pedírselo al Administrador.
+    es_moderador = getattr(request.user, 'es_moderador', False) and not getattr(request.user, 'es_admin', False)
+    contexto['guarda_directo'] = es_moderador and puede and not creando
+    if es_moderador and not puede and not creando:
+        contexto['url_pedir'] = '%s?contrato=%s' % (
+            reverse('add_solicitud_personalizada'), request.GET.get('contrato').strip())
     if fecha:
         a = antiguedad.calcular(aspirante, fecha)
         pago = NEscalaAnnosServicio.cuantia_de(NEscalaAnnosServicio.como_diccionario(), a.cumplidos)

@@ -328,6 +328,9 @@
       case 'duracion': return String(o.duracion == null ? '' : o.duracion) === String(valor == null ? '' : valor);
       case 'causa_baja_id': return String(o.causa_baja_id || '') === String(valor || '');
       case 'fecha_alta_entidad': return (o.fecha_alta_entidad || '') === (valor || '');
+      // Un alta que pasa a movimiento parte de «renueva» calculado al convertirla, no del
+      // alta original: su casilla siempre se envía (15-12-2026).
+      case 'renueva': return o.tipo === 'MOV' && !!o.renueva === (valor === '1');
       case 'salario': case 'otros': return Number(s[campo]) === Number(valor);
       case 'tipo_salario': return ({ FIJ: 'Fijo', DIN: 'Dinámico' })[valor] === s.tipo_salario;
       case 'cargo_id': {
@@ -808,6 +811,12 @@
       + (tsal ? '' : opcion('', 'Sin dato', true)) + opcion('DIN', 'Dinámico', tsal === 'DIN') + opcion('FIJ', 'Fijo', tsal === 'FIJ') + '</select></div>'
       + '<div class="col-4"><label class="form-label" for="ehTridente">Tridente ' + chip(e, ['tridente']) + '</label><select class="form-select' + clase(e, ['tridente']) + (faltaTridente ? ' falta-dato' : '') + '" id="ehTridente" data-campo="tridente_id"' + (sinTridente ? ' disabled' : '') + '>' + opcionesTridente + '</select>'
       + (faltaTridente ? '<div class="ayuda falta-tipo">Obligatorio con salario Dinámico.</div>' : '') + '</div>'
+      // «Renueva el contrato» (15-12-2026): de este movimiento cuentan los días del determinado.
+      + (e.tipo === 'MOV' && !indeterminado
+         ? '<div class="col-12"><div class="form-check mt-1"><input class="form-check-input" type="checkbox" id="ehRenueva" data-campo="renueva"'
+           + (e.renueva ? ' checked' : '') + '><label class="form-check-label" for="ehRenueva">Renueva el contrato ' + chip(e, ['renueva']) + '</label></div>'
+           + '<div class="ayuda">Marcado: los días del contrato cuentan desde la fecha efectiva de este movimiento. Sin marcar: sigue el período anterior.</div></div>'
+         : '')
       + '</div></div>'
       + '<div class="retribucion"><div class="grupo-titulo">Retribución</div><div class="row g-2">'
       + '<div class="col-6"><label class="form-label" for="ehSalario">Salario ' + chip(e, ['salario']) + '</label>'
@@ -879,6 +888,7 @@
         if (campo.dataset.campo === 'causa_baja_id' && !valor) return;
         if (campo.dataset.campo === 'unidad_id' && !valor) return;
         if ((campo.dataset.campo === 'salario' || campo.dataset.campo === 'otros' || campo.dataset.campo === 'duracion') && valor === '') valor = '0';
+        if (campo.type === 'checkbox') valor = campo.checked ? '1' : '0';
         fijar(e.clave, campo.dataset.campo, valor);
       });
     });

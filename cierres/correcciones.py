@@ -74,8 +74,15 @@ def situacion_en(historico, dia):
     for e in ciclo:
         if e.tipo == MOV and _plaza(e.estado) != _plaza(e.antes):
             fecha_cargo = e.fecha
+    # Desde cuándo contaban los días ese día (15-12-2026): el último movimiento que
+    # renovó; sin ninguno, el alta. Misma regla que `CAlta.inicio_periodo`.
+    inicio_periodo = alta.fecha
+    for e in ciclo:
+        if e.tipo == MOV and e.renueva and e.fecha > inicio_periodo:
+            inicio_periodo = e.fecha
     return {'estado': dict(ultimo.estado), 'fecha_alta': alta.fecha, 'duracion': duracion,
-            'ids': dict(ultimo.ids), 'clave': ultimo.clave, 'fecha_cargo': fecha_cargo}
+            'ids': dict(ultimo.ids), 'clave': ultimo.clave, 'fecha_cargo': fecha_cargo,
+            'inicio_periodo': inicio_periodo}
 
 
 def _plaza(estado):
@@ -85,7 +92,10 @@ def _plaza(estado):
 def _iguales(a, b):
     if a is None or b is None:
         return a is b
-    return (a['estado'], a['fecha_alta'], a['duracion']) == (b['estado'], b['fecha_alta'], b['duracion'])
+    # El inicio del período también (15-12-2026): marcar o desmarcar «Renueva el
+    # contrato» en el editor cambia el vencimiento que enseña ese mes cerrado.
+    return ((a['estado'], a['fecha_alta'], a['duracion'], a.get('inicio_periodo'))
+            == (b['estado'], b['fecha_alta'], b['duracion'], b.get('inicio_periodo')))
 
 
 def _es_de_la_unidad(situacion, cierre):
@@ -161,11 +171,15 @@ def cierres_afectados(original, propuesto):
 DATOS_DE_LA_FOTO = ('ncargo_descripcion', 'departamento_descripcion', 'cat_ocupacional',
                     'grupo_escala_nivel', 'rol_tipo', 'tipo_descripcion', 'motivo_descripcion',
                     'tridente_tipo', 'tipo_salario', 'salario', 'fecha_alta', 'duracion',
-                    'cierre_cargo_id', 'fecha_cargo_actual')
+                    'cierre_cargo_id', 'fecha_cargo_actual', 'inicio_periodo')
 
 #: Lo que se corrige SIN avisar al moderador (08-12-2026): fechas del pasado que no
 #: cambian quién estaba, su plaza ni su salario.
-DATOS_SIN_AVISO = {'fecha_alta', 'duracion', 'fecha_cargo_actual'}
+DATOS_SIN_AVISO = {'fecha_alta', 'duracion', 'fecha_cargo_actual', 'inicio_periodo'}
+
+#: Datos que una foto antigua puede tener vacíos: vacío no cuenta como cambio, se
+#: rellenan cuando la foto se corrija por otra cosa.
+DATOS_QUE_PUEDEN_FALTAR = ('fecha_cargo_actual', 'inicio_periodo')
 
 
 def _foto_cambia(cierre, aspirante_id, situacion):
@@ -183,10 +197,10 @@ def _foto_cambia(cierre, aspirante_id, situacion):
     copia._state = copy.copy(fila._state)
     copia._state.fields_cache = {}
     _volcar_historia(copia, situacion, cierre)
-    # Una «Fecha Cargo Actual» vacía (foto anterior a ese dato) no es un cambio: se
-    # rellena cuando la foto se corrija por otra cosa.
+    # Una «Fecha Cargo Actual» o un inicio del período vacíos (foto anterior a ese dato)
+    # no son un cambio: se rellenan cuando la foto se corrija por otra cosa.
     return any(getattr(copia, campo) != getattr(fila, campo) for campo in DATOS_DE_LA_FOTO
-               if not (campo == 'fecha_cargo_actual' and getattr(fila, campo) is None))
+               if not (campo in DATOS_QUE_PUEDEN_FALTAR and getattr(fila, campo) is None))
 
 
 def meses_por_evento(historico):
@@ -276,6 +290,8 @@ def _volcar_historia(fila, situacion, cierre):
     fila.fecha_alta = situacion['fecha_alta']
     if situacion.get('fecha_cargo'):
         fila.fecha_cargo_actual = situacion['fecha_cargo']
+    if situacion.get('inicio_periodo'):
+        fila.inicio_periodo = situacion['inicio_periodo']
     if situacion['duracion'] is not None:
         fila.duracion = situacion['duracion']
     fila.cierre_cargo = (CierreCargo.objects.filter(

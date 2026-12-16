@@ -75,6 +75,32 @@ def avisar_criticas_nuevas(sender, ejecucion, **kwargs):
         )
 
 
+def resolver_avisos_al_corregir(sender, hallazgo, estado_nuevo, **kwargs):
+    """Un hallazgo pasó a «Corregido»: sus avisos se resuelven para TODOS los
+    destinatarios a la vez (15-12-2026).
+
+    Lo emite Subsanación cuando un análisis (el diario, el manual o la revisión al
+    guardar) deja de detectarlo, o cuando alguien lo marca así. Antes la campana solo
+    se ponía al día con la búsqueda de incidencias de cada usuario, y únicamente en sus
+    propias copias: el triángulo desaparecía pero la advertencia seguía saliendo (caso
+    real: «contrato vencido» del expediente 76065, ya renovado).
+
+    Nunca rompe el análisis que lo emite: si falla, la limpieza diaria lo recoge.
+    """
+    from subsanacion.models import Hallazgo
+
+    if estado_nuevo != Hallazgo.CORREGIDO:
+        return
+    try:
+        from .avisos import resolver_avisos_de_hallazgo
+
+        resolver_avisos_de_hallazgo(
+            content_type_id=hallazgo.content_type_id, object_id=hallazgo.object_id,
+            codigo_regla=hallazgo.codigo_regla, clave_extra=hallazgo.clave_extra)
+    except Exception:                                   # noqa: BLE001
+        logger.exception('No se pudieron resolver los avisos del hallazgo %s.', hallazgo.pk)
+
+
 def borrar_avisos_del_contrato(sender, instance, **kwargs):
     """Al borrarse un contrato vivo (al causar baja, o desde el Admin) se borran:
 
