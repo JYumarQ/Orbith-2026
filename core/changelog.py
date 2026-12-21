@@ -39,6 +39,14 @@ TIPOS_CAMBIO = {
 
 CHANGELOG = [
     {
+        "version": "3.12.2",
+        "fecha": "2026-12-21",
+        "titulo": "Prueba de la actualización desde la web",
+        "cambios": [
+            ("mejorado", "Esta versión se instaló desde la web (Panel de administración › Soporte › Actualizar Orbith), sin la memoria USB. Solo sirve para comprobar que la actualización desde la web funciona en el servidor."),
+        ],
+    },
+    {
         "version": "3.12.1",
         "fecha": "2026-12-21",
         "titulo": "Arreglo de la actualización desde la web",
@@ -165,34 +173,6 @@ CHANGELOG = [
             ("nuevo", "Altas, movimientos de nómina y bajas admiten una fecha de hasta 30 días después de hoy (fecha efectiva, de solicitud, de baja y de documento). Se aplican al confirmarlos. Subsanación solo avisa si una fecha pasa de esos 30 días."),
             ("mejorado", "Editor del histórico: el motivo de la corrección pasa a ser opcional."),
             ("mejorado", "Subsanación: el Índice de Reglas se puede ordenar por código (por categoría), por gravedad o por hallazgos abiertos; se recuerda la última elección."),
-        ],
-    },
-    {
-        "version": "3.8.2",
-        "fecha": "2026-10-27",
-        "titulo": "Nomencladores: borrados seguros, sin repetidos, orden por arrastre y escala salarial dinámica",
-        "cambios": [
-            ("nuevo", "Nomencladores: casi todas las listas se ordenan arrastrando el asa ⋮⋮ de cada fila (tipos de unidad, roles, tipos y familias de cargos, nocturnidad, condiciones laborales, causas, especialidades, niveles de preparación, tipos y motivos de contrato, provincias y municipios, Instructor, CNCI y los conceptos de Pre-Nómina). Ese orden es el de todo Orbith: tarjetas, desplegables, filtros e informes."),
-            ("nuevo", "Escala salarial: la tabla se construye con los roles y tridentes que existan, cada importe en su celda; en gris lo que no corresponde al grupo (como XXIV y XXV, que solo llevan Decisorio) y en amarillo el importe que falta."),
-            ("nuevo", "Subsanación: regla CFG-006 «Nomenclador con nombres repetidos», para unir los que se crearon antes de esta versión."),
-            ("mejorado", "Nomencladores: no se pueden crear repetidos aunque cambien las mayúsculas, los acentos o los espacios («renuncia » = «Renuncia»); el motivo puede repetirse en otro tipo de contrato y el municipio en otra provincia."),
-            ("mejorado", "Tridentes: solo I, II o III, siempre de menor a mayor. Grupos escala ordenados por su número romano en todo Orbith. Roles en el orden oficial: Decisorio, Fundamental, Apoyo."),
-            ("mejorado", "El filtro de rol del Anexo 17 sale del nomenclador, en su orden."),
-            ("mejorado", "Dashboard: la esquina del gráfico «Evolución Altas y Bajas» dice de qué periodo es cada número: las altas y bajas del mes en curso y el total de los 6 meses del gráfico (antes solo «+6 −10», que parecía el total)."),
-            ("corregido", "Crear un Tridente o un Rol no hacía nada al pulsar guardar."),
-            ("corregido", "Borrar un nomenclador en uso (por ejemplo, el Tridente II) mostraba «Unexpected token»; ahora no se borra y se explica qué lo usa y cuántos."),
-            ("corregido", "Borrar un tridente, un rol o un grupo escala se llevaba en silencio sus importes de la escala salarial, y borrar un tipo de familia, sus familias. Ahora nada se borra en cadena."),
-            ("corregido", "Borrar una nocturnidad, un municipio o la provincia de la entidad dejaba vacío el campo de quien los usaba; ahora se impide y se explica."),
-            ("corregido", "Al editar un rol, una especialidad, una causa u otro nomenclador con un nombre no válido, la celda mostraba «undefined»; ahora sale el motivo y se puede corregir."),
-            ("corregido", "La tabla de la escala salarial se descuadraba si faltaba un tridente: los importes se corrían de columna."),
-            ("corregido", "Gestor de Plantilla: el interruptor «En Plantilla» de Registrar y Editar Cargo no se enviaba, así que todo cargo creado o editado quedaba «Fuera de Plantilla» (en amarillo) y al editar un cargo de la plantilla se salía de ella. Ahora se guarda lo que marque el interruptor; los cargos que quedaron fuera por este error se vuelven a poner en plantilla editándolos."),
-            ("corregido", "Subsanación: en el Índice de Reglas, «Último fallo» decía el tiempo en inglés («36 minutes»); ahora «hace 36 minutos»."),
-            ("corregido", "Subsanación: al terminar un análisis, arriba seguía diciendo «Analizando la base de datos…» y «No cierre esta página»; ahora dice «Análisis terminado»."),
-            ("corregido", "Subsanación: en la lista de Hallazgos el código de la regla ya no se parte en dos líneas, y en el detalle los datos se leen bien («Tipo de contrato», no «Tipodecontrato»)."),
-            ("corregido", "Subsanación: CTR-005 y CTR-018 hablaban de la duración del contrato «en meses»; es en días."),
-            ("corregido", "Notificaciones de solicitudes: el nombre va entre «comillas», como en el resto de Orbith."),
-            ("corregido", "Solicitudes: el Administrador no podía revisar una solicitud de «Editar Contrato» (ni abrirla ya decidida): la pantalla daba un error. Ahora se revisa, se aprueba y se consulta con normalidad."),
-            ("corregido", "Subsanación (CTR-016 y CTR-017) y la visita guiada de Contratación explican bien la F. Alta Entidad: desde cuándo trabaja la persona sin interrupción en la Unión Eléctrica (tras una baja, normalmente la del nuevo contrato), no «la primera vez que entró»."),
         ],
     },
 ]
