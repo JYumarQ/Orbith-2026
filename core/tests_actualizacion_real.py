@@ -146,6 +146,52 @@ class FasesTests(BaseActualizacion):
         segunda = real.nombre_libre(str(self.tmp / 'orbith-'))
         self.assertRegex(segunda.name, r'^orbith-%s_\d{4}$' % hoy)
 
+    def _entorno_con_gunicorn(self, primera_linea):
+        entorno = self.tmp / 'entornos' / '2026-12-21_102754'
+        carpeta_bin = ensayo._bin(entorno)
+        carpeta_bin.mkdir(parents=True)
+        (carpeta_bin / 'gunicorn').write_text(primera_linea + '\nimport sys\n', encoding='utf-8')
+        return entorno
+
+    def test_gunicorn_que_apunta_a_la_carpeta_preparada_se_detecta(self):
+        # Fallo real del 21-12-2026: pip escribió «.../nueva/venv/bin/python» en gunicorn
+        # y «nueva» deja de existir al cambiar las carpetas.
+        nueva = self.tmp / 'orbith-actualizaciones' / 'nueva'
+        entorno = self._entorno_con_gunicorn('#!%s/venv/bin/python' % nueva)
+        problemas = real.programas_mal_enlazados(entorno, [nueva, self.tmp / 'orbith'])
+        self.assertEqual(len(problemas), 1)
+        self.assertIn('gunicorn', problemas[0])
+
+    def test_gunicorn_que_apunta_al_entorno_fijo_esta_bien(self):
+        nueva = self.tmp / 'orbith-actualizaciones' / 'nueva'
+        entorno = self.tmp / 'entornos' / '2026-12-21_102754'
+        self._entorno_con_gunicorn('#!%s' % real._python_del_entorno(entorno))
+        self.assertEqual(real.programas_mal_enlazados(entorno, [nueva, self.tmp / 'orbith']), [])
+
+    def test_sin_gunicorn_es_un_problema(self):
+        entorno = self.tmp / 'entornos' / 'vacio'
+        ensayo._bin(entorno).mkdir(parents=True)
+        self.assertTrue(real.programas_mal_enlazados(entorno, [self.tmp / 'nueva']))
+
+    def test_pip_se_ejecuta_con_el_python_del_entorno_fijo(self):
+        """Los paquetes se instalan con el Python de «entornos/…», nunca con «nueva/venv»."""
+        real.guardar_estado(fase=real.PREPARANDO, registro='actualizacion-prueba.log')
+        ordenes = []
+
+        def ejecutar(orden, **kwargs):
+            ordenes.append([str(o) for o in orden])
+            return 0, 'hecho'
+
+        with mock.patch.object(ensayo, 'ejecutar', side_effect=ejecutar), \
+                mock.patch.object(real.os, 'symlink'), \
+                mock.patch.object(real, 'programas_mal_enlazados', return_value=[]), \
+                mock.patch.object(real.shutil, 'which', return_value='/usr/bin/programa'):
+            estado = self._preparar(self.paquete('99.0.0'))
+        self.assertEqual(estado['fase'], real.PREPARADA, estado.get('mensaje'))
+        pip = next(o for o in ordenes if o[1:4] == ['-m', 'pip', 'install'])
+        self.assertTrue(pip[0].startswith(str(real.carpeta_de_entornos())), pip[0])
+        self.assertNotIn(str(real.carpeta_preparada()), pip[0])
+
     def test_tablas_de_la_copia(self):
         lista = ('215; 1259 16390 TABLE public auth_user orbith\n'
                  '3456; 0 16390 TABLE DATA public auth_user orbith\n'

@@ -40,10 +40,12 @@ TIPOS_CAMBIO = {
 CHANGELOG = [
     {
         "version": "3.12.1",
-        "fecha": "2026-12-16",
-        "titulo": "Primera actualización desde la web",
+        "fecha": "2026-12-21",
+        "titulo": "Arreglo de la actualización desde la web",
         "cambios": [
-            ("mejorado", "Esta versión se instaló desde la web (Panel de administración › Soporte › Actualizar Orbith), sin la memoria USB. Solo sirve para comprobar que la actualización desde la web funciona en el servidor."),
+            ("corregido", "Actualizar Orbith desde la web: la primera prueba en el servidor se deshizo sola porque el programa que atiende a los usuarios (gunicorn) de la versión nueva buscaba Python en una carpeta que desaparece al cambiar de versión. Ahora los paquetes de Python se instalan en una carpeta que nunca cambia de nombre."),
+            ("mejorado", "Al preparar una actualización desde la web, Orbith comprueba que ningún programa de la versión nueva depende de una carpeta que se va a mover; si alguno lo hiciera, se detiene antes de tocar nada y los usuarios no notan nada."),
+            ("corregido", "El registro de una actualización deshecha decía que Orbith volvía a arrancar «con la versión nueva»; ahora dice «con la anterior»."),
         ],
     },
     {

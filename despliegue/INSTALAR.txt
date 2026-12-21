@@ -1,7 +1,11 @@
 ========================================================================================================================
-ORBITH 3.12.0 — ACTUALIZAR EL SERVIDOR SIN INTERNET
-Para el Jefe de Informática · Empresa Eléctrica Camagüey · 16/12/2026
+ORBITH 3.12.1 — ACTUALIZAR EL SERVIDOR SIN INTERNET
+Para el Jefe de Informática · Empresa Eléctrica Camagüey · 21/12/2026
 ========================================================================================================================
+
+La 3.12.1 arregla el fallo de la primera actualización desde la web (21-12-2026, se deshizo sola: el programa gunicorn
+de la versión nueva buscaba Python en una carpeta que desaparece al cambiar de versión). Esa actualización la hace la
+versión instalada, por eso el arreglo tiene que llegar una vez más por la memoria.
 
 La memoria trae orbith.tar.gz (código, paquetes de Python y script, sin contraseñas) y esta hoja. Orbith vive siempre
 en /home/ebm/orbith: la versión actual se guarda con la fecha y el servicio y Nginx no se cambian. Ejecute todo como el
@@ -9,37 +13,28 @@ usuario ebm, no como root.
 
 
 ========================================================================================================================
-UNA SOLA VEZ (lo que aún no se haya hecho)
+UNA SOLA VEZ (solo si no se hizo al instalar la 3.12.0)
 ========================================================================================================================
 
-Orbith sirve ahora sus propios estilos, su JavaScript y las fotos (perfiles y logo, solo a quien ha iniciado sesión).
-En la configuración de Nginx de Orbith, quite el bloque "location /static/ { ... }" y, si lo hay, también el de
-"location /media/ { ... }", y recargue Nginx.
+Nginx: en la configuración de Orbith, quite el bloque "location /static/ { ... }" y, si lo hay, también el de
+"location /media/ { ... }", y recargue Nginx. Orbith sirve sus estilos y las fotos (solo a quien ha iniciado sesión).
 
-Modo depuración: en el servidor está activado y no debe (ante un error enseña detalles internos a los usuarios).
-En /home/ebm/orbith/core/.env cambie la línea DEBUG=True por DEBUG=False. Basta una vez: el script copia ese archivo
-en cada actualización. Se hace con el servicio detenido, en el paso 2 de abajo.
+Modo depuración: en /home/ebm/orbith/core/.env la línea debe ser DEBUG=False (con el servicio detenido, en el paso 2).
 
-NUEVO en la 3.12.0 — para que Orbith se pueda actualizar desde la web (lo autorizó Seguridad Informática):
-a) Que Orbith vuelva a arrancar solo si se cae. Hoy el servicio tiene Restart=no. Ejecute:
+Que Orbith vuelva a arrancar solo si se cae: esta orden debe responder Restart=on-failure
 
-   sudo systemctl edit gunicorn.service
+   systemctl show gunicorn.service -p Restart
 
-   y escriba estas dos líneas en el hueco que indica el editor; guarde y salga:
+   Si responde Restart=no:  sudo systemctl edit gunicorn.service , escriba estas dos líneas, guarde y salga,
+   y después  sudo systemctl daemon-reload
 
    [Service]
    Restart=on-failure
 
-   Después: sudo systemctl daemon-reload
-
-b) Compruebe (solo lee) que el socket de Orbith está activo y arranca con el servidor. Las dos órdenes deben decir
-   «active» y «enabled»:
+Y estas dos deben decir «active» y «enabled» (solo leen):
 
    systemctl is-active gunicorn.socket
    systemctl is-enabled gunicorn.socket
-
-   Así funciona la actualización desde la web: Orbith se detiene a sí mismo (sin sudo) y el socket lo vuelve a
-   arrancar con la versión nueva en la siguiente visita. No necesita ningún otro permiso.
 
 
 ========================================================================================================================
@@ -53,45 +48,34 @@ ACTUALIZAR
 
 2. Ponga Orbith en modo mantenimiento y detenga su servicio, como siempre.
 
-3. Ejecute estas tres órdenes:
+3. Ejecute estas cuatro órdenes (copie cada línea entera):
 
-   mv /home/ebm/orbith /home/ebm/orbith-$(date +%F)
+   ANTERIOR=/home/ebm/orbith-$(date +%F); [ -e "$ANTERIOR" ] && ANTERIOR="${ANTERIOR}_$(date +%H%M)"; echo "$ANTERIOR"
+   mv -T /home/ebm/orbith "$ANTERIOR"
    tar -xzkf /home/ebm/usb/orbith.tar.gz -C /home/ebm
-   bash /home/ebm/orbith/despliegue/actualizar.sh /home/ebm/orbith-$(date +%F)
+   bash /home/ebm/orbith/despliegue/actualizar.sh "$ANTERIOR"
 
-   La primera guarda la versión actual con la fecha de hoy. La segunda crea la carpeta orbith nueva. La tercera es el
-   script: pregunta una vez y copia la configuración, las fotos y el registro de errores, instala los paquetes de
-   Python sin internet, hace una copia de la base de datos y la actualiza; al final completa en el histórico el
-   tipo de contrato y el motivo que faltan (solo los que se saben con certeza) y pone al día los avisos y los
-   recordatorios (marca como resueltos los que ya no aplican; no borra ninguno). Tarda unos minutos.
+   La primera elige el nombre de la versión actual: orbith-AAAA-MM-DD con la fecha de hoy o, si hoy ya hay una
+   carpeta con ese nombre, orbith-AAAA-MM-DD_HHMM (con la hora); lo escribe en pantalla. La segunda le pone ese nombre.
+   La tercera crea la carpeta orbith nueva. La cuarta es el script: pregunta una vez, copia la configuración, las fotos
+   y el registro de errores, instala los paquetes de Python sin internet, hace una copia de la base de datos y la
+   actualiza. Tarda unos minutos. Las cuatro en la misma ventana: la primera guarda el nombre para las demás.
 
-4. Arranque el servicio. En Orbith, menú del usuario > Acerca de Orbith debe decir 3.12.0. Quite el modo mantenimiento.
+4. Arranque el servicio. En Orbith, menú del usuario > Acerca de Orbith debe decir 3.12.1. Quite el modo mantenimiento.
 
-5. Las fotos de perfil y el logo de la empresa deben verse de nuevo: no se habían perdido, el servidor no las
-   mostraba. Si a alguien le sigue faltando la suya, que la suba otra vez (el logo, el Administrador, en Parámetros
-   Generales).
+5. El Administrador de Orbith, en el panel de administración, Soporte > Actualizar Orbith, descarga el diagnóstico
+   del servidor y se lo envía a Juan. Su apartado «Actualizar desde la web» debe decir SÍ. En el apartado
+   «3. Actualizar» puede seguir viéndose el intento del 21-12 («Falló y se deshizo»): es normal.
 
-6. Solo lee, para Juan: envíele lo que escribe esta orden (si no escribe nada, el servidor acepta 1 MB por envío):
-
-   sudo nginx -T 2>/dev/null | grep client_max_body_size
-
-7. El Administrador de Orbith, cuando todo funcione:
-   - En Subsanación, lance el análisis completo: así los vencimientos de contrato (CTR-018) salen contados desde la
-     última renovación.
-   - RRHH: los movimientos de nómina que ya había se marcaron como «renueva el contrato» o no según lo que cambiaron
-     (días, tipo, motivo, plaza, o si el contrato ya había vencido). Si alguno quedó mal, se corrige en el editor del
-     histórico, casilla «Renueva el contrato».
-   - En el panel de administración, Soporte > Actualizar Orbith, descargue el diagnóstico del servidor y envíeselo a
-     Juan. Su apartado «Actualizar desde la web» debe decir SÍ.
-
-8. Ese mismo día, CON INFORMÁTICA DELANTE, la primera actualización desde la web (la 3.12.1, que trae Juan aparte, es
-   pequeña y sirve de prueba): el Administrador, en Soporte > Actualizar Orbith, sube orbith.tar.gz de la 3.12.1,
-   pulsa «Preparar la actualización» y, cuando diga «Lista para actualizar», «Actualizar». Al terminar, Acerca de
-   Orbith debe decir 3.12.1. Si algo falla, Orbith lo deshace solo; si aun así no arrancara, Informática vuelve a la
-   versión anterior como dice «SI ALGO FALLA». La versión anterior queda guardada como hacen ustedes, con la fecha:
-   /home/ebm/orbith-AAAA-MM-DD (si ese día ya existe una, con la hora: orbith-AAAA-MM-DD_HHMM). Lo interno de la
+6. CON INFORMÁTICA DELANTE, la prueba de la actualización desde la web (la 3.12.2, que trae Juan aparte, es pequeña y
+   sirve de prueba): el Administrador, en Soporte > Actualizar Orbith, sube orbith.tar.gz de la 3.12.2, pulsa
+   «Preparar la actualización» y, cuando diga «Lista para actualizar», «Actualizar». Al terminar, Acerca de Orbith
+   debe decir 3.12.2; reábralo desde Usuarios. Si algo falla, Orbith lo deshace solo; si aun así no arrancara,
+   Informática vuelve a la versión anterior como dice «SI ALGO FALLA». La versión anterior queda guardada como hacen
+   ustedes, con la fecha: /home/ebm/orbith-AAAA-MM-DD (si ese día ya existe una, con la hora). Lo interno de la
    actualización desde la web (paquetes subidos, registros, la versión en preparación y los paquetes de Python de
-   cada versión) va todo dentro de /home/ebm/orbith-actualizaciones; ninguna carpeta lleva el número de versión.
+   cada versión) va todo dentro de /home/ebm/orbith-actualizaciones. Envíe a Juan el registro de la actualización
+   (Soporte > Actualizar Orbith, apartado «4. Registros»), salga bien o mal.
 
 
 ========================================================================================================================
@@ -148,4 +132,5 @@ falta extensiones ni permisos nuevos en PostgreSQL.
        cierres 0015: fecha desde la que cuenta el vencimiento en la foto de cada cierre (se rellena con los
        movimientos hasta el último día de cada mes).
 3.12.0 configuracion 0010: hora del mantenimiento avisado (un campo nuevo, vacío).
+3.12.1 ninguno.
 ========================================================================================================================

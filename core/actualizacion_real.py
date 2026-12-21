@@ -217,8 +217,9 @@ def _es_gunicorn_mio(pid):
         return False
 
 
-def reiniciar_orbith(pid, r):
-    """Detiene el proceso principal; el socket de systemd arranca la versión nueva.
+def reiniciar_orbith(pid, r, cual='nueva'):
+    """Detiene el proceso principal; el socket de systemd lo arranca con la carpeta que
+    haya en su sitio (la versión nueva o, al deshacer, la anterior).
 
     Este proceso muere con él (está dentro del mismo servicio): es lo último que hace.
     """
@@ -227,7 +228,7 @@ def reiniciar_orbith(pid, r):
                 '(o pida a Informática que lo haga).')
         return False
     r.bien('Deteniendo el proceso principal de Orbith (%d). La siguiente visita lo arranca '
-           'con la versión nueva.' % pid)
+           'con la versión %s.' % (pid, cual))
     time.sleep(1)
     os.kill(pid, signal.SIGTERM)
     return True
@@ -323,8 +324,41 @@ def _entorno_sin_django():
     return entorno
 
 
+def _python_del_entorno(entorno):
+    return str(ensayo._bin(entorno) / ('python.exe' if os.name == 'nt' else 'python'))
+
+
 def _python_de(carpeta):
-    return str(ensayo._bin(Path(carpeta) / 'venv') / ('python.exe' if os.name == 'nt' else 'python'))
+    return _python_del_entorno(Path(carpeta) / 'venv')
+
+
+def programas_mal_enlazados(entorno, carpetas_que_se_mueven):
+    """Lista de problemas (vacía si todo va bien) de los programas del entorno de Python.
+
+    Cada programa que instala pip (gunicorn, django-admin…) empieza con una línea que dice
+    qué Python usar, con su ruta completa. Si esa ruta está dentro de una carpeta que se
+    va a mover o cambiar de nombre, el programa deja de funcionar («no se encuentra»).
+    """
+    carpeta_bin = ensayo._bin(entorno)
+    if not (carpeta_bin / 'gunicorn').is_file():
+        return ['No se instaló el programa gunicorn (%s).' % (carpeta_bin / 'gunicorn')]
+    prefijos = [str(Path(c)).rstrip('/\\') + '/' for c in carpetas_que_se_mueven]
+    problemas = []
+    for programa in sorted(carpeta_bin.iterdir()):
+        if programa.is_symlink() or not programa.is_file():
+            continue
+        try:
+            with open(programa, 'rb') as fichero:
+                cabecera = fichero.read(1024).decode('utf-8', 'replace')
+        except OSError:
+            continue
+        if not cabecera.startswith('#!'):
+            continue
+        for prefijo in prefijos:
+            if prefijo in cabecera:
+                problemas.append('%s usa un Python dentro de %s' % (programa.name, prefijo))
+                break
+    return problemas
 
 
 def _borrar_preparadas_anteriores():
@@ -424,13 +458,22 @@ def preparar(paquete, nombre_registro):
             shutil.move(str(entorno_python), str(nueva / 'venv'))
             entorno_python = nueva / 'venv'
         guardar_estado(entorno=str(entorno_python))
-        python = _python_de(nueva)
+        # El Python se llama por la ruta del entorno, que nunca cambia de nombre, y no por
+        # «nueva/venv»: pip escribe esa ruta en la primera línea de cada programa (gunicorn…)
+        # y «nueva» deja de existir al cambiar las carpetas (fallo del 21-12-2026).
+        python = _python_del_entorno(entorno_python)
         codigo, salida = ensayo.ejecutar([python, '-m', 'pip', 'install', '--no-index',
                                           '--find-links=%s' % (nueva / 'despliegue' / 'paquetes'),
                                           '-r', str(nueva / 'requirements.txt')], timeout=1800)
         if codigo:
             r.mal('No se pudieron instalar los paquetes de Python.', salida)
             return _fallo_preparar(r, 'No se pudieron instalar los paquetes de Python.')
+        if os.name != 'nt':
+            problemas = programas_mal_enlazados(entorno_python, [nueva, _base_dir()])
+            if problemas:
+                r.mal('Algún programa del entorno nuevo dejaría de funcionar al cambiar las carpetas.',
+                      '\n'.join(problemas))
+                return _fallo_preparar(r, 'Los programas del entorno nuevo apuntan a una carpeta que se mueve.')
         r.bien('Paquetes instalados.')
 
         entorno = _entorno_sin_django()
@@ -743,7 +786,7 @@ def _deshacer(r, copia, anterior, mensaje):
         if anterior is not None:
             # Algún proceso de Orbith pudo cargar ya la versión nueva: se reinicia para
             # que todos vuelvan a la anterior.
-            reiniciar_orbith(leer_estado().get('pid_principal'), r)
+            reiniciar_orbith(leer_estado().get('pid_principal'), r, cual='anterior')
     else:
         r.escribir('NO SE PUDO DESHACER DEL TODO: %s Pida a Informática que siga «SI ALGO FALLA» de '
                    'INSTALAR.txt con esta copia de la base: %s' % (mensaje, copia))
