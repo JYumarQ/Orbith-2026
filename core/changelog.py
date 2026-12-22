@@ -39,6 +39,14 @@ TIPOS_CAMBIO = {
 
 CHANGELOG = [
     {
+        "version": "3.13.1",
+        "fecha": "2026-12-23",
+        "titulo": "Prueba de la actualización desde la web",
+        "cambios": [
+            ("mejorado", "Esta versión se instaló desde la web (Panel de administración › Soporte › Actualizar Orbith), sin la memoria USB. Solo sirve para comprobar que la actualización desde la web funciona en el servidor."),
+        ],
+    },
+    {
         "version": "3.13.0",
         "fecha": "2026-12-22",
         "titulo": "Resumen de la plantilla, cifras que se pueden pulsar y desgloses por sexo",
