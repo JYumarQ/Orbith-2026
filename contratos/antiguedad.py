@@ -12,6 +12,18 @@ Decisiones del usuario con RRHH (08-12-2026)
   persona hubiera entrado sin parar ese día. Para quien nunca paró es su F. Alta
   Ininterrumpida de siempre, así que a ellos no les cambia nada.
 
+Cambio del 21-12-2026 (decisión del usuario con RRHH)
+-----------------------------------------------------
+* Los años anteriores cuentan SOLO en años ENTEROS: los escritos a mano solo
+  admiten enteros (los que tenían decimales se truncaron al instalar, migración
+  `contratos.0038`) y los que calcula Orbith con el histórico cuentan su parte entera
+  (2,90 → 2). Así el aumento cae SIEMPRE en el aniversario de la F. Alta
+  Ininterrumpida, y no el día en que los decimales completan un año.
+* El total sigue con 2 decimales (fórmula de RRHH). Como esa fórmula divide entre
+  365 y los años bisiestos tienen 366 días, el total llega al año entero unos días
+  ANTES del aniversario: esa diferencia se enseña (`Antiguedad.fecha_formula` y
+  `dias_diferencia`) en la casilla de años de servicio y en el recordatorio.
+
 Las partes del total
 --------------------
 1. El período ACTUAL: desde la F. Alta Ininterrumpida del contrato hasta hoy.
@@ -35,8 +47,9 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-#: Tope de los años anteriores escritos a mano (decisión del 30-11-2026).
-ANNOS_ANTERIORES_MAXIMO = Decimal('80')
+#: Tope de los años anteriores escritos a mano (decisión del 30-11-2026). Enteros
+#: desde el 21-12-2026.
+ANNOS_ANTERIORES_MAXIMO = 80
 
 CERO = Decimal('0.00')
 
@@ -61,6 +74,33 @@ def dias_de_anos(anos):
     """Los días que equivalen a unos años en decimal (``años × 365``, redondeado)."""
     anos = Decimal(anos or 0)
     return int((anos * 365).to_integral_value(rounding=ROUND_HALF_UP))
+
+
+def enteros(anos):
+    """La parte entera de unos años (2,90 → 2), como Decimal: lo que cuenta desde el
+    21-12-2026."""
+    return Decimal(int(Decimal(anos or 0)))
+
+
+def restar_annos(fecha, annos):
+    """La misma fecha `annos` años antes, en el calendario. Un 29 de febrero que cae
+    en un año no bisiesto pasa al 1 de marzo (mismo criterio que `aniversario`)."""
+    try:
+        return fecha.replace(year=fecha.year - annos)
+    except ValueError:
+        return date(fecha.year - annos, 3, 1)
+
+
+def fecha_por_formula(fecha_alta_ininterrumpida, annos):
+    """El día en que la fórmula de RRHH (días ÷ 365, 2 decimales) llega a `annos`
+    años desde la F. Alta Ininterrumpida. Suele ser unos días antes del aniversario
+    del calendario: los años bisiestos tienen 366 días."""
+    if not fecha_alta_ininterrumpida or annos <= 0:
+        return fecha_alta_ininterrumpida
+    dias = annos * 365 - 3
+    while decimal_de_dias(dias) < annos:
+        dias += 1
+    return fecha_alta_ininterrumpida + timedelta(days=dias)
 
 
 # --------------------------------------------------------------------------
@@ -111,7 +151,7 @@ def _suma(periodos, desde=None, hasta=None):
 @dataclass
 class Anteriores:
     """Los años anteriores a la F. Alta Ininterrumpida y de dónde salen."""
-    valor: Decimal            # los que cuentan
+    valor: Decimal            # los que cuentan: años ENTEROS desde el 21-12-2026
     fuente: str               # 'manual' (escritos a mano) o 'historico' (los calcula Orbith)
     historico: Decimal        # lo que suma el histórico, para compararlo con lo escrito
     manual: Decimal = None    # lo escrito a mano (None si nadie escribió nada)
@@ -119,10 +159,18 @@ class Anteriores:
     por: str = ''
     el: object = None
     motivo: str = ''
+    exacto: Decimal = None    # antes de quitar los decimales (lo que «sobra» se enseña)
 
     @property
     def a_mano(self):
         return self.fuente == 'manual'
+
+    @property
+    def sobra(self):
+        """Los decimales que no cuentan (2,90 → 0,90). Cero si no sobra nada."""
+        if self.exacto is None:
+            return CERO
+        return (self.exacto - self.valor).quantize(Decimal('0.01'))
 
 
 def anos_anteriores(aspirante, fecha_alta_ininterrumpida, periodos=None):
@@ -135,13 +183,15 @@ def anos_anteriores(aspirante, fecha_alta_ininterrumpida, periodos=None):
     historico = _suma(periodos, hasta=fecha_alta_ininterrumpida)
     manual = getattr(aspirante, 'anos_anteriores', None)
     if manual is None:
-        return Anteriores(valor=historico, fuente='historico', historico=historico)
+        return Anteriores(valor=enteros(historico), fuente='historico', historico=historico,
+                          exacto=historico)
 
     corte = getattr(aspirante, 'anos_anteriores_hasta', None)
     despues = _suma(periodos, desde=corte, hasta=fecha_alta_ininterrumpida) if corte else CERO
     por = getattr(aspirante, 'anos_anteriores_por', None)
+    exacto = (Decimal(manual) + despues).quantize(Decimal('0.01'))
     return Anteriores(
-        valor=(Decimal(manual) + despues).quantize(Decimal('0.01')), fuente='manual',
+        valor=enteros(exacto), fuente='manual', exacto=exacto,
         historico=historico, manual=Decimal(manual), sumado_despues=despues,
         por=(por.get_full_name() or por.username) if por is not None else '',
         el=getattr(aspirante, 'anos_anteriores_el', None),
@@ -150,11 +200,14 @@ def anos_anteriores(aspirante, fecha_alta_ininterrumpida, periodos=None):
 
 def fecha_de_antiguedad(fecha_alta_ininterrumpida, anteriores):
     """La F. Alta Ininterrumpida menos los años anteriores: «como si hubiera entrado
-    sin parar ese día». Sin F. Alta Ininterrumpida no hay antigüedad (None)."""
+    sin parar ese día». Sin F. Alta Ininterrumpida no hay antigüedad (None).
+
+    Desde el 21-12-2026 se restan años ENTEROS del calendario, así que el día y el mes
+    son los de la F. Alta Ininterrumpida y el aumento cae en su aniversario."""
     if not fecha_alta_ininterrumpida:
         return None
     valor = anteriores.valor if isinstance(anteriores, Anteriores) else (anteriores or CERO)
-    return fecha_alta_ininterrumpida - timedelta(days=dias_de_anos(valor))
+    return restar_annos(fecha_alta_ininterrumpida, int(enteros(valor)))
 
 
 # --------------------------------------------------------------------------
@@ -169,6 +222,8 @@ class Antiguedad:
     fecha_antiguedad: date
     cumplidos: int            # los que cuentan para el pago (calendario)
     proximo: date             # día en que cumple el siguiente año (sube el pago)
+    fecha_formula: date = None    # día en que la fórmula de RRHH llega a ese año
+    dias_diferencia: int = 0      # días entre la fórmula y el aumento (+: el aumento después)
 
 
 def calcular(aspirante, fecha_alta_ininterrumpida, referencia=None, periodos=None):
@@ -180,16 +235,36 @@ def calcular(aspirante, fecha_alta_ininterrumpida, referencia=None, periodos=Non
 
     referencia = referencia or date.today()
     anteriores = anos_anteriores(aspirante, fecha_alta_ininterrumpida, periodos)
+    # El TOTAL sigue como el Excel de RRHH (2 decimales, 21-12-2026): con lo que salen
+    # los años anteriores, decimales incluidos. El pago y la fecha, con los enteros.
+    exactos = anteriores.exacto if anteriores.exacto is not None else anteriores.valor
     if not fecha_alta_ininterrumpida:
-        return Antiguedad(total=anteriores.valor, actual=CERO, anteriores=anteriores,
+        return Antiguedad(total=exactos, actual=CERO, anteriores=anteriores,
                           fecha_antiguedad=None, cumplidos=0, proximo=None)
     actual = decimal_de_dias((referencia - fecha_alta_ininterrumpida).days)
     fecha = fecha_de_antiguedad(fecha_alta_ininterrumpida, anteriores)
     cumplidos = annos_de_servicio(fecha, referencia)
+    proximo = aniversario(fecha, cumplidos + 1)
+    formula = fecha_por_formula(fecha_alta_ininterrumpida, cumplidos + 1 - int(anteriores.valor))
     return Antiguedad(
-        total=(anteriores.valor + actual).quantize(Decimal('0.01')), actual=actual,
+        total=(exactos + actual).quantize(Decimal('0.01')), actual=actual,
         anteriores=anteriores, fecha_antiguedad=fecha, cumplidos=cumplidos,
-        proximo=aniversario(fecha, cumplidos + 1))
+        proximo=proximo, fecha_formula=formula,
+        dias_diferencia=(proximo - formula).days if proximo and formula else 0)
+
+
+def diferencia_con_la_formula(fecha_alta_ininterrumpida, fecha_antiguedad, annos):
+    """`(día de la fórmula, días de diferencia)` para el aniversario de `annos` años
+    (recordatorio REC-ANTIGUEDAD). Los años anteriores salen de las dos fechas."""
+    from .annos_servicio import aniversario
+
+    if not fecha_alta_ininterrumpida or not fecha_antiguedad:
+        return None, 0
+    anteriores = fecha_alta_ininterrumpida.year - fecha_antiguedad.year
+    if (fecha_alta_ininterrumpida.month, fecha_alta_ininterrumpida.day) < (fecha_antiguedad.month, fecha_antiguedad.day):
+        anteriores -= 1
+    formula = fecha_por_formula(fecha_alta_ininterrumpida, annos - anteriores)
+    return formula, (aniversario(fecha_antiguedad, annos) - formula).days
 
 
 def de_contrato(contrato, referencia=None):
@@ -214,20 +289,15 @@ def fecha_calculada(contrato):
 def recalcular(contrato, hoy=None):
     """Guarda en el contrato su fecha de antigüedad si cambió. Devuelve la nueva.
 
-    Si el cambio mueve los años cumplidos de un contrato que ya existía (se corrigió
-    la F. Alta Ininterrumpida, se escribieron años anteriores, se cerró o se corrigió
-    una etapa), lo apunta en ``ajuste_antiguedad`` para que Subsanación (CTR-025) pida
-    el movimiento de nómina, igual que en un aniversario (decisión del 08-12-2026).
     No pasa por ``save()``: es un dato derivado y no debe disparar la Auditoría ni las
-    reglas del contrato.
+    reglas del contrato. Desde el 21-12-2026 ya no apunta ``ajuste_antiguedad`` (las
+    correcciones a mano no piden movimiento de nómina: CTR-025 solo mira el
+    aniversario). ``hoy`` se conserva por compatibilidad con quien lo llama.
     """
-    from prenomina.captura import annos_de_servicio
-
     from .models import CAlta
 
     if not contrato.pk:
         return None
-    hoy = hoy or date.today()
     guardada = (CAlta.objects.filter(pk=contrato.pk)
                 .values_list('fecha_antiguedad', flat=True).first())
     nueva = fecha_calculada(contrato)
@@ -235,11 +305,6 @@ def recalcular(contrato, hoy=None):
         contrato.fecha_antiguedad = nueva
         return nueva
     cambios = {'fecha_antiguedad': nueva}
-    if guardada and nueva:
-        antes, despues = annos_de_servicio(guardada, hoy), annos_de_servicio(nueva, hoy)
-        if antes != despues:
-            cambios['ajuste_antiguedad'] = {'fecha': hoy.isoformat(), 'antes': antes, 'despues': despues}
-            contrato.ajuste_antiguedad = cambios['ajuste_antiguedad']
     CAlta.objects.filter(pk=contrato.pk).update(**cambios)
     contrato.fecha_antiguedad = nueva
     return nueva
@@ -273,9 +338,14 @@ def leer_cambio(datos):
         return '', None, ''
     valor = datos.get('anos_anteriores')
     try:
-        valor = Decimal(str(valor)).quantize(Decimal('0.01')) if valor not in (None, '') else None
+        valor = Decimal(str(valor).strip().replace(',', '.')) if valor not in (None, '') else None
     except ArithmeticError:
         valor = None
+    # Solo años ENTEROS desde el 21-12-2026: «5» o «5.00» valen; «5.40» no.
+    if valor is not None and valor != valor.to_integral_value():
+        valor = None
+    if valor is not None:
+        valor = int(valor)
     if accion == 'poner' and (valor is None or valor < 0 or valor > ANNOS_ANTERIORES_MAXIMO):
         return '', None, ''
     return accion, valor, (datos.get('anos_anteriores_motivo') or '').strip()[:255]

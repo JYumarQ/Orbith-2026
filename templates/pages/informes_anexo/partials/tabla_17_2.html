@@ -37,7 +37,7 @@
     </thead>
     <tbody>
         {% for fila in filas %}
-            <tr class="{% if fila.vacante %}anx-f-vacante{% endif %}">
+            <tr {% if fila.vacante %}class="anx-f-vacante"{% elif fila.aspirante_id %}class="cursor-pointer" title="Pulse para ver su histórico" onclick="abrirModalHistorico('{% url 'historico_trabajador' fila.aspirante_id %}')"{% endif %}>
                 <td class="td-cifra">{{ fila.expediente|default:"—" }}</td>
                 <td class="td-nombre">{{ fila.cargo }}</td>
                 <td class="text-center">

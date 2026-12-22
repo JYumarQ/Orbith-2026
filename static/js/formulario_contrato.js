@@ -688,12 +688,13 @@
             .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    // Acepta punto o coma (RRHH escribe 17.57) y como mucho 2 decimales. Se comprueba
-    // el TEXTO: con números, 4.56 × 100 no da 456 justo y parecería tener más decimales.
+    // Solo años ENTEROS desde el 21-12-2026 (decisión de RRHH): el aumento cae en el
+    // aniversario de la F. Alta Ininterrumpida. Se comprueba el TEXTO.
     function leer(texto) {
-        const limpio = String(texto || '').trim().replace(',', '.');
-        return /^\d{1,2}(\.\d{1,2})?$/.test(limpio) ? parseFloat(limpio) : NaN;
+        const limpio = String(texto || '').trim();
+        return /^\d{1,2}$/.test(limpio) ? parseInt(limpio, 10) : NaN;
     }
+    const AVISO_ENTEROS = 'Escriba un número entero de 0 a 80 (sin decimales).';
 
     function recalcular() {
         if (window.htmx && document.getElementById('disparador-annos')) {
@@ -731,7 +732,7 @@
             html: '<p class="text-start small mb-2">Los años anteriores de un contrato ya creado solo los cambia el ' +
                   '<strong>Administrador</strong> (o quien tenga el permiso especial «Ajustar años de servicio»). ' +
                   'Escriba cuántos son y se le preparará la solicitud.</p>' +
-                  '<input id="swalPedirAnnos" type="text" inputmode="decimal" maxlength="5" class="swal2-input" placeholder="Años, p. ej. 4.56">' +
+                  '<input id="swalPedirAnnos" type="text" inputmode="numeric" maxlength="2" class="swal2-input" placeholder="Años enteros, p. ej. 4">' +
                   '<input id="swalPedirMotivo" type="text" maxlength="255" class="swal2-input" placeholder="Motivo: p. ej. expediente laboral">',
             showCancelButton: true, cancelButtonText: 'Cancelar',
             confirmButtonText: '<i class="fas fa-paper-plane me-1"></i> Pedírselo al Administrador',
@@ -740,10 +741,10 @@
             preConfirm: function () {
                 const v = leer(document.getElementById('swalPedirAnnos').value);
                 if (isNaN(v) || v > 80) {
-                    Swal.showValidationMessage('Escriba un número de 0 a 80, con 2 decimales como mucho.');
+                    Swal.showValidationMessage(AVISO_ENTEROS);
                     return false;
                 }
-                return { valor: v.toFixed(2), motivo: document.getElementById('swalPedirMotivo').value.trim() };
+                return { valor: String(v), motivo: document.getElementById('swalPedirMotivo').value.trim() };
             }
         }).then(function (r) {
             if (!r.isConfirmed) return;
@@ -781,12 +782,14 @@
             title: 'Años de servicio anteriores',
             // Texto de RRHH (Armides, 15-12-2026).
             html: '<p class="text-start small mb-2">Años trabajados en el sector <strong>antes</strong> de la ' +
-                  'F. Alta Ininterrumpida (por ejemplo 4.56). Orbith suma automáticamente estos años a los ' +
-                  'ininterrumpidos en la entidad.</p>' +
+                  'F. Alta Ininterrumpida, en <strong>años enteros</strong> (por ejemplo 4). Orbith suma automáticamente ' +
+                  'estos años a los ininterrumpidos en la entidad, y el aumento llega en el aniversario de la ' +
+                  'F. Alta Ininterrumpida.</p>' +
                   (d.directo === '1' ? '<p class="text-start small text-primary mb-2">Con su permiso especial, si solo ' +
                       'cambia los años, se guardan al guardar el contrato, sin pasar por el Administrador.</p>' : '') +
                   '<p class="text-start small text-muted mb-1">Ahora: ' + esc(anteriores) + ' (' + esc(fuente) + ').</p>' +
-                  '<input id="swalAnteriores" type="text" inputmode="decimal" maxlength="5" class="swal2-input mt-2" value="' + esc(anteriores) + '">' +
+                  (d.aumento ? '<p class="text-start small text-muted mb-1">' + esc(d.aumento) + '</p>' : '') +
+                  '<input id="swalAnteriores" type="text" inputmode="numeric" maxlength="2" class="swal2-input mt-2" value="' + esc(anteriores) + '">' +
                   '<input id="swalMotivo" type="text" maxlength="255" class="swal2-input" ' +
                   'placeholder="Motivo (opcional): p. ej. expediente laboral" value="' + esc(d.motivo) + '">' +
                   '<p id="swalTotal" class="small mt-3 mb-0"></p>',
@@ -803,7 +806,7 @@
                 const pintar = function () {
                     const v = leer(entrada.value);
                     document.getElementById('swalTotal').textContent = isNaN(v) ? '' :
-                        'Total hoy: ' + v.toFixed(2) + ' + ' + actual.toFixed(2) + ' = ' + (v + actual).toFixed(2) + ' años';
+                        'Total hoy: ' + v + ' + ' + actual.toFixed(2) + ' = ' + (v + actual).toFixed(2) + ' años';
                 };
                 entrada.addEventListener('input', pintar);
                 // Enter acepta aquí, nunca envía el formulario del contrato.
@@ -819,10 +822,10 @@
             preConfirm: function () {
                 const v = leer(document.getElementById('swalAnteriores').value);
                 if (isNaN(v) || v > 80) {
-                    Swal.showValidationMessage('Escriba un número de 0 a 80, con 2 decimales como mucho.');
+                    Swal.showValidationMessage(AVISO_ENTEROS);
                     return false;
                 }
-                return { valor: v.toFixed(2), motivo: document.getElementById('swalMotivo').value.trim() };
+                return { valor: String(v), motivo: document.getElementById('swalMotivo').value.trim() };
             }
         }).then(function (r) {
             if (r.isConfirmed) {

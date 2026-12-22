@@ -128,6 +128,8 @@ def _fila(cargo, contrato, referencia):
 
     return {
         'expediente': contrato.no_expediente if contrato else '',
+        # Para abrir su histórico al pulsar la fila (22-12-2026).
+        'aspirante_id': contrato.aspirante_id if contrato else None,
         'cargo': ncargo.descripcion,
         # La inicial, no el código: «C» para los dos tipos de Cuadro, «T», «A»,
         # «S», «O». Es lo que pide el modelo oficial, y el mapa es el mismo que ya

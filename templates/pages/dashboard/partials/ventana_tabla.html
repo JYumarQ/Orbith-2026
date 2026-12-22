@@ -10,19 +10,23 @@
     <table class="table orb-tabla">
       <thead><tr>
         {% for rotulo, clave, tipo in t.tabla.columnas %}
-        <th{% if tipo == 'num' or tipo == 'dinero' %} class="text-end"{% endif %}>{{ rotulo }}</th>
+        <th{% if tipo == 'num' or tipo == 'dinero' or tipo == 'pct' %} class="text-end"{% endif %}>{{ rotulo }}</th>
         {% endfor %}
       </tr></thead>
       <tbody>
         {% for fila in t.pagina %}
-        <tr{% if fila.aspirante_id %} class="cursor-pointer" title="Doble clic para ver su histórico"
-            ondblclick="abrirModalHistorico('{% url 'historico_trabajador' fila.aspirante_id %}')"{% endif %}>
+        {% comment %}Un clic abre el histórico (22-12-2026, antes doble clic): dentro de las
+           ventanas todo se abre con un clic, como las filas de DPS, DPE y Otros.{% endcomment %}
+        <tr{% if fila.aspirante_id %} class="cursor-pointer" title="Pulse para ver su histórico"
+            onclick="abrirModalHistorico('{% url 'historico_trabajador' fila.aspirante_id %}')"{% elif fila.abrir %} class="cursor-pointer" title="Pulse para ver sus trabajadores"
+            onclick="abrirVentanaDe('activos', '{{ fila.abrir|escapejs }}')"{% elif fila.es_total %} class="fw-bold table-light"{% endif %}>
           {% for rotulo, clave, tipo in t.tabla.columnas %}
           {% with valor=fila|campo:clave %}
-          <td{% if tipo == 'num' or tipo == 'dinero' %} class="text-end"{% endif %}>
+          <td{% if tipo == 'num' or tipo == 'dinero' or tipo == 'pct' %} class="text-end{% if tipo == 'pct' %} text-muted small{% endif %}"{% endif %}>
             {% if clave == 'expediente' %}<strong>{{ valor }}</strong>
             {% elif tipo == 'fecha' %}{{ valor|date:"d/m/Y"|default:"—" }}
             {% elif tipo == 'dinero' %}{% if valor is not None %}${{ valor|floatformat:2 }}{% else %}—{% endif %}
+            {% elif tipo == 'pct' %}{% if valor is not None %}{{ valor|floatformat:1 }} %{% else %}—{% endif %}
             {% else %}{{ valor|default_if_none:"—" }}{% endif %}
           </td>
           {% endwith %}

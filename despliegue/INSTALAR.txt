@@ -1,136 +1,59 @@
-========================================================================================================================
-ORBITH 3.12.1 — ACTUALIZAR EL SERVIDOR SIN INTERNET
-Para el Jefe de Informática · Empresa Eléctrica Camagüey · 21/12/2026
-========================================================================================================================
+ORBITH 3.13.0 — INSTALACIÓN EN EL SERVIDOR (sin internet)
+Empresa Eléctrica Camagüey · Informática
+================================================================================
 
-La 3.12.1 arregla el fallo de la primera actualización desde la web (21-12-2026, se deshizo sola: el programa gunicorn
-de la versión nueva buscaba Python en una carpeta que desaparece al cambiar de versión). Esa actualización la hace la
-versión instalada, por eso el arreglo tiene que llegar una vez más por la memoria.
+Ejecute todo como el usuario ebm, no como root. Tarda unos minutos.
 
-La memoria trae orbith.tar.gz (código, paquetes de Python y script, sin contraseñas) y esta hoja. Orbith vive siempre
-en /home/ebm/orbith: la versión actual se guarda con la fecha y el servicio y Nginx no se cambian. Ejecute todo como el
-usuario ebm, no como root.
+INSTALAR
+--------------------------------------------------------------------------------
+1. Copie orbith.tar.gz a /home/ebm (si hay uno antiguo, sustitúyalo) y compruebe
+   que la huella es la misma:
 
-
-========================================================================================================================
-UNA SOLA VEZ (solo si no se hizo al instalar la 3.12.0)
-========================================================================================================================
-
-Nginx: en la configuración de Orbith, quite el bloque "location /static/ { ... }" y, si lo hay, también el de
-"location /media/ { ... }", y recargue Nginx. Orbith sirve sus estilos y las fotos (solo a quien ha iniciado sesión).
-
-Modo depuración: en /home/ebm/orbith/core/.env la línea debe ser DEBUG=False (con el servicio detenido, en el paso 2).
-
-Que Orbith vuelva a arrancar solo si se cae: esta orden debe responder Restart=on-failure
-
-   systemctl show gunicorn.service -p Restart
-
-   Si responde Restart=no:  sudo systemctl edit gunicorn.service , escriba estas dos líneas, guarde y salga,
-   y después  sudo systemctl daemon-reload
-
-   [Service]
-   Restart=on-failure
-
-Y estas dos deben decir «active» y «enabled» (solo leen):
-
-   systemctl is-active gunicorn.socket
-   systemctl is-enabled gunicorn.socket
-
-
-========================================================================================================================
-ACTUALIZAR
-========================================================================================================================
-
-1. Copie orbith.tar.gz al servidor (por ejemplo a /home/ebm/usb) y compruebe que su huella es esta:
    HUELLA_DEL_PAQUETE
 
-   sha256sum /home/ebm/usb/orbith.tar.gz
+   sha256sum /home/ebm/orbith.tar.gz
 
-2. Ponga Orbith en modo mantenimiento y detenga su servicio, como siempre.
+2. Ponga Orbith en mantenimiento y detenga su servicio, como siempre.
 
-3. Ejecute estas cuatro órdenes (copie cada línea entera):
+3. Ejecute estas cuatro órdenes, una a una y en la misma ventana:
 
-   ANTERIOR=/home/ebm/orbith-$(date +%F); [ -e "$ANTERIOR" ] && ANTERIOR="${ANTERIOR}_$(date +%H%M)"; echo "$ANTERIOR"
-   mv -T /home/ebm/orbith "$ANTERIOR"
-   tar -xzkf /home/ebm/usb/orbith.tar.gz -C /home/ebm
-   bash /home/ebm/orbith/despliegue/actualizar.sh "$ANTERIOR"
+ANTERIOR=/home/ebm/orbith-$(date +%F); [ -e "$ANTERIOR" ] && ANTERIOR="${ANTERIOR}_$(date +%H%M)"; echo "$ANTERIOR"
+mv -T /home/ebm/orbith "$ANTERIOR"
+tar -xzkf /home/ebm/orbith.tar.gz -C /home/ebm
+bash /home/ebm/orbith/despliegue/actualizar.sh "$ANTERIOR"
 
-   La primera elige el nombre de la versión actual: orbith-AAAA-MM-DD con la fecha de hoy o, si hoy ya hay una
-   carpeta con ese nombre, orbith-AAAA-MM-DD_HHMM (con la hora); lo escribe en pantalla. La segunda le pone ese nombre.
-   La tercera crea la carpeta orbith nueva. La cuarta es el script: pregunta una vez, copia la configuración, las fotos
-   y el registro de errores, instala los paquetes de Python sin internet, hace una copia de la base de datos y la
-   actualiza. Tarda unos minutos. Las cuatro en la misma ventana: la primera guarda el nombre para las demás.
+   La última pregunta una vez, copia la base de datos y hace el resto.
 
-4. Arranque el servicio. En Orbith, menú del usuario > Acerca de Orbith debe decir 3.12.1. Quite el modo mantenimiento.
+4. Arranque el servicio. Acerca de Orbith debe decir 3.13.0. Quite el
+   mantenimiento.
 
-5. El Administrador de Orbith, en el panel de administración, Soporte > Actualizar Orbith, descarga el diagnóstico
-   del servidor y se lo envía a Juan. Su apartado «Actualizar desde la web» debe decir SÍ. En el apartado
-   «3. Actualizar» puede seguir viéndose el intento del 21-12 («Falló y se deshizo»): es normal.
+PROBAR LA ACTUALIZACIÓN DESDE LA WEB (con Informática delante)
+--------------------------------------------------------------------------------
+5. El Administrador entra en el panel de administración, Soporte > Actualizar
+   Orbith, sube el orbith.tar.gz de la 3.13.1, pulsa «Preparar la actualización»
+   y, cuando diga «Lista para actualizar», pulsa «Actualizar».
 
-6. CON INFORMÁTICA DELANTE, la prueba de la actualización desde la web (la 3.12.2, que trae Juan aparte, es pequeña y
-   sirve de prueba): el Administrador, en Soporte > Actualizar Orbith, sube orbith.tar.gz de la 3.12.2, pulsa
-   «Preparar la actualización» y, cuando diga «Lista para actualizar», «Actualizar». Al terminar, Acerca de Orbith
-   debe decir 3.12.2; reábralo desde Usuarios. Si algo falla, Orbith lo deshace solo; si aun así no arrancara,
-   Informática vuelve a la versión anterior como dice «SI ALGO FALLA». La versión anterior queda guardada como hacen
-   ustedes, con la fecha: /home/ebm/orbith-AAAA-MM-DD (si ese día ya existe una, con la hora). Lo interno de la
-   actualización desde la web (paquetes subidos, registros, la versión en preparación y los paquetes de Python de
-   cada versión) va todo dentro de /home/ebm/orbith-actualizaciones. Envíe a Juan el registro de la actualización
-   (Soporte > Actualizar Orbith, apartado «4. Registros»), salga bien o mal.
+6. Al terminar, Acerca de Orbith debe decir 3.13.1. Se reabre desde Usuarios. Si
+   algo falla, Orbith vuelve solo a la 3.13.0. Envíe a Juan el registro (apartado
+   «4. Registros»), salga bien o mal.
 
+SI ALGO FALLA EN EL PASO 3
+--------------------------------------------------------------------------------
+El script se detiene, dice el motivo y muestra las órdenes para volver a la
+versión anterior. Envíe a Juan el archivo .log que indica.
 
-========================================================================================================================
-SI ALGO FALLA
-========================================================================================================================
+OPCIONAL: que Orbith arranque solo si alguna vez se cae
+--------------------------------------------------------------------------------
+sudo mkdir -p /etc/systemd/system/gunicorn.service.d
+printf '[Service]\nRestart=on-failure\n' | sudo tee /etc/systemd/system/gunicorn.service.d/override.conf
+sudo systemctl daemon-reload
 
-El script se detiene, explica el motivo, indica el archivo .log que debe enviar a Juan y muestra las órdenes exactas
-para volver a la versión anterior (si ya había tocado la base, también la de restaurar la copia que hizo antes).
+   Para comprobarlo (debe decir Restart=on-failure):
+systemctl show gunicorn.service -p Restart
 
-Para volver a la versión anterior días después: detenga el servicio, cambie el nombre de /home/ebm/orbith, devuelva la
-carpeta con la fecha a /home/ebm/orbith y restaure la copia de /home/ebm/orbith-respaldos (los datos de conexión están
-en core/.env). Se pierde lo registrado en Orbith desde la actualización.
-
-pg_restore --clean --if-exists --no-owner -h HOST -p PUERTO -U USUARIO -d BASE /home/ebm/orbith-respaldos/COPIA.dump
-
-
-========================================================================================================================
-CAMBIOS EN LA BASE DE DATOS (para Seguridad Informática)
-========================================================================================================================
-
-Solo se aplican los que la base aún no tiene. Ninguno borra contratos, personas, movimientos ni plantilla, y no hacen
-falta extensiones ni permisos nuevos en PostgreSQL.
-
-3.7    usuarios 0010: firmantes de los Anexos en el perfil.
-       contratos 0029: situación (departamento, cargo…) en los cambios externos.
-3.8.0  usuarios 0011: perfiles de permisos especiales. auditoria 0005: marca de permiso especial.
-       contratos 0030: marca "escrito a mano". subsanacion 0008: estado activo/inactivo de las reglas.
-3.8.1  bolsa 0010: BORRA la columna "unidad organizativa" de la ficha de la persona, un dato duplicado que se
-       contradecía con el contrato.
-3.8.2  nomencladores 0014-0015, prenomina 0009-0010, strorganizativa 0017, configuracion 0008: campo "orden" en los
-       nomencladores y protección contra borrados.
-3.9.0  subsanacion 0009: desactiva las reglas de Pre-Nómina y ajusta la gravedad de los avisos.
-       usuarios 0012: opción "Todas las unidades". bolsa 0011: nombre y apellidos hasta 40 letras.
-3.9.1  strorganizativa 0018: los cargos de las unidades Temporales pasan a "Fuera de Plantilla", salvo los que tienen
-       contrato Indeterminado.
-3.9.2  soporte 0006 y auditoria 0006: copia de la base de datos desde el admin.
-3.10.0 contratos 0031: el contrato sin F. de Contratación toma la de su Alta Inicial. configuracion 0009: fecha desde
-       la que se avisan los años de servicio. ranking 0002: «Más mejorado del mes». soporte 0007 y auditoria 0007:
-       actualizar Orbith desde el admin. notificaciones 0015-0016: autor de los avisos; los avisos de actividad
-       pasan a leídos y se BORRAN los de reglas informativas y los de más de 60 días. subsanacion 0010: nueva
-       fórmula de la salud de los datos; se ocultan los avisos de las reglas desactivadas.
-3.10.1 bolsa 0012: corrige la fecha de nacimiento de las personas cuyo carné marca un siglo imposible (el carné no
-       se toca). nomencladores 0016, contratos 0032-0033 y cierres 0011: el Registro Militar pasa a ser un
-       nomenclador de 6 valores; contratos, bajas, solicitudes y cierres pasan su sigla al valor nuevo y se BORRA la
-       columna de la sigla. cierres 0012: marca de cierre automático. progreso 0041: texto de la Guía del cierre.
-3.11.0 bolsa 0013: campos nuevos, vacíos, para los años de servicio anteriores escritos a mano. usuarios 0013: permiso
-       especial «Ajustar años de servicio». contratos 0034: solo cambia el nombre visible «F. Alta Ininterrumpida».
-       contratos 0035-0036: fecha de antigüedad de cada contrato y de cada baja; se rellena con las etapas que
-       Orbith ya conoce (casi todos quedan con su F. Alta Ininterrumpida). cierres 0013-0014: «Fecha Cargo Actual» y
-       fecha de antigüedad en la foto de cada cierre (la primera se rellena con los movimientos de cada mes).
-       progreso 0042: texto de la Guía.
-3.11.1 contratos 0037: marca «renueva el contrato» en los movimientos de nómina; se rellena por persona y en orden
-       de fechas (renueva si cambia los días, el tipo, el motivo o la plaza, o si el contrato ya había vencido).
-       cierres 0015: fecha desde la que cuenta el vencimiento en la foto de cada cierre (se rellena con los
-       movimientos hasta el último día de cada mes).
-3.12.0 configuracion 0010: hora del mantenimiento avisado (un campo nuevo, vacío).
-3.12.1 ninguno.
-========================================================================================================================
+CAMBIOS EN LA BASE DE DATOS (Seguridad Informática)
+--------------------------------------------------------------------------------
+bolsa 0014      Los años de servicio anteriores pasan a número entero (se quitan
+                los decimales).
+contratos 0038  Recalcula la fecha de antigüedad de los contratos.
+No borran contratos, personas ni plantilla, y no piden permisos nuevos.

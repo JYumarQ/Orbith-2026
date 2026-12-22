@@ -1,7 +1,10 @@
 """Importar y exportar el nomenclador de cargos en Excel (admin de Django).
 
 Formato (el mismo de «Cargos OK.xlsx»): hoja «CARGOS_CODIGO» (o la primera) con
-las columnas Cargos · Grupo Escala · Categoría Ocupacional · Salario Básico.
+las columnas Cargos · Grupo Escala · Categoría Ocupacional · Salario Básico y, desde
+el 21-12-2026, las OPCIONALES Puesto Clave (Sí/No) y Familias (nombres separados
+por «;»). Si una opcional no está en el Excel, ese dato de los cargos no se toca; si
+está, manda lo que diga (vacía = No / sin familias).
 Reglas comunes en `core/excel_admin.py`: todo o nada, simular, nunca borra.
 
 Mejoras sobre el importador anterior (24-10-2026):
@@ -23,7 +26,7 @@ from openpyxl import load_workbook
 
 from core.excel_admin import Simulacion, clave, columnas, hoja_con_titulos, libro_vacio, limpio
 
-from .models import NCargo, NGrupoEscala
+from .models import NCargo, NFamiliaCargo, NGrupoEscala
 from .utils import obtener_categoria_codigo
 
 HOJA = 'CARGOS_CODIGO'
@@ -33,6 +36,29 @@ COLUMNAS = [
     ('categoria', ('Categoría Ocupacional', 'Categoria', 'Categoría')),
     ('salario', ('Salario Básico', 'Salario Basico', 'Salario')),
 ]
+#: Opcionales (21-12-2026): si faltan, esos datos no se tocan.
+OPCIONALES = [
+    ('clave', ('Puesto Clave', 'Puestos Claves', 'Puesto Claves')),
+    ('familias', ('Familias', 'Familia', 'Familias de Cargos')),
+]
+SEPARADOR_FAMILIAS = ';'
+SI = {'si', 'sí', 's', 'x', '1', 'true', 'verdadero', 'yes'}
+NO = {'', 'no', 'n', '0', 'false', 'falso', '-', '—'}
+
+
+def _si_o_no(texto):
+    """True/False de una celda «Sí»/«No» (también x, 1, vacía = No). None si no se entiende."""
+    texto = (texto or '').strip().lower()
+    if texto in SI:
+        return True
+    if texto in NO:
+        return False
+    return None
+
+
+def _texto_familias(cargo):
+    """«Linieros; Electricistas»: el mismo formato que lee la importación."""
+    return (SEPARADOR_FAMILIAS + ' ').join(f.nombre for f in cargo.familias.all())
 
 
 def _categoria(texto):
@@ -48,8 +74,9 @@ def _leer(archivo):
     primera aparición de cada cargo."""
     libro = load_workbook(archivo, read_only=True, data_only=True)
     hoja = libro[HOJA] if HOJA in libro.sheetnames else libro.worksheets[0]
-    fila_titulos, col = columnas(hoja, COLUMNAS)
+    fila_titulos, col = columnas(hoja, COLUMNAS, OPCIONALES)
     grupos = {clave(g.nivel): g for g in NGrupoEscala.objects.all()}
+    familias = {clave(f.nombre): f for f in NFamiliaCargo.objects.all()}
 
     filas, repetidos, errores = {}, [], []
     for numero, valores in enumerate(hoja.iter_rows(min_row=fila_titulos + 1, values_only=True),
@@ -57,6 +84,8 @@ def _leer(archivo):
         def celda(nombre):
             i = col[nombre]
             return limpio(valores[i]) if i < len(valores) else ''
+
+        es_clave = elegidas = None
 
         nombre = celda('cargo')
         if not nombre:
@@ -78,12 +107,30 @@ def _leer(archivo):
             problemas.append('la categoría «%s» no se reconoce' % celda('categoria'))
         if salario is None or salario < 0:
             problemas.append('el salario «%s» no es una cifra válida' % celda('salario'))
+        if 'clave' in col:
+            es_clave = _si_o_no(celda('clave'))
+            if es_clave is None:
+                problemas.append('Puesto Clave «%s» no se entiende (escriba Sí o No)' % celda('clave'))
+        if 'familias' in col:
+            elegidas, desconocidas = [], []
+            for nombre_familia in celda('familias').split(SEPARADOR_FAMILIAS):
+                nombre_familia = nombre_familia.strip()
+                if not nombre_familia:
+                    continue
+                familia = familias.get(clave(nombre_familia))
+                (elegidas if familia else desconocidas).append(familia or nombre_familia)
+            if desconocidas:
+                problemas.append('la familia %s no existe' % ', '.join('«%s»' % f for f in desconocidas))
         if problemas:
             errores.append('Fila %d («%s»): %s.' % (numero, nombre, '; '.join(problemas)))
             continue
 
         datos = {'descripcion': nombre, 'grupo_escala': grupo, 'cat_ocupacional': categoria,
                  'salario_basico': salario}
+        if es_clave is not None:
+            datos['puesto_clave'] = es_clave
+        if elegidas is not None:
+            datos['familias'] = elegidas
         k = (clave(nombre), clave(grupo.nivel))
         if k in filas:
             primera, anteriores = filas[k]
@@ -107,7 +154,29 @@ def _diferencias(cargo, datos):
         cambios.append('categoría %s → %s' % (cargo.cat_ocupacional, datos['cat_ocupacional']))
     if (cargo.salario_basico or Decimal('0')) != datos['salario_basico']:
         cambios.append('salario %s → %s' % (cargo.salario_basico, datos['salario_basico']))
+    if 'puesto_clave' in datos and bool(cargo.puesto_clave) != datos['puesto_clave']:
+        cambios.append('puesto clave %s → %s' % (_texto_si_no(cargo.puesto_clave),
+                                                 _texto_si_no(datos['puesto_clave'])))
+    if 'familias' in datos:
+        antes = sorted(f.nombre for f in cargo.familias.all())
+        despues = sorted(f.nombre for f in datos['familias'])
+        if antes != despues:
+            cambios.append('familias %s → %s' % (', '.join(antes) or '—', ', '.join(despues) or '—'))
     return cambios
+
+
+def _texto_si_no(valor):
+    return 'Sí' if valor else 'No'
+
+
+def _guardar(cargo, datos):
+    """Guarda los datos simples con `save()` (Auditoría) y después las familias."""
+    for campo, valor in datos.items():
+        if campo != 'familias':
+            setattr(cargo, campo, valor)
+    cargo.save()
+    if 'familias' in datos:
+        cargo.familias.set(datos['familias'])
 
 
 def importar_cargos(archivo, estrategia='SALTAR', simular=False):
@@ -130,14 +199,14 @@ def importar_cargos(archivo, estrategia='SALTAR', simular=False):
     # Mismo nombre y mismo grupo = el mismo cargo. Si hubiera dos iguales en la base,
     # se toma el más antiguo (el otro ya era un duplicado antes de importar).
     existentes = {}
-    for c in NCargo.objects.select_related('grupo_escala').order_by('-pk'):
+    for c in NCargo.objects.select_related('grupo_escala').prefetch_related('familias').order_by('-pk'):
         existentes[(clave(c.descripcion), clave(c.grupo_escala.nivel if c.grupo_escala_id else ''))] = c
     try:
         with transaction.atomic():
             for k, (numero, datos) in filas.items():
                 cargo = existentes.get(k)
                 if cargo is None:
-                    NCargo.objects.create(**datos)
+                    _guardar(NCargo(), datos)
                     resultado['creados'].append(datos['descripcion'])
                     continue
                 cambios = _diferencias(cargo, datos)
@@ -146,9 +215,7 @@ def importar_cargos(archivo, estrategia='SALTAR', simular=False):
                 elif estrategia != 'ACTUALIZAR':
                     resultado['saltados'].append('%s: %s' % (cargo.descripcion, ', '.join(cambios)))
                 else:
-                    for campo, valor in datos.items():
-                        setattr(cargo, campo, valor)
-                    cargo.save()
+                    _guardar(cargo, datos)
                     resultado['actualizados'].append('%s: %s' % (cargo.descripcion, ', '.join(cambios)))
             if simular:
                 raise Simulacion()
@@ -159,12 +226,17 @@ def importar_cargos(archivo, estrategia='SALTAR', simular=False):
 
 
 def exportar_cargos():
-    """El nomenclador en el mismo formato que lee `importar_cargos`."""
+    """El nomenclador en el mismo formato que lee `importar_cargos`, con Puesto Clave y
+    Familias (21-12-2026)."""
     etiquetas = dict(NCargo._meta.get_field('cat_ocupacional').choices)
+    cargos = (NCargo.objects.select_related('grupo_escala').prefetch_related('familias')
+              .order_by('cat_ocupacional', 'descripcion'))
     filas = [(c.descripcion, c.grupo_escala.nivel if c.grupo_escala_id else '',
-              etiquetas.get(c.cat_ocupacional, c.cat_ocupacional), float(c.salario_basico or 0))
-             for c in NCargo.objects.select_related('grupo_escala').order_by('cat_ocupacional', 'descripcion')]
+              etiquetas.get(c.cat_ocupacional, c.cat_ocupacional), float(c.salario_basico or 0),
+              _texto_si_no(c.puesto_clave), _texto_familias(c))
+             for c in cargos]
     libro = libro_vacio()
-    hoja_con_titulos(libro, HOJA, ['Cargos', 'Grupo Escala', 'Categoría Ocupacional', 'Salario Básico'],
-                     filas, [60, 14, 24, 16])
+    hoja_con_titulos(libro, HOJA, ['Cargos', 'Grupo Escala', 'Categoría Ocupacional', 'Salario Básico',
+                                   'Puesto Clave', 'Familias'],
+                     filas, [60, 14, 24, 16, 14, 50])
     return libro

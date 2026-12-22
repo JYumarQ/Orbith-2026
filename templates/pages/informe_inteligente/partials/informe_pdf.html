@@ -179,6 +179,36 @@
         </table>
     {% endfor %}
 
+    {# ---------------------------- Desglose cruzado ------------------------------ #}
+    {% if cruce %}
+        <div class="seccion">{{ cruce.etiqueta_filas }} × {{ cruce.etiqueta_columnas|lower }}</div>
+        <table class="data-table" repeat="1">
+            <tr>
+                <th>{{ cruce.etiqueta_filas }}</th>
+                {% for columna in cruce.columnas %}
+                    <th>{% if columna.valor %}{{ columna.valor }}{% else %}Sin definir{% endif %}</th>
+                {% endfor %}
+                <th>Total</th>
+            </tr>
+            {% for fila in cruce.filas %}
+                <tr class="{% cycle '' 'fila-par' %}">
+                    <td>{% if fila.valor %}{{ fila.valor }}{% else %}Sin definir{% endif %}</td>
+                    {% for casilla in fila.casillas %}
+                        <td class="num"><b>{{ casilla.cantidad }}</b></td>
+                    {% endfor %}
+                    <td class="num"><b>{{ fila.cantidad }}</b> <span style="color: #ea580c;">{{ fila.porcentaje }} %</span></td>
+                </tr>
+            {% endfor %}
+            <tr>
+                <td class="bold">Total</td>
+                {% for columna in cruce.columnas %}
+                    <td class="num"><b>{{ columna.cantidad }}</b> <span style="color: #ea580c;">{{ columna.porcentaje }} %</span></td>
+                {% endfor %}
+                <td class="num"><b>{{ cruce.total }}</b> <span style="color: #ea580c;">{{ cruce.porcentaje_total }} %</span></td>
+            </tr>
+        </table>
+    {% endif %}
+
     {# --------------------------------- Detalle ---------------------------------- #}
     {% if modo == 'resumen' %}
         <div class="seccion">Detalle</div>

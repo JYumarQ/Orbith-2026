@@ -650,3 +650,60 @@
     border-color: var(--inf-gris-400);
     color: var(--inf-gris-900);
 }
+
+/* --------------------------------------------------------------------------
+   Fotografía de un cierre mensual (22-12-2026): cifras y tarjetas pulsables, y
+   todas las tablas (una por departamento) con las columnas en el mismo sitio.
+   -------------------------------------------------------------------------- */
+.cierre-tabla { table-layout: fixed; min-width: 640px; }
+.cierre-tabla col:nth-child(2) { width: 90px; }
+.cierre-tabla col:nth-child(3) { width: 80px; }
+.cierre-tabla col:nth-child(n+4) { width: 70px; }
+.cierre-cifra {
+    border: 0; background: transparent; color: var(--inf-azul); font: inherit; font-weight: 700;
+    padding: 0.1rem 0.45rem; margin: -0.1rem -0.45rem; border-radius: 0.35rem; cursor: pointer;
+}
+.cierre-cifra:hover, .cierre-cifra:focus-visible { background: #eff6ff; text-decoration: underline; outline: none; }
+.inf-kpi[data-cierre-url] { cursor: pointer; transition: box-shadow 0.15s ease; }
+.inf-kpi[data-cierre-url]:hover { box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16); }
+.inf-kpi[data-cierre-url]:focus-visible { outline: 3px solid var(--inf-azul-claro); outline-offset: 2px; }
+
+/* --------------------------------------------------------------------------
+   Resumen de la plantilla (22-12-2026, `informes_anexo/resumen.html`)
+   -------------------------------------------------------------------------- */
+.res-panel { background: #fff; border-radius: 1rem; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); overflow: hidden; }
+.res-panel--desbordable { overflow: visible; }   /* el selector de unidades sale por fuera */
+.res-rotulo { font-size: 0.72rem; font-weight: 700; color: var(--inf-gris-500); }
+.res-titulo {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem;
+    margin: 0; padding: 0.9rem 1rem; font-size: 0.95rem; font-weight: 800; color: var(--inf-gris-800);
+    border-bottom: 1px solid var(--inf-gris-200);
+}
+.res-titulo small { font-size: 0.75rem; font-weight: 600; color: var(--inf-gris-500); }
+.res-titulo--aviso { background: var(--inf-naranja-tinte); color: var(--inf-naranja-oscuro); }
+.res-titulo--aviso small { color: var(--inf-naranja-oscuro); }
+.res-panel .inf-tabla th:first-child, .res-panel .inf-tabla td:first-child { padding-left: 1rem !important; }
+.res-panel .inf-tabla th:last-child, .res-panel .inf-tabla td:last-child { padding-right: 1rem !important; }
+.inf-tabla .res-hija td:first-child { padding-left: 2.25rem !important; font-weight: 500; color: var(--inf-gris-500); }
+.res-col-ocupacion { width: 32%; min-width: 130px; }
+.res-ocupacion { display: flex; align-items: center; gap: 0.6rem; }
+.res-barra { flex: 1 1 auto; height: 8px; border-radius: 4px; background: var(--inf-gris-200); overflow: hidden; }
+.res-barra > span { display: block; height: 100%; border-radius: 4px; background: var(--inf-azul-claro); }
+.res-pct { flex: 0 0 3rem; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.fila-total .res-barra { background: rgba(255, 255, 255, 0.25); }
+.res-panel .inf-tabla .text-end, .res-categorias .td-nombre { white-space: nowrap; }
+.res-circulo { padding: 1rem 1rem 0.5rem; }
+.res-circulo svg { display: block; width: 170px; max-width: 100%; margin: 0 auto; }
+.res-trozo { fill: none; stroke-width: 18; transform: rotate(-90deg); transform-origin: 60px 60px; }
+.res-trozo:hover { stroke-width: 21; }
+.res-circulo-total { text-anchor: middle; font-size: 20px; font-weight: 900; fill: var(--inf-gris-800); }
+.res-circulo-pie { text-anchor: middle; font-size: 8px; font-weight: 700; fill: var(--inf-gris-500); }
+.res-punto { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 0.5rem; }
+.res-matriz th, .res-matriz td { text-align: center !important; font-variant-numeric: tabular-nums; }
+.res-matriz tbody th { font-weight: 700; color: var(--inf-gris-500); text-transform: none; }
+/* Un solo color, de claro a oscuro: la cifra manda y el tinte solo ayuda a encontrarla. */
+.inf-tabla .res-f1 { background-color: #eff6ff; }
+.inf-tabla .res-f2 { background-color: #dbeafe; }
+.inf-tabla .res-f3 { background-color: #bfdbfe; }
+.inf-tabla .res-f4 { background-color: #93c5fd; font-weight: 700; color: #0f172a; }
+.inf-tabla .res-f5 { background-color: #60a5fa; font-weight: 800; color: #0f172a; }

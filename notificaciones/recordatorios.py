@@ -166,6 +166,7 @@ def detectar_proximo_aniversario_antiguedad(queryset=None):
     from datetime import timedelta
 
     from contratos.annos_servicio import avisos_desde, cambios_de_importe
+    from contratos.antiguedad import diferencia_con_la_formula
     from prenomina.models import NEscalaAnnosServicio
 
     contratos = queryset if queryset is not None else (
@@ -186,14 +187,22 @@ def detectar_proximo_aniversario_antiguedad(queryset=None):
             if ultimo and ultimo >= dia:
                 continue  # ya hay un movimiento con fecha efectiva ese día o después
             cuando = 'cumplirá' if dia > hoy else 'cumplió'
+            # La diferencia con la fórmula de RRHH (21-12-2026): el aumento va en el
+            # aniversario de la F. Alta Ininterrumpida; la fórmula (días ÷ 365) llega
+            # a ese año unos días antes por los bisiestos.
+            formula, diferencia = diferencia_con_la_formula(
+                contrato.fecha_alta_entidad, contrato.fecha_para_antiguedad, annos)
+            aclaracion = (f' Es el aniversario de la F. Alta Ininterrumpida; la fórmula de RRHH '
+                          f'(días ÷ 365) llega a {annos} años el {formula:%d/%m/%Y}, {diferencia} '
+                          f'día{"s" if diferencia != 1 else ""} antes.' if formula and diferencia else '')
             yield RecordatorioDetectado(
                 object_id=str(contrato.pk),
                 titulo=f'{contrato.aspirante}: cambio de años de servicio ({annos} años)',
                 mensaje=(
                     f'{contrato.aspirante} {cuando} {annos} años de servicio el '
                     f'{dia:%d/%m/%Y}: el pago por años de servicio pasa de {antes:.2f} a '
-                    f'{despues:.2f}. Registre el movimiento de nómina con fecha efectiva '
-                    f'ese día o posterior.'),
+                    f'{despues:.2f}.{aclaracion} Registre el movimiento de nómina con fecha '
+                    f'efectiva ese día o posterior.'),
                 fecha_objetivo=dia,
                 clave_extra=dia.isoformat(),
                 unidad_organizativa_id=_unidad_del_contrato(contrato),

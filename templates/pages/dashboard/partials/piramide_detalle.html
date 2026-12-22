@@ -11,8 +11,8 @@
       <thead><tr><th>Exp.</th><th>Nombre</th><th class="text-end">Edad</th><th>Cargo</th><th>Unidad</th></tr></thead>
       <tbody>
         {% for f in filas %}
-        <tr class="cursor-pointer" title="Doble clic para ver su histórico"
-            ondblclick="abrirModalHistorico('{% url 'historico_trabajador' f.aspirante_id %}')">
+        <tr class="cursor-pointer" title="Pulse para ver su histórico"
+            onclick="abrirModalHistorico('{% url 'historico_trabajador' f.aspirante_id %}')">
           <td><strong>{{ f.expediente }}</strong></td><td>{{ f.nombre }}</td><td class="text-end">{{ f.edad }}</td>
           <td>{{ f.cargo }}</td><td>{{ f.unidad }}</td>
         </tr>

@@ -133,6 +133,8 @@ def _describir_filtro(campo, valor):
     if campo == 'grado_cientifico':
         return {'MC': 'Máster', 'DC': 'Doctor', 'NINGUNO': 'Sin grado científico'}.get(valor, valor)
     if campo == 'especialidad':
+        if valor == SIN_ESPECIALIDAD:
+            return 'Sin especialidad definida'
         from nomencladores.models import NEspecialidad
         return NEspecialidad.objects.filter(pk=valor).values_list('nombre', flat=True).first() or valor
     if campo == 'municipio':
@@ -141,14 +143,24 @@ def _describir_filtro(campo, valor):
     return valor
 
 
+#: Valor de `?especialidad=` para los que no tienen especialidad (porción «Sin
+#: Definir» del gráfico, 21-12-2026). La lista de Contratos no lo entiende: por eso
+#: esa ventana no lleva «Ver en Contratos».
+SIN_ESPECIALIDAD = 'ninguna'
+
+
 def ventana_activos(request):
     from contratos.filtros import aplicar_filtros
 
     uo_ids, _ = resolver_filtros(request)
     pedidos = [(c, request.GET.get(c)) for c in FILTROS_DE_CONTRATOS if request.GET.get(c)]
-    filtros = SimpleNamespace(GET=_SoloEstos(request.GET, FILTROS_DE_CONTRATOS))
+    sin_especialidad = request.GET.get('especialidad') == SIN_ESPECIALIDAD
+    claves = tuple(c for c in FILTROS_DE_CONTRATOS if not (sin_especialidad and c == 'especialidad'))
+    filtros = SimpleNamespace(GET=_SoloEstos(request.GET, claves))
     activos = _filtrar_por_uo(CAlta.objects.filter(aspirante__estado='ACTIVO'),
                               'cargo__departamento', uo_ids)
+    if sin_especialidad:
+        activos = activos.filter(aspirante__especialidad__isnull=True)
     activos = aplicar_filtros(filtros, activos, solo_comunes=True).select_related(*RELACIONES)
     filas = sorted((_persona(c, tipo=c.tipo.descripcion if c.tipo else '—', fecha_alta=c.fecha_alta)
                     for c in activos), key=lambda f: f['nombre'])
@@ -161,8 +173,190 @@ def ventana_activos(request):
                                     ('CI', 'ci', ''), ('Cargo', 'cargo', ''), ('Unidad', 'unidad', ''),
                                     ('Tipo de contrato', 'tipo', ''), ('F. alta', 'fecha_alta', 'fecha')],
                       filas)],
-        ver_mas=[('Ver en Contratos', _url('list_contrato', pedidos + _unidades_para_listas(request)))],
+        ver_mas=([] if sin_especialidad else
+                 [('Ver en Contratos', _url('list_contrato', pedidos + _unidades_para_listas(request)))]),
         cifras=[('Personas', len(filas))])
+
+
+# --------------------------------------------------------------------------
+# DPS (desglose por sexo) y DPE (desglose por especialidad), 21-12-2026
+# --------------------------------------------------------------------------
+# Decisiones del usuario: un botón DPS en las tarjetas de Raza, Categoría
+# Ocupacional, Tipos de Contratos, Nivel Educacional, Grado Científico y Municipio,
+# y DPE en Especialidad. La ventana es una tabla: cada valor en una fila y en las
+# columnas Mujeres, Hombres y Total, SOLO con cantidades, y el % del total en su
+# columna (22-12-2026: con el % del total y el de la fila en cada casilla era
+# confuso). Cuenta EXACTAMENTE lo mismo que el gráfico (mismos activos,
+# mismas unidades y mismas etiquetas que `DashboardView`). Pulsar una fila abre a
+# sus trabajadores; «Abrir en el Informe Inteligente» lo abre ya generado con el
+# mismo desglose cruzado.
+
+def _valor_raza(c):
+    a = c.aspirante
+    return (a.raza, a.get_raza_display()) if a.raza else (None, 'No definida')
+
+
+def _valor_categoria(c):
+    cat = c.cargo.ncargo.cat_ocupacional if c.cargo_id and c.cargo.ncargo_id else None
+    if cat in ('CDI', 'CEJ'):
+        return 'CUA', 'Cuadros'
+    if cat in ('OPE', 'TEC', 'ADM', 'SER'):
+        return cat, _describir_filtro('cat_ocupacional', cat)
+    return None, 'Sin categoría'
+
+
+def _valor_tipo(c):
+    return (c.tipo.descripcion, c.tipo.descripcion) if c.tipo_id else (None, 'Sin tipo')
+
+
+def _valor_nivel(c):
+    a = c.aspirante
+    return (a.nivel_educ, a.get_nivel_educ_display()) if a.nivel_educ else (None, 'Sin acreditar')
+
+
+def _valor_grado(c):
+    grado = c.aspirante.grado_cientifico
+    if grado in ('MC', 'DC'):
+        return grado, _describir_filtro('grado_cientifico', grado)
+    return 'NINGUNO', 'Ninguno'
+
+
+def _valor_municipio(c):
+    a = c.aspirante
+    return (a.municipio_id, a.municipio.nombre) if a.municipio_id else (None, 'Sin municipio')
+
+
+def _valor_especialidad(c):
+    a = c.aspirante
+    return ((a.especialidad_id, a.especialidad.nombre) if a.especialidad_id
+            else (SIN_ESPECIALIDAD, 'Sin definir'))
+
+
+#: campo del Dashboard -> (nombre, valor de cada contrato, campo del Informe Inteligente)
+CAMPOS_DPS = {
+    'raza': ('Raza', _valor_raza, 'raza'),
+    'cat_ocupacional': ('Categoría ocupacional', _valor_categoria, 'categoria_ocupacional'),
+    'tipo': ('Tipo de contrato', _valor_tipo, 'tipo_contrato'),
+    'nivel_educ': ('Nivel educacional', _valor_nivel, 'nivel_educ'),
+    'grado_cientifico': ('Grado científico', _valor_grado, 'grado_cientifico'),
+    'municipio': ('Municipio', _valor_municipio, 'municipio'),
+    'especialidad': ('Especialidad', _valor_especialidad, 'especialidad'),
+}
+
+#: Las que no son un valor de verdad van al final de la tabla.
+SIN_VALOR = ('No definida', 'Sin categoría', 'Sin tipo', 'Sin acreditar', 'Ninguno',
+             'Sin municipio', 'Sin definir')
+
+
+def _activos_del_grafico(request):
+    """Los mismos activos que cuenta la Dashboard (unidades elegidas incluidas)."""
+    uo_ids, _ = resolver_filtros(request)
+    return _filtrar_por_uo(
+        CAlta.objects.filter(aspirante__estado='ACTIVO').select_related(
+            'aspirante', 'aspirante__especialidad', 'aspirante__municipio', 'tipo',
+            'cargo__ncargo', 'cargo__departamento'),
+        'cargo__departamento', uo_ids)
+
+
+def _pct(parte, base):
+    return round(parte * 100 / base, 1) if base else 0.0
+
+
+def _enlace_informe_inteligente(request, campo_ii):
+    """El Informe Inteligente (otra pestaña) con el cruce campo × sexo ya generado y
+    las mismas unidades que la Dashboard."""
+    _uo_ids, contexto = resolver_filtros(request)
+    elegidas = contexto.get('filtro_uo_seleccionadas_txt') or []
+    unidades = list(UnidadOrganizativa.objects.filter(pk__in=elegidas)
+                    .order_by('orden_informe', 'descripcion').values_list('descripcion', flat=True))
+    return _url('informe_inteligente:index', [('modelo', 'CAlta'), ('cruce_filas', campo_ii),
+                                              ('cruce_columnas', 'sexo')]
+                + [('unidad', u) for u in unidades])
+
+
+COLUMNAS_DPS = [('Mujeres', 'f', 'num'), ('Hombres', 'm', 'num'),
+                ('Total', 'total', 'num'), ('% del total', 't_pt', 'pct')]
+
+
+def ventana_dps(request, campo=None, titulo=None):
+    campo = campo or (request.GET.get('campo') or '').strip()
+    if campo not in CAMPOS_DPS:
+        raise Http404('Campo no válido.')
+    nombre, valor_de, campo_ii = CAMPOS_DPS[campo]
+    grupos = {}
+    for contrato in _activos_del_grafico(request):
+        codigo, etiqueta = valor_de(contrato)
+        grupo = grupos.setdefault(etiqueta, {'codigo': codigo, 'F': 0, 'M': 0, 'total': 0})
+        grupo['total'] += 1
+        if contrato.aspirante.sexo in ('F', 'M'):
+            grupo[contrato.aspirante.sexo] += 1
+    total = sum(g['total'] for g in grupos.values())
+    filas = []
+    for etiqueta, g in sorted(grupos.items(), key=lambda kv: (kv[0] in SIN_VALOR, -kv[1]['total'], kv[0])):
+        fila = {'nombre': etiqueta, 'f': g['F'], 'm': g['M'],
+                'total': g['total'], 't_pt': _pct(g['total'], total)}
+        if g['codigo'] not in (None, ''):
+            fila['abrir'] = '%s=%s' % (campo, g['codigo'])
+        filas.append(fila)
+    mujeres = sum(g['F'] for g in grupos.values())
+    hombres = sum(g['M'] for g in grupos.values())
+    if filas:
+        filas.append({'nombre': 'Total', 'es_total': True, 'f': mujeres, 'm': hombres,
+                      'total': total, 't_pt': 100.0 if total else 0.0})
+    return Ventana(
+        titulo=titulo or ('DPS · %s por sexo' % nombre),
+        tablas=[Tabla(nombre, [(nombre, 'nombre', '')] + COLUMNAS_DPS, filas)],
+        ver_mas=[('Abrir en el Informe Inteligente', _enlace_informe_inteligente(request, campo_ii), True)],
+        cifras=[('Trabajadores', total), ('Mujeres', mujeres), ('Hombres', hombres)],
+        pista='Buscar %s…' % nombre.lower(),
+        nota='Pulse una fila para ver a sus trabajadores.')
+
+
+def ventana_dpe(request):
+    return ventana_dps(request, campo='especialidad', titulo='DPE · Desglose por especialidad')
+
+
+#: La porción «Otros» de los gráficos Top 5 + Otros (Especialidad y, desde el
+#: 22-12-2026, Municipio): campo -> (título, plural, valor de cada contrato).
+CAMPOS_OTROS = {
+    'especialidad': ('Especialidad', 'especialidades', _valor_especialidad),
+    'municipio': ('Municipio', 'municipios', _valor_municipio),
+}
+
+
+def ventana_otros(request):
+    """La porción «Otros» de un gráfico: los valores que no caben en los 5 primeros.
+    El gráfico manda cuáles enseñó (`excluir`) y si «Sin definir» era uno de ellos
+    (`sin=1`), así la ventana suma exactamente lo mismo que la porción."""
+    campo = (request.GET.get('campo') or 'especialidad').strip()
+    if campo not in CAMPOS_OTROS:
+        raise Http404('Campo no válido.')
+    nombre, plural, valor_de = CAMPOS_OTROS[campo]
+    excluir = {int(v) for v in (request.GET.get('excluir') or '').split(',') if v.strip().isdigit()}
+    quitar_sin = request.GET.get('sin') == '1'
+    grupos = {}
+    for contrato in _activos_del_grafico(request):
+        codigo, etiqueta = valor_de(contrato)
+        sin_valor = codigo in (None, SIN_ESPECIALIDAD)
+        if codigo in excluir or (quitar_sin and sin_valor):
+            continue
+        grupo = grupos.setdefault(etiqueta, {'codigo': codigo, 'total': 0, 'sin': sin_valor})
+        grupo['total'] += 1
+    filas = []
+    for etiqueta, g in sorted(grupos.items(), key=lambda kv: (kv[1]['sin'], -kv[1]['total'], kv[0])):
+        fila = {'nombre': etiqueta, 'total': g['total']}
+        if g['codigo'] is not None:
+            fila['abrir'] = '%s=%s' % (campo, g['codigo'])
+        filas.append(fila)
+    total = sum(f['total'] for f in filas)
+    return Ventana(
+        titulo='%s · Otros' % plural.capitalize(),
+        tablas=[Tabla(plural.capitalize(), [(nombre, 'nombre', ''), ('Trabajadores', 'total', 'num')], filas)],
+        cifras=[(plural.capitalize(), len(filas)), ('Trabajadores', total)],
+        pista='Buscar %s…' % nombre.lower(),
+        nota='Los %s que no caben entre los cinco del gráfico. Pulse uno para ver a sus trabajadores.'
+             % plural if campo == 'municipio' else
+             'Las especialidades que no caben entre las cinco del gráfico. Pulse una para ver a sus trabajadores.')
 
 
 class _SoloEstos:
@@ -482,6 +676,9 @@ def ventana_plazas(request):
 
 VENTANAS = {
     'activos': ventana_activos,
+    'dps': ventana_dps,
+    'dpe': ventana_dpe,
+    'otros': ventana_otros,
     'altas': ventana_altas,
     'bajas': ventana_bajas,
     'causa': ventana_causa,
@@ -614,6 +811,11 @@ def _valor_excel(valor, tipo):
     if tipo == 'dinero':
         try:
             return round(float(valor), 2)
+        except (TypeError, ValueError):
+            return valor
+    if tipo == 'pct':
+        try:
+            return round(float(valor), 1)
         except (TypeError, ValueError):
             return valor
     return valor

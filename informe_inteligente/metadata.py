@@ -297,6 +297,18 @@ def _campos_calta():
             "sensible": True,
             "choices": [("BL", "Blanca"), ("NE", "Negra"), ("ME", "Mestiza")],
         },
+        # 21-12-2026: para el enlace «Abrir en el Informe Inteligente» de la ventana DPS
+        # del Dashboard (Distribución por Municipio). En los cierres mensuales se lee
+        # del registro vivo de la persona, como la raza (no es un dato de historia).
+        "municipio": {
+            "label": "Municipio",
+            "ruta_orm": "aspirante__municipio__nombre",
+            "tipo": "opcion",
+            "categoria": "trabajador",
+            "filtrable": True, "ordenable": True, "agrupable": True,
+            "sensible": False,
+            "choices_dinamicas": _opciones_municipios,
+        },
         "nivel_educ": {
             "label": "Nivel Educacional",
             "ruta_orm": "aspirante__nivel_educ",
@@ -1608,6 +1620,7 @@ _RUTAS_HISTORICAS_CONTRATO = {
     # corregir hoy un dato mal cargado arregle también los meses ya cerrados.
     "serie_ci": "aspirante_vivo__serie_ci",
     "raza": "aspirante_vivo__raza",
+    "municipio": "aspirante_vivo__municipio__nombre",
     "direccion": "aspirante_vivo__direccion",
 }
 

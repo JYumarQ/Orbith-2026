@@ -267,6 +267,42 @@ document.addEventListener('DOMContentLoaded', function () {
                 allowClear: true,
             });
         }
+        refrescarSelectsCruce();
+    }
+
+    /**
+     * Rellena los dos desplegables del desglose cruzado (campo de las filas y
+     * campo de las columnas) con los campos agrupables del modelo. Los que no
+     * existen en el cierre elegido (casilla desactivada) no se ofrecen. Se
+     * conserva lo elegido si el campo sigue disponible.
+     */
+    function refrescarSelectsCruce() {
+        const agrupables = checkboxesCampos()
+            .filter(cb => cb.dataset.agrupable === '1' && !cb.disabled);
+        ['selectCruceFilas', 'selectCruceColumnas'].forEach(function (id) {
+            const select = elem(id);
+            if (!select) return;
+            const previo = select.value;
+            select.innerHTML = '';
+            const vacia = document.createElement('option');
+            vacia.value = '';
+            vacia.textContent = '— Sin cruce —';
+            select.appendChild(vacia);
+            agrupables.forEach(function (cb) {
+                const opcion = document.createElement('option');
+                opcion.value = cb.value;
+                opcion.textContent = cb.dataset.label;
+                select.appendChild(opcion);
+            });
+            select.value = agrupables.some(cb => cb.value === previo) ? previo : '';
+        });
+    }
+
+    /** El cruce elegido, o null si no se eligió ningún campo. */
+    function cruceElegido() {
+        const filas = elem('selectCruceFilas')?.value || '';
+        const columnas = elem('selectCruceColumnas')?.value || '';
+        return (filas || columnas) ? { filas: filas, columnas: columnas } : null;
     }
 
     function actualizarResumenOrden() {
@@ -809,6 +845,7 @@ document.addEventListener('DOMContentLoaded', function () {
             filtros: [],
             desglosar_por: window.jQuery ? ($(elem('selectDesglosarPor')).val() || []) : [],
             tarjetas: window.jQuery ? ($(elem('selectTarjetas')).val() || []) : [],
+            cruce: cruceElegido(),
             ordenar_por: elem('selectOrdenarPor')?.value || '',
             orden_direccion: elem('selectOrdenDireccion')?.value || 'asc'
         };
@@ -899,6 +936,14 @@ document.addEventListener('DOMContentLoaded', function () {
         if (selectTarjetas && window.jQuery) {
             $(selectTarjetas).val(normalizarDesglose(configuracion.tarjetas)).trigger('change');
         }
+
+        // Informes guardados antes de existir el cruce no lo traen: quedan vacíos.
+        const cruce = configuracion.cruce || {};
+        [['selectCruceFilas', cruce.filas], ['selectCruceColumnas', cruce.columnas]].forEach(function (par) {
+            const select = elem(par[0]);
+            if (!select) return;
+            select.value = Array.from(select.options).some(o => o.value === par[1]) ? par[1] : '';
+        });
 
         const campos = configuracion.campos || [];
         const todos = checkboxesCampos();
@@ -1456,16 +1501,48 @@ document.addEventListener('DOMContentLoaded', function () {
     /* Se lee UNA vez al arrancar y se consume en el primer swap del panel de
      * campos. A partir de ahí queda en null, para que cambiar de modelo raíz a
      * mano no vuelva a disparar la restauración. */
-    let sesionPorRestaurar = leerInformeCompartido() || leerSesionDeTrabajo();
+    /* Enlace «Abrir en el Informe Inteligente» de las ventanas DPS y DPE del
+     * Dashboard (21-12-2026): `?cruce_filas=raza&cruce_columnas=sexo&unidad=…`.
+     * Se monta un informe con ese desglose cruzado y se genera solo, como si se
+     * hubiera pulsado «Generar». Los parámetros se quitan de la dirección: al
+     * recargar la página no se vuelve a montar encima de lo que haya hecho. */
+    function leerInformeDesdeEnlace() {
+        const parametros = new URLSearchParams(window.location.search);
+        const filas = parametros.get('cruce_filas');
+        const columnas = parametros.get('cruce_columnas');
+        if (!filas || !columnas) return null;
+        const unidades = parametros.getAll('unidad');
+        try {
+            window.history.replaceState(null, '', window.location.pathname);
+        } catch (e) { /* sin historial: no pasa nada */ }
+        return {
+            modelo_raiz: parametros.get('modelo') || 'CAlta',
+            configuracion: {
+                campos: ['nombre_completo', filas, columnas],
+                filtros: unidades.length
+                    ? [{ campo: 'unidad_organizativa', operador: 'en_lista', valor: unidades }] : [],
+                desglosar_por: [], tarjetas: [],
+                cruce: { filas: filas, columnas: columnas },
+                ordenar_por: '', orden_direccion: 'asc'
+            },
+            pagina: 1,
+            desdeElDashboard: true
+        };
+    }
+
+    let sesionPorRestaurar = leerInformeCompartido() || leerInformeDesdeEnlace() || leerSesionDeTrabajo();
 
     function restaurarSesionDeTrabajo(sesion) {
         if (!aplicarConfiguracion(sesion.configuracion)) return;
         // Sin desplazar: se recupera el informe, pero la pantalla se queda arriba,
-        // que es donde el usuario acaba de llegar.
-        generarVistaPrevia(sesion.pagina || 1, false);
+        // que es donde el usuario acaba de llegar. Desde el Dashboard sí se baja
+        // hasta el desglose: es lo que se vino a ver.
+        generarVistaPrevia(sesion.pagina || 1, !!sesion.desdeElDashboard);
         // Con un informe compartido el aviso ya lo da el propio banner de la
         // pantalla, así que aquí sobra.
-        if (!sesion.esCompartido) {
+        if (sesion.desdeElDashboard) {
+            notificar('Desglose cruzado abierto desde el Dashboard.', 'info');
+        } else if (!sesion.esCompartido) {
             notificar('Se recuperó el informe que tenía abierto.', 'info');
         }
     }

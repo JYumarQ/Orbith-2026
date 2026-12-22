@@ -1,3 +1,7 @@
+{% comment %} Las tarjetas y las cifras de cada cargo son pulsables (22-12-2026): llevan
+   `data-cierre-url`, que abre `list_cierres.html` en esta misma ventana. Un 0 no abre
+   nada, ni tampoco «Vac.» de un cargo. {% endcomment %}
+{% url 'cifra_cierre' cierre.pk as url_cifra %}
 <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
     <div class="modal-content">
         <div class="modal-header">
@@ -12,7 +16,8 @@
 
             <div class="row g-3 mb-4">
                 <div class="col-6 col-md-3">
-                    <div class="inf-kpi inf-kpi--solida">
+                    <div class="inf-kpi inf-kpi--solida"{% if cierre.total_plazas_aprobadas %} role="button" tabindex="0" title="Ver los cargos con sus plazas"
+                         data-cierre-url="{{ url_cifra }}?cifra=aprobadas"{% endif %}>
                         <div class="inf-kpi-cabeza">
                             <span class="inf-kpi-icono"><i class="bx bx-briefcase"></i></span>
                             <span class="inf-kpi-rotulo">Aprobadas</span>
@@ -22,7 +27,8 @@
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="inf-kpi inf-kpi--verde">
+                    <div class="inf-kpi inf-kpi--verde"{% if cierre.total_plazas_cubiertas %} role="button" tabindex="0" title="Ver quién ocupaba esas plazas"
+                         data-cierre-url="{{ url_cifra }}?cifra=cubiertas"{% endif %}>
                         <div class="inf-kpi-cabeza">
                             <span class="inf-kpi-icono"><i class="bx bx-user-check"></i></span>
                             <span class="inf-kpi-rotulo">Cubiertas</span>
@@ -32,7 +38,8 @@
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="inf-kpi inf-kpi--naranja">
+                    <div class="inf-kpi inf-kpi--naranja"{% if cierre.plazas_vacantes %} role="button" tabindex="0" title="Ver los cargos con plazas sin cubrir"
+                         data-cierre-url="{{ url_cifra }}?cifra=vacantes"{% endif %}>
                         <div class="inf-kpi-cabeza">
                             <span class="inf-kpi-icono"><i class="bx bx-user-x"></i></span>
                             <span class="inf-kpi-rotulo">Vacantes</span>
@@ -42,7 +49,8 @@
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="inf-kpi inf-kpi--azul">
+                    <div class="inf-kpi inf-kpi--azul"{% if total_contratos %} role="button" tabindex="0" title="Ver a todos los trabajadores"
+                         data-cierre-url="{{ url_cifra }}?cifra=trabajadores"{% endif %}>
                         <div class="inf-kpi-cabeza">
                             <span class="inf-kpi-icono"><i class="bx bx-group"></i></span>
                             <span class="inf-kpi-rotulo">Trabajadores</span>
@@ -67,12 +75,21 @@
                 <span class="{{ cierre.clase_plazo }}">{{ cierre.estado_plazo }}</span>
             </p>
 
+            {% if cargos_fuera %}
+            <p class="small text-slate-500 mb-2">
+                <i class="bx bx-info-circle me-1"></i>
+                {{ cargos_fuera }} cargo{{ cargos_fuera|pluralize }} con la etiqueta «Fuera de plantilla»:
+                sus plazas no suman en Aprobadas, Cubiertas ni Vacantes, pero su gente sí en Trabajadores.
+            </p>
+            {% endif %}
+
             {% for departamento, cargos in departamentos %}
                 <h6 class="fw-black text-slate-700 mt-3 mb-2">
                     <i class="bx bx-sitemap text-indigo-600 me-1"></i>{{ departamento }}
                 </h6>
                 <div class="table-responsive mb-3">
-                    <table class="inf-tabla table-moderna mb-0">
+                    <table class="inf-tabla table-moderna mb-0 cierre-tabla">
+                        <colgroup><col><col><col><col><col><col><col><col></colgroup>
                         <thead class="table-light">
                             <tr>
                                 <th>Cargo</th>
@@ -81,6 +98,8 @@
                                 <th class="text-end">Aprob.</th>
                                 <th class="text-end">Cub.</th>
                                 <th class="text-end">Vac.</th>
+                                <th class="text-end" title="Contratos Determinados">DET.</th>
+                                <th class="text-end" title="Contratos de Adiestramiento">ADIE.</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -91,12 +110,17 @@
                                         {% if cargo.puesto_clave %}
                                             <i class="bx bxs-star text-orange-500 ms-1" title="Puesto clave"></i>
                                         {% endif %}
+                                        {% if not cargo.en_plantilla %}
+                                            <span class="inf-estado inf-estado--neutro ms-1" title="Existía y su gente cobraba, pero no está en la plantilla aprobada">Fuera de plantilla</span>
+                                        {% endif %}
                                     </td>
                                     <td class="text-center">{{ cargo.cat_ocupacional|default:"—" }}</td>
                                     <td class="text-center">{{ cargo.grupo_escala_nivel|default:"—" }}</td>
-                                    <td class="text-end">{{ cargo.cant_aprobada }}</td>
-                                    <td class="text-end">{{ cargo.cant_cubierta }}</td>
-                                    <td class="text-end">{{ cargo.vacantes }}</td>
+                                    <td class="text-end">{% if cargo.cant_aprobada and cargo.personas %}<button type="button" class="cierre-cifra" title="Ver a todos los trabajadores del cargo" data-cierre-url="{{ url_cifra }}?cifra=aprobadas&cargo={{ cargo.pk }}">{{ cargo.cant_aprobada }}</button>{% else %}{{ cargo.cant_aprobada }}{% endif %}</td>
+                                    <td class="text-end">{% if cargo.cant_cubierta %}<button type="button" class="cierre-cifra" title="Ver quién ocupaba la plaza" data-cierre-url="{{ url_cifra }}?cifra=cubiertas&cargo={{ cargo.pk }}">{{ cargo.cant_cubierta }}</button>{% else %}{{ cargo.cant_cubierta }}{% endif %}</td>
+                                    <td class="text-end">{% if cargo.en_plantilla %}{{ cargo.vacantes }}{% else %}<span title="No es plantilla aprobada: no tiene vacantes">—</span>{% endif %}</td>
+                                    <td class="text-end">{% if cargo.det %}<button type="button" class="cierre-cifra" title="Ver los Determinados" data-cierre-url="{{ url_cifra }}?cifra=determinados&cargo={{ cargo.pk }}">{{ cargo.det }}</button>{% else %}{{ cargo.det }}{% endif %}</td>
+                                    <td class="text-end">{% if cargo.adie %}<button type="button" class="cierre-cifra" title="Ver los de Adiestramiento" data-cierre-url="{{ url_cifra }}?cifra=adiestramiento&cargo={{ cargo.pk }}">{{ cargo.adie }}</button>{% else %}{{ cargo.adie }}{% endif %}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>

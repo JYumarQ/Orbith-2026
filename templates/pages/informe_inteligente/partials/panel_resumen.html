@@ -70,4 +70,64 @@
     </div>
     {% endif %}
 
+    <!-- ===== DESGLOSE CRUZADO (dos campos: uno en filas y otro en columnas) ===== -->
+    {% if cruce %}
+    <div class="p-3 pt-0">
+        <div class="ii-desglose">
+            <div class="ii-desglose-cabecera">
+                <span><i class="bi bi-table me-1"></i>{{ cruce.etiqueta_filas }} × {{ cruce.etiqueta_columnas|lower }}</span>
+                <span class="ii-desglose-total">cantidades; el % del total va en «Total»</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0 ii-cruce">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{ cruce.etiqueta_filas }}</th>
+                            {% for columna in cruce.columnas %}
+                                <th scope="col" class="text-center"{% if columna.color %} style="color: {{ columna.color }};"{% endif %}>
+                                    {% if columna.valor == None or columna.valor == '' %}<span class="fst-italic">Sin definir</span>{% else %}{{ columna.valor }}{% endif %}
+                                </th>
+                            {% endfor %}
+                            <th scope="col" class="text-center">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for fila in cruce.filas %}
+                            <tr>
+                                <th scope="row" class="fw-normal">
+                                    {% if fila.valor == None or fila.valor == '' %}<span class="text-muted fst-italic">Sin definir</span>{% else %}{{ fila.valor }}{% endif %}
+                                </th>
+                                {% for casilla in fila.casillas %}
+                                    <td class="text-center">
+                                        <span class="ii-desglose-cantidad">{{ casilla.cantidad }}</span>
+                                    </td>
+                                {% endfor %}
+                                <td class="text-center ii-cruce-total">
+                                    <span class="ii-desglose-cantidad">{{ fila.cantidad }}</span>
+                                    <span class="ii-desglose-pct">{{ fila.porcentaje }}%</span>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="ii-cruce-total">
+                            <th scope="row">Total</th>
+                            {% for columna in cruce.columnas %}
+                                <td class="text-center">
+                                    <span class="ii-desglose-cantidad">{{ columna.cantidad }}</span>
+                                    <span class="ii-desglose-pct">{{ columna.porcentaje }}%</span>
+                                </td>
+                            {% endfor %}
+                            <td class="text-center">
+                                <span class="ii-desglose-cantidad">{{ cruce.total }}</span>
+                                <span class="ii-desglose-pct">{{ cruce.porcentaje_total }}%</span>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
 </div>

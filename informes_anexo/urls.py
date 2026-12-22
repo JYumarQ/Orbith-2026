@@ -4,6 +4,13 @@ from . import views
 app_name = "informes_anexo"
 
 urlpatterns = [
+    # --- Resumen de la plantilla (22-12-2026): Administrador y Observador ---
+    path("resumen/", views.ResumenPlantillaView.as_view(), name="resumen"),
+    path("resumen/cifra/", views.ResumenCifraView.as_view(), name="resumen_cifra"),
+    path("resumen/excel/", views.ResumenExcelView.as_view(), name="resumen_excel"),
+    # Qué hay detrás de una cifra del 17 o del 17.1 (los tres roles, cada uno lo suyo).
+    path("cifra/", views.CifraAnexoView.as_view(), name="cifra_anexo"),
+
     # --- Las dos pantallas ---
     path("anexo17/", views.AnexoDiecisieteView.as_view(), name="anexo17"),
     path("anexo17_1/", views.AnexoDiecisieteUnoView.as_view(), name="anexo17_1"),

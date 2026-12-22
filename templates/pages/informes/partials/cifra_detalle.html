@@ -27,8 +27,8 @@
       <thead><tr><th>Exp.</th><th>Nombre</th><th>Unidad</th><th>Departamento</th><th>Cargo</th><th>Contrato</th></tr></thead>
       <tbody>
         {% for c in filas %}
-        <tr {% if c.aspirante_id %}class="cursor-pointer" title="Doble clic para ver su histórico"
-            ondblclick="abrirModalHistorico('{% url 'historico_trabajador' c.aspirante_id %}')"{% endif %}>
+        <tr {% if c.aspirante_id %}class="cursor-pointer" title="Pulse para ver su histórico"
+            onclick="abrirModalHistorico('{% url 'historico_trabajador' c.aspirante_id %}')"{% endif %}>
           <td><strong>{{ c.no_expediente }}</strong></td><td>{{ c.aspirante_nombre }}</td>
           <td>{% for clave, nombre in nombres_unidad.items %}{% if clave == c.unidad_id %}{{ nombre }}{% endif %}{% endfor %}</td>
           <td>{{ c.departamento_descripcion }}</td><td>{{ c.ncargo_descripcion }}</td><td>{{ c.tipo_descripcion }}</td>

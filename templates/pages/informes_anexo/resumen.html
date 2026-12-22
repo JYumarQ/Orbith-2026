@@ -1,0 +1,182 @@
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% comment %} Resumen de la plantilla (22-12-2026, `informes_anexo/resumen.py`): el panel del Gestor
+   de Plantilla. NO es la hoja oficial —esa es la pestaña «Resumen» del Anexo 17.1—, sino lo
+   que faltaba: ocupación por unidad, peso de cada categoría y grupos de escala.
+
+   Los gráficos son HTML y SVG, sin librería: la página no pesa más por llevarlos, y cada uno
+   va con sus números al lado, así que nada depende solo del color. Todas las cifras son
+   pulsables (`informes/partials/cifras_interactivas.html`). {% endcomment %}
+
+{% block title %}Resumen de la plantilla{% endblock %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y inf-lienzo" data-cifras-url="{% url 'informes_anexo:resumen_cifra' %}">
+
+    <div class="inf-hero d-md-flex justify-content-between align-items-center gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <span class="inf-hero-icono"><i class="bx bx-line-chart"></i></span>
+            <div>
+                <h1 class="h4 mb-0">Resumen de la plantilla</h1>
+                <p>Plazas aprobadas, cubiertas y vacantes. Pulse cualquier cifra para ver qué hay detrás.</p>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-3 mt-md-0">
+            {% include 'base/partials/selector_periodo.html' with id_caja='caja_periodo_resumen' modo='solo-con-datos' annos=periodos_annos con_datos=periodos_claves anno=periodo_anno mes=periodo_mes etiqueta_vacia='Información actual' plantilla_etiqueta='Cierre de {mes} {anno}' texto_sin_dato='sin cierre declarado' texto_limpiar='Volver a la información actual' ayuda='Los meses en gris no tienen cierre declarado.' %}
+            <a href="{% url 'informes_anexo:resumen_excel' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="btn btn-sm btn-success" title="Descargar en Excel, una hoja por tabla">
+                <i class="bx bx-spreadsheet me-1"></i>Excel
+            </a>
+        </div>
+    </div>
+
+    <div class="res-panel p-3 mb-3 res-panel--desbordable">
+        <label class="res-rotulo d-block mb-1"><i class="bx bx-sitemap me-1"></i>Unidades Organizativas</label>
+        {% include 'base/partials/selector_unidades.html' with id_caja='filtro_unidades_resumen' campo='ueb' unidades=unidades seleccionadas=ueb_actual marcador='Todas las unidades' clase_extra='chip-multiselect--ancho' %}
+    </div>
+
+    {% if es_historico and unidades_sin_cierre %}
+    <div class="alert alert-warning" role="alert">
+        <details>
+            <summary><strong>Incompleto: faltan {{ unidades_sin_cierre|length }} unidad{{ unidades_sin_cierre|length|pluralize:"es" }}</strong> que no tienen cierre de {{ fuente_etiqueta }}. Ver cuáles</summary>
+            <div class="mt-2">{{ unidades_sin_cierre|join:", " }}</div>
+        </details>
+    </div>
+    {% endif %}
+
+    <div class="row g-2 mb-3">
+        <div class="col-6 col-xl-3">
+            <div class="inf-kpi inf-kpi--solida{% if total.aprobadas %} cifra-pulsable" role="button" tabindex="0" title="Ver los cargos{% endif %}" data-p-columna="aprobadas">
+                <div class="inf-kpi-cabeza"><span class="inf-kpi-icono"><i class="bx bx-briefcase"></i></span><span class="inf-kpi-rotulo">Aprobadas</span></div>
+                <div class="inf-kpi-cifra">{{ total.aprobadas }}</div>
+                <div class="inf-kpi-pie">Plazas de plantilla</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="inf-kpi inf-kpi--verde{% if total.cubiertas %} cifra-pulsable" role="button" tabindex="0" title="Ver quién las ocupa{% endif %}" data-p-columna="cubiertas">
+                <div class="inf-kpi-cabeza"><span class="inf-kpi-icono"><i class="bx bx-user-check"></i></span><span class="inf-kpi-rotulo">Cubiertas</span></div>
+                <div class="inf-kpi-cifra">{{ total.cubiertas }}</div>
+                <div class="inf-kpi-pie">Con ocupante</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="inf-kpi inf-kpi--naranja{% if total.vacantes %} cifra-pulsable" role="button" tabindex="0" title="Ver los cargos con vacantes{% endif %}" data-p-columna="vacantes">
+                <div class="inf-kpi-cabeza"><span class="inf-kpi-icono"><i class="bx bx-user-x"></i></span><span class="inf-kpi-rotulo">Vacantes</span></div>
+                <div class="inf-kpi-cifra">{{ total.vacantes }}</div>
+                <div class="inf-kpi-pie">Sin cubrir</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="inf-kpi inf-kpi--azul">
+                <div class="inf-kpi-cabeza"><span class="inf-kpi-icono"><i class="bx bx-pie-chart-alt-2"></i></span><span class="inf-kpi-rotulo">Ocupación</span></div>
+                <div class="inf-kpi-cifra">{{ total.ocupacion|floatformat:1 }} %</div>
+                <div class="inf-kpi-pie">Cubiertas entre aprobadas</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-xl-7">
+            <section class="res-panel">
+                <h2 class="res-titulo">Ocupación por unidad</h2>
+                <div class="table-responsive">
+                    {% include "pages/informes_anexo/partials/resumen_ocupacion.html" %}
+                </div>
+            </section>
+
+            {% if filas_fuera %}
+            <section class="res-panel mt-3">
+                <h2 class="res-titulo res-titulo--aviso">Fuera de la plantilla aprobada <small>No suman en las cifras de arriba</small></h2>
+                <div class="table-responsive">
+                    {% include "pages/informes_anexo/partials/resumen_ocupacion.html" with filas=filas_fuera total=total_fuera fuera=1 %}
+                </div>
+            </section>
+            {% endif %}
+        </div>
+
+        <div class="col-12 col-xl-5">
+            <section class="res-panel">
+                <h2 class="res-titulo">Por categoría ocupacional <small>% de las plazas aprobadas</small></h2>
+                {% if total.aprobadas %}
+                <div class="res-circulo">
+                    <svg viewBox="0 0 120 120" role="img" aria-label="Reparto de las plazas aprobadas por categoría; los números están en la tabla de debajo">
+                        {% for t in circulo %}
+                        <circle class="res-trozo" cx="60" cy="60" r="46" pathLength="100" stroke="{{ t.color }}"
+                                stroke-dasharray="{{ t.largo }} 100" stroke-dashoffset="{{ t.inicio }}"><title>{{ t.nombre }}: {{ t.fila.aprobadas }} plazas ({{ t.porcentaje|floatformat:1 }} %)</title></circle>
+                        {% endfor %}
+                        <text x="60" y="59" class="res-circulo-total">{{ total.aprobadas }}</text>
+                        <text x="60" y="73" class="res-circulo-pie">plazas</text>
+                    </svg>
+                </div>
+                {% endif %}
+                <div class="table-responsive">
+                    <table class="inf-tabla table-moderna mb-0 res-categorias">
+                        <thead><tr><th class="text-start">Categoría</th><th class="text-end">Aprob.</th><th class="text-end">% total</th><th class="text-end">Cub.</th><th class="text-end">Vac.</th></tr></thead>
+                        <tbody>
+                            {% for c in categorias %}
+                            <tr data-p-cat="{{ c.clave }}">
+                                <td class="td-nombre"><span class="res-punto" style="background: {{ c.color }};"></span>{{ c.nombre }}</td>
+                                <td class="text-end td-cifra{% if c.fila.aprobadas %} cifra-pulsable{% endif %}" data-p-columna="aprobadas">{{ c.fila.aprobadas }}</td>
+                                <td class="text-end">{{ c.porcentaje|floatformat:1 }} %</td>
+                                <td class="text-end td-cifra{% if c.fila.cubiertas %} cifra-pulsable{% endif %}" data-p-columna="cubiertas">{{ c.fila.cubiertas }}</td>
+                                <td class="text-end td-cifra{% if c.fila.vacantes %} cifra-pulsable{% endif %}" data-p-columna="vacantes">{{ c.fila.vacantes }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="res-panel mt-3">
+                <h2 class="res-titulo">Por grupo de escala <small>Más oscuro, más plazas</small></h2>
+                <div class="table-responsive">
+                    <table class="inf-tabla table-moderna mb-0 res-matriz">
+                        <thead><tr><th>Grupo</th>{% for clave, sigla, nombre, cats in columnas_17_1 %}<th title="{{ nombre }}">{{ sigla }}</th>{% endfor %}<th>Total</th></tr></thead>
+                        <tbody>
+                            {% for g in grupos %}
+                            <tr data-p-grupo="{{ g.valor }}">
+                                <th scope="row">{{ g.grupo }}</th>
+                                {% for c in g.casillas %}<td class="res-f{{ c.fuerza }}{% if c.cantidad %} cifra-pulsable{% else %} td-cifra--cero{% endif %}" data-p-cat="{{ c.clave }}">{{ c.cantidad }}</td>{% endfor %}
+                                <td class="cifra-pulsable fw-bold">{{ g.total }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr class="fila-vacia"><td colspan="7">No hay plazas en las unidades elegidas.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                        {% if grupos %}
+                        <tfoot><tr class="fila-total"><td>Total</td>{% for t in totales_grupos %}<td class="{% if t.cantidad %}cifra-pulsable{% endif %}" data-p-cat="{{ t.clave }}">{{ t.cantidad }}</td>{% endfor %}<td class="cifra-pulsable">{{ total.aprobadas }}</td></tr></tfoot>
+                        {% endif %}
+                    </table>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+
+{% include "pages/informes/partials/cifras_interactivas.html" %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+/* El mes y las unidades recargan la página conservando el resto de la dirección, con los
+   mismos parámetros que los Informes RRHH (`fuente`, `periodo` y `ueb`). */
+document.addEventListener('DOMContentLoaded', function () {
+    function ir(params) {
+        const cadena = params.toString();
+        window.location.href = window.location.pathname + (cadena ? '?' + cadena : '');
+    }
+    document.getElementById('caja_periodo_resumen').addEventListener('orbith:periodo', function (e) {
+        const params = new URLSearchParams(window.location.search);
+        params.delete('fuente'); params.delete('periodo');
+        if (e.detail.clave) { params.set('fuente', 'cierre'); params.set('periodo', e.detail.clave); }
+        ir(params);
+    });
+    document.getElementById('filtro_unidades_resumen').addEventListener('orbith:unidades', function (e) {
+        const params = new URLSearchParams(window.location.search);
+        params.delete('ueb');
+        (e.detail.valores || []).forEach(function (v) { params.append('ueb', v); });
+        ir(params);
+    });
+});
+</script>
+{% endblock %}

@@ -182,6 +182,9 @@
 </div>
 
 <div class="modal fade" id="modal_cierres" tabindex="-1" aria-hidden="true"></div>
+{% comment %} Después del modal de los cierres a propósito: todas las ventanas tienen la misma
+   altura y la última de la página queda encima (el histórico se abre sobre la lista). {% endcomment %}
+{% include 'pages/contrato/partials/modal_historico_include.html' %}
 
 {% endblock %}
 
@@ -196,17 +199,62 @@
         htmx.trigger(document.getElementById('search'), 'searchFilters');
     }
 
+    // «← Volver» (22-12-2026): historial → fotografía → lista de una cifra. Lo anterior
+    // no se pide otra vez: se aparta tal cual, con su desplazamiento, y al volver se
+    // repone en el mismo punto. Al cerrar la ventana se olvida todo.
+    const pilaCierres = [];
+
     function abrirModalCierres(url) {
         $.ajax({ url: url, method: 'GET', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .done(function (html) {
-                const $modal = $('#modal_cierres');
-                $modal.html(html);
-                $modal.modal('show');
+                const modal = document.getElementById('modal_cierres');
+                if (modal.classList.contains('show') && modal.childNodes.length) {
+                    const cuerpo = modal.querySelector('.modal-body');
+                    pilaCierres.push({ nodos: Array.from(modal.childNodes), alto: cuerpo ? cuerpo.scrollTop : 0 });
+                    pilaCierres[pilaCierres.length - 1].nodos.forEach(function (n) { n.remove(); });
+                } else {
+                    pilaCierres.length = 0;
+                }
+                $(modal).html(html);
+                if (pilaCierres.length) ponerVolverCierres(modal);
+                $(modal).modal('show');
             })
             .fail(function () {
                 window.mostrarToast('No se pudo cargar la información.', 'error');
             });
     }
+
+    function ponerVolverCierres(modal) {
+        const cabecera = modal.querySelector('.modal-header');
+        if (!cabecera) return;
+        const boton = document.createElement('button');
+        boton.type = 'button';
+        boton.className = 'btn btn-sm inf-btn-suave me-3 cierre-volver';
+        boton.title = 'Volver a la ventana anterior';
+        boton.innerHTML = '<i class="bx bx-arrow-back me-1"></i>Volver';
+        boton.addEventListener('click', function () {
+            const anterior = pilaCierres.pop();
+            if (!anterior) return;
+            modal.replaceChildren.apply(modal, anterior.nodos);
+            const cuerpo = modal.querySelector('.modal-body');
+            if (cuerpo) cuerpo.scrollTop = anterior.alto;
+        });
+        cabecera.insertBefore(boton, cabecera.firstChild);
+    }
+
+    // Las tarjetas y las cifras de la fotografía (`data-cierre-url`), con ratón o teclado.
+    document.getElementById('modal_cierres').addEventListener('click', function (e) {
+        const cifra = e.target.closest('[data-cierre-url]');
+        if (cifra) abrirModalCierres(cifra.dataset.cierreUrl);
+    });
+    document.getElementById('modal_cierres').addEventListener('keydown', function (e) {
+        if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches('[role="button"][data-cierre-url]')) return;
+        e.preventDefault();
+        abrirModalCierres(e.target.dataset.cierreUrl);
+    });
+    document.getElementById('modal_cierres').addEventListener('hidden.bs.modal', function () {
+        pilaCierres.length = 0;
+    });
 
 </script>
 <script src="{% estatico 'js/orbith_recorrido.js' %}"></script>

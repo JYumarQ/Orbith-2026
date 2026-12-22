@@ -1,0 +1,27 @@
+{% comment %} Plazas por unidad (`informes_anexo/resumen.py::ocupacion_por_unidad`). Sirve para la
+   plantilla aprobada y, con `fuera=1`, para los cargos fuera de ella, que no tienen
+   vacantes ni porcentaje: enseña cuánta gente hay, ocupe plaza o no. Una Dirección lleva debajo sus subunidades. {% endcomment %}
+<table class="inf-tabla table-moderna mb-0 orb-tabla-fija">
+    <thead>
+        <tr>
+            <th class="text-start">Unidad</th>
+            <th class="text-end">{% if fuera %}Plazas{% else %}Aprob.{% endif %}</th>
+            <th class="text-end">{% if fuera %}Trabajadores{% else %}Cub.{% endif %}</th>
+            {% if not fuera %}<th class="text-end">Vac.</th>
+            <th class="res-col-ocupacion">Ocupación</th>{% endif %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for fila in filas %}
+            {% include "pages/informes_anexo/partials/resumen_fila.html" with f=fila %}
+            {% for hija in fila.hijas %}
+                {% include "pages/informes_anexo/partials/resumen_fila.html" with f=hija es_hija=1 %}
+            {% endfor %}
+        {% empty %}
+            <tr class="fila-vacia"><td colspan="5">No hay plazas en las unidades elegidas.</td></tr>
+        {% endfor %}
+    </tbody>
+    {% if filas %}
+    <tfoot>{% include "pages/informes_anexo/partials/resumen_fila.html" with f=total es_total=1 %}</tfoot>
+    {% endif %}
+</table>

@@ -74,8 +74,11 @@ class Aspirante(Contacto):
     # calcula Orbith con las etapas cerradas que conoce. Escritos: mandan para todo
     # lo anterior a `anos_anteriores_hasta`, y lo posterior Orbith lo suma solo.
     # Son de la PERSONA, no del contrato: no se pierden con una baja.
-    anos_anteriores = models.DecimalField(
-        max_digits=4, decimal_places=2, null=True, blank=True,
+    # Solo años ENTEROS desde el 21-12-2026 (decisión del usuario con RRHH): el aumento
+    # cae en el aniversario de la F. Alta Ininterrumpida. Los que tenían decimales se
+    # truncaron al instalar (`bolsa.0014`).
+    anos_anteriores = models.PositiveSmallIntegerField(
+        null=True, blank=True,
         validators=[MinValueValidator(0), MaxValueValidator(80)],
         verbose_name='Años de servicio anteriores (a mano)')
     anos_anteriores_hasta = models.DateField(

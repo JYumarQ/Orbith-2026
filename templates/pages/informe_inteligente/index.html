@@ -392,6 +392,20 @@
     .ii-desglose-cantidad { font-weight: 800; color: var(--ii-navy); font-size: .9rem; }
     .ii-desglose-pct { color: var(--ii-muted); font-size: .76rem; margin-left: .35rem; }
 
+    /* Desglose cruzado: tabla de doble entrada dentro de la misma tarjeta. */
+    .ii-cruce { font-size: .84rem; background: #fff; }
+    .ii-cruce thead th {
+        font-size: .72rem; text-transform: uppercase; letter-spacing: .04em;
+        color: var(--ii-navy-700); background: var(--ii-bg-suave); white-space: nowrap;
+    }
+    .ii-cruce tbody th {
+        color: var(--ii-navy-800); font-weight: 600;
+        text-transform: none; letter-spacing: normal; font-size: .84rem;
+    }
+    .ii-cruce td, .ii-cruce th { padding: .4rem .75rem; white-space: nowrap; }
+    .ii-cruce .ii-cruce-total, .ii-cruce tr.ii-cruce-total > * { background: var(--ii-bg-suave); }
+    .ii-cruce tfoot th { color: var(--ii-navy-700); font-weight: 800; }
+
     /* ---------- Tabla de resultados ---------- */
     .ii-head-tabla { background: var(--ii-bg-suave); }
     .ii-table { font-size: .85rem; }
@@ -630,6 +644,26 @@
                         {% include 'pages/informe_inteligente/partials/ayuda.html' with titulo="Tarjetas del resumen" contenido="Las cifras que aparecen encima de la tabla. Elija solo las que necesite: si no marca ninguna, el resumen no se muestra. Son independientes de las columnas del detalle —puede ver la edad promedio sin llevar la columna Edad— y de los filtros, que se aplican igual. Las que elija son también las que salen en el PDF, el Word y el Excel." %}
                     </label>
                     <select class="form-select form-select-sm" id="selectTarjetas" multiple></select>
+                </div>
+            </div>
+
+            {% comment %} Desglose cruzado: dos campos a la vez, uno en las filas y otro en
+               las columnas (p. ej. Raza × Sexo). Va aparte del desglose simple porque
+               responde otra pregunta: no «cuántos de cada», sino «cuántos de cada
+               pareja». {% endcomment %}
+            <div class="row g-3 mt-1">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold mb-1" for="selectCruceFilas" style="color: var(--ii-muted);">
+                        <i class="bi bi-table me-1" style="color: var(--ii-violeta);"></i>Desglose cruzado: campo en las filas
+                        {% include 'pages/informe_inteligente/partials/ayuda.html' with titulo="Desglose cruzado" contenido="Cruza dos campos en una tabla de doble entrada. Por ejemplo, Raza en las filas y Sexo en las columnas: verás cuántas mujeres y cuántos hombres hay de cada raza, con el total de cada fila, de cada columna y el general, y el porcentaje de cada casilla sobre el total del informe. Elija un campo distinto en cada lista; deje las dos en «Sin cruce» para no mostrarla. Sale también en el PDF, el Word y el Excel." %}
+                    </label>
+                    <select class="form-select form-select-sm" id="selectCruceFilas"></select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold mb-1" for="selectCruceColumnas" style="color: var(--ii-muted);">
+                        <i class="bi bi-layout-three-columns me-1" style="color: var(--ii-violeta);"></i>Desglose cruzado: campo en las columnas
+                    </label>
+                    <select class="form-select form-select-sm" id="selectCruceColumnas"></select>
                 </div>
             </div>
         </div>

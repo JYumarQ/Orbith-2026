@@ -7,10 +7,18 @@
   sus atributos `data-p-*` y los de su fila (`data-p-columna="t_tot"` → `columna`).
   Los filtros del informe (unidades, cierre…) van en la dirección de la página y
   se añaden solos. Una celda con 0 no abre nada.
+
+  Dentro de la ventana, una fila con `data-cifra-url` abre otra lista en la misma
+  ventana, con «Volver» (22-12-2026: de un cargo a su gente, en el Resumen y los
+  Anexos). También valen tarjetas: `role="button"` y `tabindex="0"` para el teclado.
 {% endcomment %}
 <style>
   .cifra-pulsable { cursor: pointer; transition: background-color .15s; }
   .cifra-pulsable:hover { background-color: rgba(105, 108, 255, 0.10) !important; text-decoration: underline dotted; }
+  .inf-kpi.cifra-pulsable { transition: box-shadow .15s; }
+  .inf-kpi.cifra-pulsable:hover { text-decoration: none; box-shadow: 0 4px 12px rgba(15, 23, 42, .16); }
+  .inf-kpi.cifra-pulsable:not(.inf-kpi--solida):hover { background-color: #fff !important; }
+  .cifra-pulsable:focus-visible { outline: 3px solid var(--inf-azul-claro); outline-offset: 2px; }
 </style>
 <div class="modal fade" id="modalCifraInforme" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -22,7 +30,59 @@
 (function () {
   if (window.OrbithCifrasInforme) return;
   window.OrbithCifrasInforme = true;
+
+  // «Volver»: lo que se abre desde dentro de la ventana se apila. La lista anterior no
+  // se pide otra vez: se aparta tal cual y se repone en el mismo punto.
+  const pila = [];
+  function abrirCifra(url) {
+    const modal = document.getElementById('modalCifraInforme');
+    const contenido = document.getElementById('contenidoModalCifraInforme');
+    if (modal.classList.contains('show') && contenido.querySelector('.modal-header')) {
+      const cuerpo = contenido.querySelector('.modal-body');
+      pila.push({ nodos: Array.from(contenido.childNodes), alto: cuerpo ? cuerpo.scrollTop : 0 });
+    } else {
+      pila.length = 0;
+    }
+    contenido.replaceChildren();
+    contenido.innerHTML = '<div class="modal-body text-center text-muted py-5">Cargando…</div>';
+    bootstrap.Modal.getOrCreateInstance(modal).show();
+    htmx.ajax('GET', url, { target: '#contenidoModalCifraInforme', swap: 'innerHTML' });
+  }
+  document.addEventListener('htmx:afterSwap', function (e) {
+    if (e.target.id !== 'contenidoModalCifraInforme' || !pila.length) return;
+    const cabecera = e.target.querySelector('.modal-header');
+    if (!cabecera) return;
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'btn btn-sm inf-btn-suave me-3 cifra-volver';
+    boton.title = 'Volver a la lista anterior';
+    boton.innerHTML = '<i class="bx bx-arrow-back me-1"></i>Volver';
+    boton.addEventListener('click', function () {
+      const anterior = pila.pop();
+      if (!anterior) return;
+      e.target.replaceChildren.apply(e.target, anterior.nodos);
+      const cuerpo = e.target.querySelector('.modal-body');
+      if (cuerpo) cuerpo.scrollTop = anterior.alto;
+    });
+    cabecera.insertBefore(boton, cabecera.firstChild);
+  });
+  document.addEventListener('htmx:responseError', function (e) {
+    if (!e.detail.target || e.detail.target.id !== 'contenidoModalCifraInforme') return;
+    e.detail.target.innerHTML = '<div class="modal-header"><h5 class="modal-title">No se pudo cargar</h5>' +
+      '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>' +
+      '<div class="modal-body">Cierre la ventana y vuelva a intentarlo.</div>';
+  });
+  document.addEventListener('hidden.bs.modal', function (e) {
+    if (e.target.id === 'modalCifraInforme') pila.length = 0;
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches('.cifra-pulsable[role="button"]')) return;
+    e.preventDefault();
+    e.target.click();
+  });
   document.addEventListener('click', function (e) {
+    const fila = e.target.closest('#contenidoModalCifraInforme [data-cifra-url]');
+    if (fila) { abrirCifra(fila.dataset.cifraUrl); return; }
     const celda = e.target.closest('.cifra-pulsable');
     const contenedor = celda && celda.closest('[data-cifras-url]');
     if (!contenedor || celda.textContent.trim() === '0') return;
@@ -35,11 +95,7 @@
         }
       });
     });
-    const contenido = document.getElementById('contenidoModalCifraInforme');
-    contenido.innerHTML = '<div class="modal-body text-center text-muted py-5">Cargando…</div>';
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCifraInforme')).show();
-    htmx.ajax('GET', contenedor.dataset.cifrasUrl + '?' + params.toString(),
-              { target: '#contenidoModalCifraInforme', swap: 'innerHTML' });
+    abrirCifra(contenedor.dataset.cifrasUrl + '?' + params.toString());
   });
 })();
 </script>

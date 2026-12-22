@@ -39,21 +39,25 @@ TIPOS_CAMBIO = {
 
 CHANGELOG = [
     {
-        "version": "3.12.2",
-        "fecha": "2026-12-21",
-        "titulo": "Prueba de la actualización desde la web",
+        "version": "3.13.0",
+        "fecha": "2026-12-22",
+        "titulo": "Resumen de la plantilla, cifras que se pueden pulsar y desgloses por sexo",
         "cambios": [
-            ("mejorado", "Esta versión se instaló desde la web (Panel de administración › Soporte › Actualizar Orbith), sin la memoria USB. Solo sirve para comprobar que la actualización desde la web funciona en el servidor."),
-        ],
-    },
-    {
-        "version": "3.12.1",
-        "fecha": "2026-12-21",
-        "titulo": "Arreglo de la actualización desde la web",
-        "cambios": [
-            ("corregido", "Actualizar Orbith desde la web: la primera prueba en el servidor se deshizo sola porque el programa que atiende a los usuarios (gunicorn) de la versión nueva buscaba Python en una carpeta que desaparece al cambiar de versión. Ahora los paquetes de Python se instalan en una carpeta que nunca cambia de nombre."),
-            ("mejorado", "Al preparar una actualización desde la web, Orbith comprueba que ningún programa de la versión nueva depende de una carpeta que se va a mover; si alguno lo hiciera, se detiene antes de tocar nada y los usuarios no notan nada."),
-            ("corregido", "El registro de una actualización deshecha decía que Orbith volvía a arrancar «con la versión nueva»; ahora dice «con la anterior»."),
+            ("nuevo", "Gestor de Plantilla › Resumen: plazas aprobadas, cubiertas y vacantes, ocupación de cada unidad, peso de cada categoría y plazas por grupo de escala, de hoy o de un mes cerrado. Con filtro de unidades y Excel. Lo ven el Administrador y el Observador."),
+            ("nuevo", "Anexos 17 y 17.1 y Resumen: pulsar una cifra enseña los cargos que la suman; pulsar un cargo, quién trabaja en él; y pulsar a una persona, su histórico. Con «Volver» y Excel. En el Anexo 17.2, pulsar a una persona abre su histórico."),
+            ("nuevo", "Cierres Mensuales: en la fotografía de un cierre se pueden pulsar las tarjetas y las cifras de cada cargo para ver quién era ese día, con «Volver» y Excel. Columnas nuevas DET. (Determinados) y ADIE. (Adiestramiento), también en el historial."),
+            ("mejorado", "Fotografía de un cierre: los cargos fuera de la plantilla aprobada llevan una etiqueta y una nota que explica por qué no suman en las tarjetas."),
+            ("nuevo", "Dashboard: botón DPS (desglose por sexo) en Raza, Categoría Ocupacional, Tipos de Contratos, Nivel Educacional, Grado Científico y Municipio, y DPE (desglose por especialidad). Desde ahí se abre el Informe Inteligente ya generado."),
+            ("nuevo", "Dashboard: «Otros» de Especialidad y de Municipio, y «Sin Definir» de Especialidad, ya se pueden pulsar. Las ventanas llevan «Volver» y basta un clic en una persona para abrir su histórico, también en los Informes RRHH."),
+            ("nuevo", "Informe Inteligente: desglose cruzado de dos campos (por ejemplo, raza por sexo) en pantalla, PDF, Word y Excel, y campo Municipio en Contratos."),
+            ("mejorado", "Años de servicio anteriores escritos a mano: solo años enteros (los que tenían decimales se quedan con su parte entera). El aumento llega siempre en el aniversario de la F. Alta Ininterrumpida, y se muestra cuántos días antes llegaría la fórmula de RRHH."),
+            ("corregido", "Subsanación CTR-025: ya no pide un movimiento de nómina cuando solo se corrigen los años de servicio. Sigue avisando cuando el trabajador cumple años y el pago cambia."),
+            ("corregido", "Al borrar un movimiento de nómina, el siguiente ya no se queda diciendo que venía de los datos del movimiento borrado (aviso «el histórico no encaja»)."),
+            ("mejorado", "Movimiento de nómina en Word: el código REUP sale junto al nombre de la empresa."),
+            ("mejorado", "Excel de cargos del nomenclador (panel de administración): se exportan y se importan también Puesto Clave y Familias."),
+            ("mejorado", "Resumen de Puestos Clave: la barra de totales va debajo de la última fila y ya no tapa la tabla en pantallas pequeñas."),
+            ("corregido", "Al cerrar el histórico de un trabajador abierto desde otra ventana, el fondo oscuro desaparecía."),
+            ("corregido", "Actualizar Orbith desde la web: la primera prueba en el servidor se deshizo sola porque la versión nueva buscaba Python en una carpeta que desaparece al cambiar de versión. Ahora se instala en una carpeta que nunca cambia de nombre, y Orbith lo comprueba antes de tocar nada."),
         ],
     },
     {

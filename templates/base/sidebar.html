@@ -210,9 +210,9 @@
             <ul class="gestor-plantilla-acordeon" id="acordeonGestorPlantilla" data-titulo="Gestor de Plantilla">
               {% if not user.es_moderador %}
               <li class="gestor-plantilla-subitem">
-                <span class="gestor-plantilla-sublink" aria-disabled="true">
-                  <i class="bx bx-line-chart me-1"></i>Resumen <span class="badge bg-label-secondary">Próximamente</span>
-                </span>
+                <a href="{% url 'informes_anexo:resumen' %}" class="gestor-plantilla-sublink {% if request.resolver_match.view_name == 'informes_anexo:resumen' %}activo{% endif %}">
+                  <i class="bx bx-line-chart me-1"></i>Resumen
+                </a>
               </li>
               {% endif %}
 {% comment %} El Anexo 17 lo consultan los tres roles. El Moderador lo tenia oculto

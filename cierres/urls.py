@@ -16,6 +16,8 @@ urlpatterns = [
     path('buscar/', views.buscar, name='buscar_cierres'),
     path('<int:unidad_id>/historial/', views.historial, name='historial_cierres'),
     path('detalle/<int:cierre_id>/', views.detalle, name='detalle_cierre'),
+    path('detalle/<int:cierre_id>/cifra/', views.detalle_cifra, name='cifra_cierre'),
+    path('detalle/<int:cierre_id>/cifra/excel/', views.cifra_excel, name='cifra_cierre_excel'),
 
     # Acciones que invoca la toolbar del Gestor de Plantilla (responden JSON)
     path('<int:unidad_id>/declarar/', views.declarar, name='declarar_cierre'),

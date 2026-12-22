@@ -1,7 +1,6 @@
 """Reglas de integridad de los contratos de alta."""
 
 from datetime import date, timedelta
-from decimal import Decimal
 
 from django.apps import apps
 from django.db.models import Count, F, Q
@@ -1526,42 +1525,23 @@ class CambioDeAnnosDeServicioSinMovimiento(ReglaContratos):
 
     descripcion = (
         'Busca los trabajadores activos que ya cumplieron unos años de servicio que cambian '
-        'el importe de la escala, o a los que se les corrigieron los años de servicio, y no '
-        'tienen un movimiento de nómina con fecha efectiva ese día o posterior.')
+        'el importe de la escala y no tienen un movimiento de nómina con fecha efectiva ese '
+        'día o posterior.')
     causa_probable = (
-        'El aniversario de la fecha de antigüedad pasó, o se corrigieron la F. Alta '
-        'Ininterrumpida, los años anteriores o una etapa del histórico, y nadie registró el '
-        'movimiento de nómina del cambio de años de servicio.')
+        'El aniversario de la fecha de antigüedad pasó y nadie registró el movimiento de '
+        'nómina del cambio de años de servicio.')
     impacto = (
         'El histórico y el documento de movimiento no reflejan el nuevo importe por años de '
         'servicio, aunque los cálculos de pago ya lo usen.')
     solucion = (
-        'Registre un movimiento de nómina con fecha efectiva el día del aniversario (o de la '
-        'corrección) o posterior. Aunque no cambie ningún otro dato del contrato, se puede '
-        'guardar: Orbith pide confirmarlo.')
+        'Registre un movimiento de nómina con fecha efectiva el día del aniversario o '
+        'posterior. Aunque no cambie ningún otro dato del contrato, se puede guardar: '
+        'Orbith pide confirmarlo.')
 
-    @staticmethod
-    def _ajuste_pendiente(ajuste, ultimo, escala):
-        """La corrección de los años de servicio que todavía espera su movimiento de
-        nómina (08-12-2026): `(día, años antes, años después, importe antes, importe
-        después)`, o None. Solo si cambia el importe: pasado el último tramo de la
-        escala ya no cambia nada."""
-        from prenomina.models import NEscalaAnnosServicio
-
-        if not ajuste:
-            return None
-        try:
-            dia = date.fromisoformat(ajuste['fecha'])
-            annos_antes, annos = int(ajuste['antes']), int(ajuste['despues'])
-        except (KeyError, TypeError, ValueError):
-            return None
-        if ultimo and ultimo >= dia:
-            return None
-        antes = NEscalaAnnosServicio.cuantia_de(escala, annos_antes) or Decimal('0.00')
-        despues = NEscalaAnnosServicio.cuantia_de(escala, annos) or Decimal('0.00')
-        if antes == despues:
-            return None
-        return dia, annos_antes, annos, antes, despues
+    # 21-12-2026 (decisión del usuario): ya NO avisa cuando se corrigen a mano los años
+    # de servicio (F. Alta Ininterrumpida, años anteriores o una etapa del histórico).
+    # RRHH los está corrigiendo y el aviso pedía un movimiento de nómina que no hace
+    # falta. Solo el aniversario lo pide.
 
     def ejecutar(self, contexto):
         from contratos.annos_servicio import avisos_desde, cambios_de_importe
@@ -1578,30 +1558,13 @@ class CambioDeAnnosDeServicioSinMovimiento(ReglaContratos):
         # del período.
         filas = (CAlta.con_fecha_ultimo_movimiento(self.base_queryset())
                  .filter(aspirante__estado='ACTIVO')
-                 .filter(Q(fecha_antiguedad__isnull=False) | Q(ajuste_antiguedad__isnull=False))
-                 .values(*self.COLUMNAS_BASE, 'fecha_antiguedad', 'ajuste_antiguedad', 'fecha_ultimo_movimiento')
+                 .filter(fecha_antiguedad__isnull=False)
+                 .values(*self.COLUMNAS_BASE, 'fecha_antiguedad', 'fecha_ultimo_movimiento')
                  .iterator(chunk_size=TAMANO_LOTE))
         for fila in filas:
             ultimo = fila.get('fecha_ultimo_movimiento')
             pendientes = [c for c in cambios_de_importe(fila['fecha_antiguedad'], desde, hoy, escala)
                           if not (ultimo and ultimo >= c[0])]
-            ajuste = self._ajuste_pendiente(fila.get('ajuste_antiguedad'), ultimo, escala)
-            if ajuste and (not pendientes or ajuste[0] >= pendientes[-1][0]):
-                dia, annos_antes, annos, antes, despues = ajuste
-                yield HallazgoDetectado(
-                    object_id=str(fila['id']),
-                    titulo=self.titulo_de(
-                        fila, f'años de servicio corregidos ({annos_antes} → {annos}) sin movimiento'),
-                    detalle=(f'El {dia:%d/%m/%Y} se corrigieron sus años de servicio (la F. Alta '
-                             f'Ininterrumpida, los años anteriores o una etapa del histórico): pasa de '
-                             f'{annos_antes} a {annos} años y el pago de {antes:.2f} a {despues:.2f}. '
-                             f'No hay un movimiento de nómina con fecha efectiva ese día o posterior.'),
-                    datos={'años_antes': annos_antes, 'años_de_servicio': annos,
-                           'corregidos_el': f'{dia:%d/%m/%Y}',
-                           'importe_anterior': f'{antes:.2f}', 'importe_nuevo': f'{despues:.2f}'},
-                    unidad_organizativa_id=self.unidad_de(fila),
-                )
-                continue
             if not pendientes:
                 continue
             dia, annos, antes, despues = pendientes[-1]

@@ -855,3 +855,63 @@ class VentanasDashboardTests(DashboardInteractivaTests):
         mes = self.client.get(reverse('dashboard_altas_bajas_mes'), {'anno': 2026, 'mes': 6})
         self.assertIn('alta_desde=2026-06-01&alta_hasta=2026-06-30', mes.context['ver_mas'][0][1])
 
+
+
+class DesglosePorSexoTests(DashboardInteractivaTests):
+    """Botones DPS y DPE (21-12-2026): tabla valor × sexo con cantidad, % del total y
+    % de la fila; «Otros» y «Sin definir» de Especialidad; enlace al Informe
+    Inteligente con el cruce ya puesto."""
+
+    def tabla(self, clave, **params):
+        respuesta = self.client.get(reverse('dashboard_ventana', args=[clave]), params)
+        self.assertEqual(respuesta.status_code, 200)
+        return respuesta, respuesta.context['tablas'][0]['tabla'].filas
+
+    def test_dps_de_raza_con_los_dos_porcentajes(self):
+        respuesta, filas = self.tabla('dps', campo='raza')
+        blanca, total = filas
+        self.assertEqual((blanca['nombre'], blanca['f'], blanca['m'], blanca['total']), ('Blanca', 2, 1, 3))
+        self.assertEqual(blanca['t_pt'], 100.0)
+        self.assertEqual([r for r, _c, _t in respuesta.context['tablas'][0]['tabla'].columnas],
+                         ['Raza', 'Mujeres', 'Hombres', 'Total', '% del total'])
+        self.assertEqual(blanca['abrir'], 'raza=BL')
+        self.assertTrue(total['es_total'])
+        texto, url, nueva = respuesta.context['ver_mas'][0]
+        self.assertTrue(nueva)
+        self.assertIn('cruce_filas=raza&cruce_columnas=sexo', url)
+        # Con una unidad elegida: solo su gente, y el enlace la lleva por su nombre.
+        respuesta, filas = self.tabla('dps', campo='raza', uo=self.otra.pk)
+        self.assertEqual(filas[0]['total'], 1)
+        self.assertIn('unidad=UEB+Norte', respuesta.context['ver_mas'][0][1])
+
+    def test_dps_de_las_demas_tarjetas_y_campo_raro(self):
+        for campo in ('cat_ocupacional', 'tipo', 'nivel_educ', 'grado_cientifico', 'municipio'):
+            _respuesta, filas = self.tabla('dps', campo=campo)
+            self.assertEqual(filas[-1]['total'], 3, campo)
+        self.assertEqual(self.client.get(reverse('dashboard_ventana', args=['dps']),
+                                         {'campo': 'sueldo'}).status_code, 404)
+
+    def test_dpe_sin_definir_y_otros(self):
+        _respuesta, filas = self.tabla('dpe')
+        self.assertEqual((filas[0]['nombre'], filas[0]['abrir']), ('Sin definir', 'especialidad=ninguna'))
+        respuesta, filas = self.tabla('activos', especialidad='ninguna')
+        self.assertEqual(len(filas), 3)
+        self.assertEqual(respuesta.context['ver_mas'], [])
+        _respuesta, filas = self.tabla('otros', campo='especialidad', excluir='', sin='1')
+        self.assertEqual(filas, [])
+        _respuesta, filas = self.tabla('otros', campo='especialidad')
+        self.assertEqual([(f['nombre'], f['total']) for f in filas], [('Sin definir', 3)])
+        # Municipio (22-12-2026): sin excluir nada, su único municipio; excluido, nada.
+        _respuesta, filas = self.tabla('otros', campo='municipio')
+        self.assertEqual((filas[0]['total'], filas[0]['abrir']), (3, 'municipio=%s' % self.municipio.pk))
+        _respuesta, filas = self.tabla('otros', campo='municipio', excluir=str(self.municipio.pk))
+        self.assertEqual(filas, [])
+        self.assertEqual(self.client.get(reverse('dashboard_ventana', args=['otros']),
+                                         {'campo': 'raza'}).status_code, 404)
+
+    def test_excel_y_botones_de_la_dashboard(self):
+        excel = self.client.get(reverse('dashboard_ventana_excel', args=['dps']), {'campo': 'raza'})
+        self.assertEqual(excel.status_code, 200)
+        respuesta = self.client.get(reverse('dashboard'))
+        self.assertContains(respuesta, "abrirVentanaDe('dps', 'campo=raza')")
+        self.assertContains(respuesta, "abrirVentanaDe('dpe')")

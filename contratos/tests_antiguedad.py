@@ -76,19 +76,23 @@ class AntiguedadDeLaPersona(TestCase):
         self.persona.refresh_from_db()
 
     def test_maria_suma_sus_dos_etapas(self):
-        """24/02/2005–30/11/2010 y desde el 04/04/2020: 5.77 + 6.68 = 12.45 años; cumple
-        13 en el aniversario de su fecha de antigüedad (29/06/2014)."""
+        """24/02/2005–30/11/2010 y desde el 04/04/2020: 5.77 + 6.68 = 12.45 años (el
+        total, como el Excel de RRHH). Desde el 21-12-2026 del histórico solo cuentan
+        los años enteros (5): su fecha de antigüedad es el 04/04/2015 y el aumento cae
+        en el aniversario de su F. Alta Ininterrumpida."""
         self._baja(date(2005, 2, 24), date(2010, 11, 30))
         contrato = self._contrato(date(2020, 4, 4))
         a = antiguedad.de_contrato(contrato, HOY)
-        self.assertEqual(a.anteriores.valor, Decimal('5.77'))
+        self.assertEqual(a.anteriores.valor, Decimal('5'))
+        self.assertEqual(a.anteriores.exacto, Decimal('5.77'))
+        self.assertEqual(a.anteriores.sobra, Decimal('0.77'))
         self.assertEqual(a.anteriores.fuente, 'historico')
         self.assertEqual(a.total, Decimal('12.45'))
-        self.assertEqual(a.fecha_antiguedad, date(2014, 6, 29))
-        self.assertEqual(a.cumplidos, 12)
-        self.assertEqual(a.proximo, date(2027, 6, 29))
+        self.assertEqual(a.fecha_antiguedad, date(2015, 4, 4))
+        self.assertEqual(a.cumplidos, 11)
+        self.assertEqual(a.proximo, date(2027, 4, 4))
         # Guardada en el contrato al crearlo.
-        self.assertEqual(CAlta.objects.get(pk=contrato.pk).fecha_antiguedad, date(2014, 6, 29))
+        self.assertEqual(CAlta.objects.get(pk=contrato.pk).fecha_antiguedad, date(2015, 4, 4))
 
     def test_quien_nunca_paro_sigue_con_su_fecha_de_siempre(self):
         """Anastasia: en la Unión desde 2000 sin parar. Su fecha de antigüedad es su F.
@@ -99,16 +103,24 @@ class AntiguedadDeLaPersona(TestCase):
         self.assertEqual(a.cumplidos, 26)
         self.assertEqual(a.proximo, date(2027, 1, 1))
 
-    def test_vuelve_hoy_con_456_escritos_a_mano(self):
-        """El ejemplo del usuario: pone 4.56 y Orbith cuenta desde la F. Alta
-        Ininterrumpida; cumple 5 por calendario el 19/05/2027."""
-        self._a_mano('4.56', HOY)
+    def test_vuelve_hoy_con_4_escritos_a_mano(self):
+        """Pone 4 (solo enteros desde el 21-12-2026): cumple 5 en el aniversario de su
+        F. Alta Ininterrumpida; la fórmula de RRHH llega a 5 un día antes."""
+        self._a_mano('4', HOY)
         contrato = self._contrato(HOY)
         a = antiguedad.de_contrato(contrato, HOY)
         self.assertEqual(a.anteriores.fuente, 'manual')
-        self.assertEqual(a.total, Decimal('4.56'))
+        self.assertEqual(a.total, Decimal('4.00'))
         self.assertEqual(a.cumplidos, 4)
-        self.assertEqual(a.proximo, date(2027, 5, 19))
+        self.assertEqual(a.proximo, date(2027, 12, 8))
+        self.assertEqual((a.fecha_formula, a.dias_diferencia), (date(2027, 12, 7), 1))
+
+    def test_la_diferencia_crece_con_los_bisiestos(self):
+        """20 años desde el 01/01/2000: la fórmula (días ÷ 365) llega 6 días antes del
+        aniversario (5 bisiestos más un día del redondeo a 2 decimales)."""
+        self.assertEqual(antiguedad.fecha_por_formula(date(2000, 1, 1), 20), date(2019, 12, 26))
+        self.assertEqual(antiguedad.diferencia_con_la_formula(date(2000, 1, 1), date(1995, 1, 1), 25),
+                         (date(2019, 12, 26), 6))
 
     def test_lo_escrito_manda_y_lo_de_despues_se_suma_solo(self):
         """8.00 escritos al entrar el 01/01/2020; esa etapa cierra el 01/01/2023 y vuelve
@@ -138,7 +150,8 @@ class AntiguedadDeLaPersona(TestCase):
         self._baja(date(2025, 4, 27), date(2026, 6, 16))
         contrato = self._contrato(date(2026, 9, 21))
         a = antiguedad.de_contrato(contrato, HOY)
-        self.assertEqual(a.anteriores.valor, Decimal('1.14'))
+        self.assertEqual((a.anteriores.valor, a.anteriores.exacto), (Decimal('1'), Decimal('1.14')))
+        self.assertEqual(a.fecha_antiguedad, date(2025, 9, 21))
         self.assertEqual(a.cumplidos, 1)
 
     def test_sin_f_alta_ininterrumpida_no_hay_antiguedad(self):
@@ -148,21 +161,20 @@ class AntiguedadDeLaPersona(TestCase):
         self.assertEqual(a.cumplidos, 0)
         self.assertIsNone(CAlta.objects.get(pk=contrato.pk).fecha_antiguedad)
 
-    def test_un_cambio_que_mueve_los_anos_queda_apuntado_para_el_movimiento(self):
-        """Corrección en un contrato que ya existía: Subsanación (CTR-025) pedirá el
-        movimiento de nómina, como en un aniversario. Al crearlo no se apunta nada."""
+    def test_una_correccion_recalcula_sin_apuntar_ajuste(self):
+        """Desde el 21-12-2026 corregir los años no pide movimiento de nómina: se
+        recalcula la fecha de antigüedad y no se apunta ningún ajuste."""
         contrato = self._contrato(date(2020, 4, 4))
-        self.assertIsNone(CAlta.objects.get(pk=contrato.pk).ajuste_antiguedad)
-        self._a_mano('5.77', date(2020, 4, 4))
+        self._a_mano('5', date(2020, 4, 4))
         antiguedad.recalcular_persona(self.persona.pk, hoy=HOY)
         contrato = CAlta.objects.get(pk=contrato.pk)
-        self.assertEqual(contrato.fecha_antiguedad, date(2014, 6, 29))
-        self.assertEqual(contrato.ajuste_antiguedad, {'fecha': '2026-12-08', 'antes': 6, 'despues': 12})
+        self.assertEqual(contrato.fecha_antiguedad, date(2015, 4, 4))
+        self.assertIsNone(contrato.ajuste_antiguedad)
 
     def test_cerrar_una_etapa_recalcula_el_contrato_vigente(self):
         contrato = self._contrato(date(2026, 9, 21))
         self._baja(date(2025, 4, 27), date(2026, 6, 16))   # se registra después (editor)
-        self.assertEqual(CAlta.objects.get(pk=contrato.pk).fecha_antiguedad, date(2025, 8, 1))
+        self.assertEqual(CAlta.objects.get(pk=contrato.pk).fecha_antiguedad, date(2025, 9, 21))
 
 
 class _Hoy(date):
@@ -198,7 +210,7 @@ class QuienEscribeLosAnteriores(TestCase):
 
     def _errores(self, usuario, **datos):
         datos = {'tipo': str(self.tipo.pk), 'fecha_alta': '2020-04-04', 'fecha_alta_entidad': '2020-04-04',
-                 'anos_anteriores_accion': 'poner', 'anos_anteriores': '5.77', **datos}
+                 'anos_anteriores_accion': 'poner', 'anos_anteriores': '5', **datos}
         form = CAltaForm(data=datos, instance=self.contrato, user=usuario)
         form.is_valid()
         return ' '.join(form.non_field_errors())
@@ -217,13 +229,25 @@ class QuienEscribeLosAnteriores(TestCase):
     def test_poner_sin_numero_es_un_error(self):
         self.assertIn('Escriba los años de servicio anteriores', self._errores(self.admin, anos_anteriores=''))
 
+    def test_con_decimales_es_un_error(self):
+        """Solo años enteros desde el 21-12-2026."""
+        datos = {'tipo': str(self.tipo.pk), 'fecha_alta': '2020-04-04', 'fecha_alta_entidad': '2020-04-04',
+                 'anos_anteriores_accion': 'poner', 'anos_anteriores': '5.40'}
+        form = CAltaForm(data=datos, instance=self.contrato, user=self.admin)
+        form.is_valid()
+        self.assertIn('años enteros', ' '.join(form.errors.get('anos_anteriores', [])))
+        self.assertEqual(antiguedad.leer_cambio({'anos_anteriores_accion': 'poner', 'anos_anteriores': '5.40'}),
+                         ('', None, ''))
+        self.assertEqual(antiguedad.leer_cambio({'anos_anteriores_accion': 'poner', 'anos_anteriores': '5.00'}),
+                         ('poner', 5, ''))
+
     def test_aplicar_y_quitar_en_la_persona(self):
         persona = self.contrato.aspirante
-        datos = {'anos_anteriores_accion': 'poner', 'anos_anteriores': '5.77', 'anos_anteriores_motivo': 'Unión'}
+        datos = {'anos_anteriores_accion': 'poner', 'anos_anteriores': '5', 'anos_anteriores_motivo': 'Unión'}
         self.assertTrue(antiguedad.aplicar_cambio(persona, datos, self.admin, date(2020, 4, 4)))
         persona.refresh_from_db()
         self.assertEqual((persona.anos_anteriores, persona.anos_anteriores_hasta, persona.anos_anteriores_motivo,
-                          persona.anos_anteriores_por), (Decimal('5.77'), date(2020, 4, 4), 'Unión', self.admin))
+                          persona.anos_anteriores_por), (5, date(2020, 4, 4), 'Unión', self.admin))
         self.assertTrue(antiguedad.aplicar_cambio(persona, {'anos_anteriores_accion': 'quitar'}, self.admin, None))
         persona.refresh_from_db()
         self.assertIsNone(persona.anos_anteriores)
@@ -242,16 +266,17 @@ class QuienEscribeLosAnteriores(TestCase):
             self.assertIn('value="6.68"', html)
             self.assertIn('los calcula Orbith con el histórico', html)
             html = self.client.get(url, {**base, 'anos_anteriores_accion': 'poner',
-                                         'anos_anteriores': '5.77'}).content.decode()
-        self.assertIn('value="12.45"', html)
-        self.assertIn('12 cumplidos', html)
-        self.assertIn('cumple 13 el 29/06/2027', html)
+                                         'anos_anteriores': '5'}).content.decode()
+        self.assertIn('value="11.68"', html)
+        self.assertIn('11 cumplidos', html)
+        self.assertIn('el aumento a 12 años es el 04/04/2027', html)
+        self.assertIn('llega a 12 años el 02/04/2027, 2 días antes', html)
         self.assertIn('cambio sin guardar', html)
         # Un Moderador sin permiso no puede cambiarlos en un contrato ya creado.
         self.client.force_login(self.moderador)
         with mock.patch('contratos.antiguedad.date', _Hoy):
             html = self.client.get(url, {**base, 'anos_anteriores_accion': 'poner',
-                                         'anos_anteriores': '5.77'}).content.decode()
+                                         'anos_anteriores': '5'}).content.decode()
         self.assertIn('data-puede="0"', html)
         self.assertIn('value="6.68"', html)
 
@@ -275,7 +300,7 @@ class AsistenteConAnteriores(TestCase):
             'no_expediente': '00903', 'fecha_alta_entidad': '2026-10-01', 'fecha_alta': '2026-10-01',
             'cargo': cargo.pk, 'reg_militar': _reg_militar(), 'tipo_salario': 'FIJ',
             'unidad': unidad, 'departamento': cargo.departamento_id, 'tipo': tipo.pk,
-            'anos_anteriores_accion': 'poner', 'anos_anteriores': '4.56',
+            'anos_anteriores_accion': 'poner', 'anos_anteriores': '4',
             'anos_anteriores_motivo': 'Unión 2000-2004'}, **xhr)
         self.assertTrue(paso1.json().get('redirect_to_wizard'), paso1.content[:300])
         final = self.client.post(reverse('finalizar_contrato_wizard', args=[persona.doc_identidad]), {
@@ -284,12 +309,12 @@ class AsistenteConAnteriores(TestCase):
             'tipo_salario': 'FIJ', 'tipo': tipo.pk, 'salarioEscala': '4000'}, **xhr)
         self.assertEqual(final.status_code, 200, final.content[:400])
         persona.refresh_from_db()
-        self.assertEqual(persona.anos_anteriores, Decimal('4.56'))
+        self.assertEqual(persona.anos_anteriores, 4)
         self.assertEqual(persona.anos_anteriores_hasta, date(2026, 10, 1))
         self.assertEqual(persona.anos_anteriores_motivo, 'Unión 2000-2004')
         self.assertEqual(persona.anos_anteriores_por, admin)
         contrato = CAlta.objects.get(no_expediente='00903')
-        self.assertEqual(contrato.fecha_antiguedad, date(2026, 10, 1) - timedelta(days=1664))
+        self.assertEqual(contrato.fecha_antiguedad, date(2022, 10, 1))
         alta = TMovimiento.objects.get(contrato=contrato, tipo_movimiento='Alta Inicial')
         cuatro = NEscalaAnnosServicio.cuantia_de(NEscalaAnnosServicio.como_diccionario(), 4)
         self.assertEqual(alta.otros_nuevo, cuatro)
@@ -313,7 +338,7 @@ class LoUsanTodos(TestCase):
         self.admin = CustomUser.objects.create_user(username='adm_usan', password='x', es_admin=True)
 
     def _corregir(self):
-        antiguedad.aplicar_cambio(self.persona, {'anos_anteriores_accion': 'poner', 'anos_anteriores': '5.77'},
+        antiguedad.aplicar_cambio(self.persona, {'anos_anteriores_accion': 'poner', 'anos_anteriores': '5'},
                                   self.admin, date(2020, 4, 4))
         antiguedad.recalcular_persona(self.persona.pk)
         return CAlta.objects.get(pk=self.contrato.pk)
@@ -323,22 +348,18 @@ class LoUsanTodos(TestCase):
         return [h for h in CambioDeAnnosDeServicioSinMovimiento().ejecutar({})
                 if h.object_id == str(self.contrato.pk)]
 
-    def test_ctr025_pide_el_movimiento_tras_una_correccion_y_lo_cierra_el_movimiento(self):
-        contrato = self._corregir()
-        hallazgos = self._ctr025()
-        self.assertTrue(any('corregidos' in h.titulo for h in hallazgos), [h.titulo for h in hallazgos])
-        TMovimiento.objects.create(
-            aspirante=self.persona, contrato=contrato, no_expediente='77003',
-            fecha_efectiva=date.fromisoformat(contrato.ajuste_antiguedad['fecha']),
-            cargo_anterior='A', cargo_nuevo='A', salario_anterior=0, salario_nuevo=0,
-            tipo_movimiento='Movimiento de Nómina')
+    def test_ctr025_no_pide_movimiento_por_una_correccion(self):
+        """Decisión del 21-12-2026: el aviso de «años corregidos» era falso."""
+        self._corregir()
+        CAlta.objects.filter(pk=self.contrato.pk).update(
+            ajuste_antiguedad={'fecha': '2026-12-08', 'antes': 6, 'despues': 12})
         self.assertFalse(any('corregidos' in h.titulo for h in self._ctr025()))
 
     def test_informe_inteligente_cuenta_los_anteriores(self):
         from informe_inteligente.motor import construir_queryset
         contrato = self._corregir()
         fila = construir_queryset('CAlta', {'campos': ['antiguedad']}, self.admin).get(pk=contrato.pk)
-        self.assertEqual(fila.antiguedad, annos_de_servicio(date(2014, 6, 29), date.today()))
+        self.assertEqual(fila.antiguedad, annos_de_servicio(date(2015, 4, 4), date.today()))
 
     def test_ctr026_avisa_si_la_f_alta_ininterrumpida_es_anterior_a_la_ultima_baja(self):
         from subsanacion.reglas.contratos import FechaIninterrumpidaAnteriorALaBaja

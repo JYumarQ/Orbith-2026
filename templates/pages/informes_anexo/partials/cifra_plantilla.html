@@ -1,0 +1,41 @@
+{% load dashboard_ventanas %}
+{% comment %} Lo que hay detrás de una cifra del Resumen o de los Anexos 17 y 17.1
+   (`informes_anexo/cifras.py`): cargos (un clic, su gente) o personas (un clic, su
+   histórico). Se pinta en #modalCifraInforme; «Volver» lo pone `cifras_interactivas.html`. {% endcomment %}
+<div class="modal-header">
+  <div class="me-auto">
+    <h5 class="modal-title mb-0">{{ titulo }}</h5>
+    {% if subtitulo %}<div class="small text-slate-500">{{ subtitulo }}</div>{% endif %}
+  </div>
+  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+</div>
+<div class="modal-body pt-2">
+  {% if nota %}<p class="small text-slate-500 mb-2"><i class="bx bx-info-circle me-1"></i>{{ nota }}</p>{% endif %}
+  <div class="orb-tabla-scroll orb-tabla-alto">
+    <table class="inf-tabla table-moderna mb-0 orb-tabla-fija">
+      <thead><tr>
+        {% for rotulo, clave, tipo in columnas %}<th{% if tipo == 'num' %} class="text-end"{% elif tipo == 'cat' or tipo == 'centro' %} class="text-center"{% endif %}>{{ rotulo }}</th>{% endfor %}
+      </tr></thead>
+      <tbody>
+        {% for fila in filas %}
+        <tr{% if fila.url %} class="cursor-pointer" title="Pulse para ver quién trabaja en este cargo" data-cifra-url="{{ fila.url }}"{% elif fila.aspirante_id %} class="cursor-pointer" title="Pulse para ver su histórico"
+            onclick="abrirModalHistorico('{% url 'historico_trabajador' fila.aspirante_id %}')"{% endif %}>
+          {% for rotulo, clave, tipo in columnas %}{% with valor=fila|campo:clave %}
+          <td{% if tipo == 'num' %} class="text-end"{% elif tipo == 'cat' or tipo == 'centro' %} class="text-center"{% endif %}>{% if tipo == 'cat' %}<span class="cat-insignia cat-{{ valor }}">{{ valor|default:"—" }}</span>{% elif tipo == 'fecha' %}{{ valor|date:"d/m/Y"|default:"—" }}{% elif clave == 'nombre' %}<strong>{{ valor }}</strong>{% else %}{{ valor|default_if_none:"—" }}{% endif %}</td>
+          {% endwith %}{% endfor %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="{{ columnas|length }}" class="text-center text-muted py-4">{% if tipo == 'cargos' %}No hay cargos en esta cifra.{% else %}Nadie trabaja en este cargo.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if totales and filas %}
+      <tfoot><tr class="fila-total"><td class="td-nombre" colspan="5">Total</td>{% for n in totales %}<td class="text-end">{{ n }}</td>{% endfor %}</tr></tfoot>
+      {% endif %}
+    </table>
+  </div>
+  <p class="small text-slate-500 mt-2 mb-0">{{ cuantas }} {% if tipo == 'cargos' %}cargo{{ cuantas|pluralize }}{% else %}persona{{ cuantas|pluralize }}{% endif %}.{% if cuantas > filas|length %} <strong>Se ven las primeras {{ filas|length }};</strong> el total las cuenta todas y el Excel las trae todas.{% endif %}</p>
+</div>
+<div class="modal-footer justify-content-between">
+  <a href="{{ url_excel }}" class="btn btn-sm btn-success" title="Descargar en Excel esta lista"><i class="bx bx-spreadsheet me-1"></i>Excel</a>
+  <button type="button" class="btn inf-btn-suave" data-bs-dismiss="modal">Cerrar</button>
+</div>

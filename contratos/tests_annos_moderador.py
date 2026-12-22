@@ -59,7 +59,7 @@ class AnnosAnterioresDelModeradorTests(TestCase):
                  'departamento': self.cargo.departamento_id, 'tipo_salario': 'FIJ',
                  'fecha_alta': self.alta.isoformat(), 'fecha_alta_entidad': self.alta.isoformat(),
                  'reg_militar': _reg_militar(),
-                 'anos_anteriores_accion': 'poner', 'anos_anteriores': '4.56',
+                 'anos_anteriores_accion': 'poner', 'anos_anteriores': '4',
                  'anos_anteriores_motivo': 'Expediente laboral'}
         datos.update(extra)
         return datos
@@ -72,7 +72,7 @@ class AnnosAnterioresDelModeradorTests(TestCase):
     def test_con_permiso_solo_los_anos_se_guardan_directo(self):
         self._guardar(self.con_permiso)
         self.persona.refresh_from_db()
-        self.assertEqual(self.persona.anos_anteriores, Decimal('4.56'))
+        self.assertEqual(self.persona.anos_anteriores, 4)
         self.assertEqual(self.persona.anos_anteriores_por, self.con_permiso)
         self.assertFalse(Solicitud.objects.exists())
 
@@ -91,7 +91,7 @@ class AnnosAnterioresDelModeradorTests(TestCase):
         servicios.aprobar(solicitud, self.admin, datos=self._datos(no_expediente='01499'))
 
         self.persona.refresh_from_db()
-        self.assertEqual(self.persona.anos_anteriores, Decimal('4.56'))
+        self.assertEqual(self.persona.anos_anteriores, 4)
         self.assertEqual(self.persona.anos_anteriores_por, self.con_permiso)
         self.contrato.refresh_from_db()
         self.assertEqual(self.contrato.no_expediente, '01499')

@@ -284,9 +284,9 @@ class CAlta(ContratoBase):
     # Dato derivado: lo guarda `contratos.antiguedad.recalcular()`; no se edita.
     fecha_antiguedad = models.DateField(null=True, blank=True, editable=False,
                                         verbose_name='Fecha de antigüedad')
-    # Último cambio de los años cumplidos que NO vino de un aniversario (se corrigió
-    # la F. Alta Ininterrumpida, los años anteriores o una etapa): {'fecha', 'antes',
-    # 'despues'}. CTR-025 pide el movimiento de nómina, como en un aniversario.
+    # Sin uso desde el 21-12-2026: guardaba el último cambio de los años cumplidos que
+    # no vino de un aniversario para que CTR-025 pidiera un movimiento de nómina, y ese
+    # aviso se quitó. Se deja el campo para no cambiar la base.
     ajuste_antiguedad = models.JSONField(null=True, blank=True, editable=False)
 
     jubilado_recontratado = models.BooleanField(default=False)
@@ -1231,6 +1231,8 @@ def _al_eliminar_movimiento(sender, instance, **kwargs):
     if not aspirante_id:
         return
 
+    _reencadenar_el_siguiente(instance, usuario_actual)
+
     try:
         if TMovimiento.objects.filter(aspirante_id=aspirante_id).exists():
             return  # todavía le quedan movimientos: nada que cerrar
@@ -1283,6 +1285,64 @@ def _al_eliminar_movimiento(sender, instance, **kwargs):
         logger.exception(
             "No se pudo cerrar automáticamente el ciclo del aspirante %s tras "
             "quedarse sin histórico de movimientos.", aspirante_id)
+
+
+def _reencadenar_el_siguiente(instance, usuario_actual):
+    """Al borrar un movimiento, el «antes» del SIGUIENTE pasa a ser lo que dejó el
+    ANTERIOR (decisión del usuario, 21-12-2026; caso real del 13-11-2026: se borró un
+    movimiento que bajaba el tridente y el siguiente siguió diciendo que venía de ese
+    tridente, y Subsanación avisó con MOV-015).
+
+    Mismo criterio que `editor_historico.encadenar`, pero solo con el movimiento que
+    sigue al borrado: no se toca si el siguiente es un alta (empieza de cero) ni si el
+    anterior es una baja (el siguiente empieza un ciclo nuevo). Se escribe con
+    `update()` y se audita aquí con el antes y el después. Nunca impide el borrado.
+    """
+    from auditoria.models import AccionAuditoria
+    from django.db.models import Q
+
+    from auditoria.servicios import registrar as registrar_auditoria
+
+    from .editor_historico import COLUMNAS_ESTADO
+
+    fecha = instance.fecha_efectiva
+    if not fecha or 'ALTA' in str(instance.tipo_movimiento or '').upper():
+        return
+    try:
+        del_mismo = TMovimiento.objects.filter(aspirante_id=instance.aspirante_id)
+        siguiente = (del_mismo.filter(Q(fecha_efectiva__gt=fecha) | Q(fecha_efectiva=fecha, pk__gt=instance.pk))
+                     .order_by('fecha_efectiva', 'pk').first())
+        anterior = (del_mismo.filter(Q(fecha_efectiva__lt=fecha) | Q(fecha_efectiva=fecha, pk__lt=instance.pk))
+                    .order_by('-fecha_efectiva', '-pk').first())
+        if siguiente is None or anterior is None:
+            return
+        if 'ALTA' in str(siguiente.tipo_movimiento or '').upper():
+            return
+        if str(anterior.tipo_movimiento or '').strip().lower() == TIPO_MOVIMIENTO_BAJA.lower():
+            return
+
+        cambios, antes, despues = {}, {}, {}
+        for col_antes, col_despues in COLUMNAS_ESTADO.values():
+            valor = getattr(anterior, col_despues)
+            if getattr(siguiente, col_antes) != valor:
+                cambios[col_antes] = valor
+                antes[col_antes] = str(getattr(siguiente, col_antes))
+                despues[col_antes] = str(valor)
+        if siguiente.unidad_anterior_fk_id != anterior.unidad_nueva_fk_id:
+            cambios['unidad_anterior_fk_id'] = anterior.unidad_nueva_fk_id
+        if not cambios:
+            return
+        TMovimiento.objects.filter(pk=siguiente.pk).update(**cambios)
+        registrar_auditoria(
+            usuario=usuario_actual, accion=AccionAuditoria.MODIFICAR, modulo='contratos',
+            content_type=ContentType.objects.get_for_model(TMovimiento),
+            object_id=str(siguiente.pk), datos_antes=antes, datos_despues=despues,
+            descriptor=f'«Antes» del {siguiente.tipo_movimiento} del '
+                       f'{siguiente.fecha_efectiva:%d/%m/%Y} rehecho al borrar el movimiento '
+                       f'anterior (expediente {siguiente.no_expediente or "—"}).')
+    except Exception:
+        logger.exception(
+            "No se pudo reencadenar el movimiento siguiente al borrado %s.", instance.pk)
 
 
 def _borrar_cbaja_asociada(instance, usuario_actual):

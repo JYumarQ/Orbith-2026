@@ -81,6 +81,7 @@ def documento_word_del_informe(context):
     _filtros_word(documento, context)
     _tarjetas_word(documento, context)
     _desgloses_word(documento, context)
+    _cruce_word(documento, context)
     _tabla_word(documento, seccion, context)
 
     return documento
@@ -203,6 +204,61 @@ def _desgloses_word(documento, context):
                 parrafo.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 _escribir(parrafo, valor, 10, negrita=True, color=color)
         documento.add_paragraph()
+
+
+def _texto_del_grupo(valor):
+    return valor if valor not in (None, '') else 'Sin definir'
+
+
+def _filas_del_cruce(cruce):
+    """La tabla cruzada como filas de texto, igual para el Word y el Excel:
+    cabecera, una fila por valor del primer campo y la fila de totales. Cada
+    cifra es un par (cantidad, % del total); dentro de la tabla el % es None porque
+    solo se enseña en la columna y la fila «Total» (22-12-2026)."""
+    cabecera = ([cruce['etiqueta_filas']]
+                + [_texto_del_grupo(c['valor']) for c in cruce['columnas']] + ['Total'])
+    cuerpo = [
+        [_texto_del_grupo(fila['valor'])]
+        + [(c['cantidad'], None) for c in fila['casillas']]
+        + [(fila['cantidad'], fila['porcentaje'])]
+        for fila in cruce['filas']
+    ]
+    totales = (['Total'] + [(c['cantidad'], c['porcentaje']) for c in cruce['columnas']]
+               + [(cruce['total'], cruce['porcentaje_total'])])
+    return cabecera, cuerpo + [totales]
+
+
+def _cruce_word(documento, context):
+    cruce = context.get('cruce')
+    if not cruce:
+        return
+    _escribir(documento.add_paragraph(),
+              '%s × %s (cantidades; el %% del total va en «Total»)' % (
+                  cruce['etiqueta_filas'], cruce['etiqueta_columnas'].lower()),
+              12, negrita=True, color=AZUL)
+    cabecera, filas = _filas_del_cruce(cruce)
+    tabla = documento.add_table(rows=1 + len(filas), cols=len(cabecera))
+    tabla.style = 'Table Grid'
+    for columna, titulo in enumerate(cabecera):
+        celda = tabla.cell(0, columna)
+        parrafo = celda.paragraphs[0]
+        parrafo.alignment = WD_ALIGN_PARAGRAPH.LEFT if columna == 0 else WD_ALIGN_PARAGRAPH.CENTER
+        _escribir(parrafo, titulo, 9, negrita=True, color=BLANCO)
+        _sombrear(celda, HEX_AZUL)
+    for numero, fila in enumerate(filas, start=1):
+        es_total = numero == len(filas)
+        _escribir(tabla.cell(numero, 0).paragraphs[0], fila[0], 10,
+                  negrita=es_total, color=PIZARRA)
+        for columna, (cantidad, porcentaje) in enumerate(fila[1:], start=1):
+            parrafo = tabla.cell(numero, columna).paragraphs[0]
+            parrafo.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            _escribir(parrafo, '%s' % cantidad, 10, negrita=True, color=PIZARRA)
+            if porcentaje is not None:
+                _escribir(parrafo, ' %s %%' % porcentaje, 9, color=NARANJA)
+        if es_total:
+            for columna in range(len(cabecera)):
+                _sombrear(tabla.cell(numero, columna), 'F1F5F9')
+    documento.add_paragraph()
 
 
 #: Los dos campos cuyo valor lleva su color global en los documentos.
@@ -440,9 +496,54 @@ def _resumen_excel(libro, context):
                 celda.alignment = CENTRADO if columna > 2 else IZQUIERDA
             fila += 1
 
+    cruce = context.get('cruce')
+    ultima_columna = 4
+    if cruce:
+        fila += 1
+        hoja.cell(row=fila, column=2).value = (
+            '%s × %s' % (cruce['etiqueta_filas'], cruce['etiqueta_columnas'].lower())).upper()
+        hoja.cell(row=fila, column=2).font = FUENTE_TITULO
+        fila += 1
+        cabecera, filas_cruce = _filas_del_cruce(cruce)
+        # Solo cantidades (22-12-2026), como números para poder sumar o graficar:
+        # una casilla por valor, la columna Total y su «% del total». Bajo la fila
+        # de totales, otra con el % del total de cada columna.
+        hoja.cell(row=fila, column=2).value = cabecera[0]
+        for indice, titulo in enumerate(cabecera[1:] + ['% del total']):
+            hoja.cell(row=fila, column=3 + indice).value = titulo
+        ultima_columna = max(ultima_columna, 2 + len(cabecera))
+        for columna in range(2, ultima_columna + 1):
+            celda = hoja.cell(row=fila, column=columna)
+            celda.font = FUENTE_CABECERA
+            celda.fill = RELLENO_CABECERA
+            celda.alignment = CENTRADO if columna > 2 else IZQUIERDA
+            celda.border = REJILLA
+        fila += 1
+        de_las_columnas = ['% del total'] + [p for _c, p in filas_cruce[-1][1:-1]] + [
+            filas_cruce[-1][-1][1], None]
+        for valores in filas_cruce + [de_las_columnas]:
+            es_pie = valores is filas_cruce[-1] or valores is de_las_columnas
+            if valores is de_las_columnas:
+                hoja.cell(row=fila, column=2).value = valores[0]
+                for indice, porcentaje in enumerate(valores[1:]):
+                    hoja.cell(row=fila, column=3 + indice).value = porcentaje
+            else:
+                hoja.cell(row=fila, column=2).value = valores[0]
+                for indice, (cantidad, _porcentaje) in enumerate(valores[1:]):
+                    hoja.cell(row=fila, column=3 + indice).value = cantidad
+                hoja.cell(row=fila, column=3 + len(valores) - 1).value = valores[-1][1]
+            for columna in range(2, ultima_columna + 1):
+                celda = hoja.cell(row=fila, column=columna)
+                celda.font = Font(name='Calibri', size=10, color=HEX_PIZARRA, bold=es_pie)
+                celda.border = REJILLA
+                celda.alignment = CENTRADO if columna > 2 else IZQUIERDA
+            fila += 1
+
     for columna, ancho in ((1, 4), (2, 44), (3, 16), (4, 12)):
         hoja.column_dimensions[get_column_letter(columna)].width = ancho
-    _pie_excel(hoja, fila + 1, 4, context)
+    for columna in range(5, ultima_columna + 1):
+        hoja.column_dimensions[get_column_letter(columna)].width = 12
+    _pie_excel(hoja, fila + 1, ultima_columna, context)
     return hoja
 
 

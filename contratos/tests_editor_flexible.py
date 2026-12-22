@@ -65,8 +65,9 @@ class EditorFlexibleTests(EditorHistoricoMesesCerradosTests):
         self.assertTrue(TMovimiento.objects.filter(aspirante=self.persona, fecha_efectiva=fin,
                                                    tipo_movimiento='Baja').exists())
         self.assertEqual(len(eh.ciclos(eh.cargar(self.persona))), 3)
-        # 730 días son 2.00 años más de antigüedad, y ningún mes cerrado cambia.
-        self.assertEqual(CAlta.objects.get(pk=self.contrato.pk).fecha_antiguedad, antes - timedelta(days=730))
+        # 730 días son 2.00 años más de antigüedad (2 años enteros del calendario desde el
+        # 21-12-2026), y ningún mes cerrado cambia.
+        self.assertEqual(CAlta.objects.get(pk=self.contrato.pk).fecha_antiguedad, antiguedad.restar_annos(antes, 2))
         self.assertEqual(res['meses'], [])
         self.assertEqual(self.avisos(), 0)
 

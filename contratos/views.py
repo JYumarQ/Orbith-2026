@@ -1986,6 +1986,11 @@ class ModeloMovimientoDocxView(View):
         nombre_empresa = ((config.nombre_empresa or '') if config else '').strip()
         empresa_texto = (nombre_empresa if nombre_empresa.lower().startswith('empresa')
                          else ('Empresa: %s' % nombre_empresa if nombre_empresa else ''))
+        # Código REUP de Parámetros Generales entre paréntesis (21-12-2026, a petición de
+        # RRHH): «Empresa Eléctrica Camagüey (09082)». Sin REUP queda como antes.
+        reup = ((config.reup or '') if config else '').strip()
+        if empresa_texto and reup:
+            empresa_texto = '%s (%s)' % (empresa_texto, reup)
 
         # --- FUNCIONES DE FORMATO LIBRES DE "NONE" ---
         def obtener_inicial_categoria(cat_str):

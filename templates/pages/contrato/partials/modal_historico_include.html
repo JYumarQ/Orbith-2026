@@ -165,8 +165,14 @@
     var aspiranteActualId = null;
 
     $(document).on('hidden.bs.modal', '#modalHistorico', function () {
-        $('.modal-backdrop').remove();
-        $('body').removeClass('modal-open').css('padding-right', '');
+        // Si debajo sigue abierta otra ventana (Dashboard, Informes RRHH, Cierres), su
+        // fondo oscuro y el bloqueo de la página se conservan (22-12-2026).
+        if ($('.modal.show').length) {
+            $('body').addClass('modal-open').css('overflow', 'hidden');
+        } else {
+            $('.modal-backdrop').remove();
+            $('body').removeClass('modal-open').css({ 'padding-right': '', 'overflow': '' });
+        }
         
         // --- RESET COMPLETO DE SELECCIÓN Y ESTILOS DEL BOTÓN ---
         $('#tablaHistoricoBody tr').removeClass('row-selected');

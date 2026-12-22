@@ -1013,6 +1013,107 @@ def calcular_desglose(queryset, definicion_modelo, key_campo, total, modelo_raiz
     return filas, campo["label"]
 
 
+def calcular_desglose_cruzado(queryset, definicion_modelo, key_filas, key_columnas, total):
+    """
+    Tabla de doble entrada: cuántos registros hay en cada pareja de valores de
+    dos campos (por ejemplo, Raza en las filas y Sexo en las columnas), con los
+    totales de cada fila, de cada columna y el general.
+
+    Es UNA consulta: values(campo_filas, campo_columnas).annotate(Count) hace
+    un GROUP BY de los dos campos en PostgreSQL y devuelve una fila por pareja,
+    nunca los registros. Los nombres y el orden son los mismos que los del
+    desglose simple (sexo en F/M, nivel educacional en siglas, grupo de escala
+    en romano), para que la tabla y las barras digan lo mismo.
+
+    El porcentaje es sobre `total`, el total del informe. Desde el 22-12-2026 la
+    tabla solo lo enseña en la columna y la fila «Total» (en cada casilla, solo la
+    cantidad), igual que la ventana DPS del Dashboard: con más porcentajes era
+    confuso. El de cada casilla se sigue calculando por si se quiere volver a usar.
+    """
+    if not key_filas or not key_columnas:
+        raise ConfiguracionInformeInvalida(
+            "Para cruzar dos campos elija uno para las filas y otro para las columnas.")
+    if key_filas == key_columnas:
+        raise ConfiguracionInformeInvalida(
+            "Para cruzar dos campos elija dos campos distintos.")
+
+    eje_filas = _eje_del_cruce(definicion_modelo, key_filas)
+    eje_columnas = _eje_del_cruce(definicion_modelo, key_columnas)
+
+    columnas_sql = list(dict.fromkeys(eje_filas["rutas"] + eje_columnas["rutas"]))
+    # order_by() vacío: el orden del listado no debe colarse en el GROUP BY.
+    grupos = queryset.order_by().values(*columnas_sql).annotate(cantidad=Count("id"))
+
+    casillas, total_fila, total_columna, codigos = {}, {}, {}, {}
+    for grupo in grupos:
+        fila = eje_filas["etiqueta"](grupo)
+        columna = eje_columnas["etiqueta"](grupo)
+        n = grupo["cantidad"]
+        casillas[(fila, columna)] = casillas.get((fila, columna), 0) + n
+        total_fila[fila] = total_fila.get(fila, 0) + n
+        total_columna[columna] = total_columna.get(columna, 0) + n
+        codigos.setdefault(columna, grupo.get(eje_columnas["ruta_mostrada"]))
+
+    def porcentaje(cantidad):
+        return round(cantidad * 100 / total, 1) if total else 0
+
+    total_cruce = sum(total_fila.values())
+
+    def ordenar(totales):
+        # De más a menos; «Sin definir» siempre al final.
+        return sorted(totales, key=lambda valor: (valor in (None, ''), -totales[valor], str(valor)))
+
+    orden_columnas = ordenar(total_columna)
+    return {
+        "etiqueta_filas": eje_filas["label"],
+        "etiqueta_columnas": eje_columnas["label"],
+        "columnas": [
+            {"valor": columna, "cantidad": total_columna[columna],
+             "porcentaje": porcentaje(total_columna[columna]),
+             "color": _color_de_grupo(codigos.get(columna))}
+            for columna in orden_columnas
+        ],
+        "filas": [
+            {
+                "valor": fila,
+                "casillas": [
+                    {"cantidad": casillas.get((fila, columna), 0),
+                     "porcentaje": porcentaje(casillas.get((fila, columna), 0))}
+                    for columna in orden_columnas
+                ],
+                "cantidad": total_fila[fila],
+                "porcentaje": porcentaje(total_fila[fila]),
+            }
+            for fila in ordenar(total_fila)
+        ],
+        "total": total_cruce,
+        "porcentaje_total": porcentaje(total_cruce),
+    }
+
+
+def _eje_del_cruce(definicion_modelo, key_campo):
+    """Lo que el cruce necesita saber de cada uno de sus dos campos."""
+    campo = _obtener_campo(definicion_modelo, key_campo)
+    if not campo.get("agrupable"):
+        raise ConfiguracionInformeInvalida(
+            f"El campo «{campo['label']}» no se puede usar para cruzar.")
+    ruta_valor = campo["ruta_orm"] or key_campo
+    ruta_visual = campo.get("ruta_visual")
+    ruta_mostrada = ruta_visual or ruta_valor
+    traduccion = _traduccion_del_desglose(key_campo, campo)
+
+    def etiqueta(grupo):
+        crudo = grupo.get(ruta_mostrada)
+        return traduccion.get(crudo, crudo)
+
+    return {
+        "label": campo["label"],
+        "rutas": [ruta_valor] + ([ruta_visual] if ruta_visual else []),
+        "ruta_mostrada": ruta_mostrada,
+        "etiqueta": etiqueta,
+    }
+
+
 def _traduccion_del_desglose(key_campo, campo):
     """Cómo se escribe cada valor en las barras del desglose.
 

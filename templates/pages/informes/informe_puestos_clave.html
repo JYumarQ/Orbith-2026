@@ -166,8 +166,9 @@
                     {% endfor %}
                 </tbody>
             </table>
-        </div>
 
+        {% comment %}El resumen va DEBAJO de la última fila y se desplaza con la tabla (21-12-2026):
+           fijo abajo le quitaba sitio a la tabla en pantallas pequeñas.{% endcomment %}
         <div class="bg-slate-900 py-3 px-4 text-white d-flex flex-wrap justify-content-center gap-5" style="border-top: 5px solid #f97316;">
             <div class="d-flex flex-column align-items-center gap-1">
                 <div class="d-flex align-items-center gap-1" style="color: #818cf8;">
@@ -189,6 +190,7 @@
                 </div>
                 <span class="fw-black lh-1" style="font-size: 1.8rem;">{{ stats.det }}</span>
             </div>
+        </div>
         </div>
     </div>
 </div>

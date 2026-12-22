@@ -499,6 +499,83 @@ class ExcelCargosTests(TestCase):
         self.assertEqual((resultado['creados'], resultado['actualizados'], resultado['sin_cambios']),
                          ([], [], 2))
 
+    def excel_con_clave(self, filas, titulos=('Puesto Clave', 'Familias')):
+        import io
+
+        from openpyxl import Workbook
+        libro = Workbook()
+        hoja = libro.active
+        hoja.append(['Cargos', 'Grupo Escala', 'Categoría Ocupacional', 'Salario Básico', *titulos])
+        for fila in filas:
+            hoja.append(list(fila))
+        salida = io.BytesIO()
+        libro.save(salida)
+        salida.seek(0)
+        return salida
+
+    def test_puesto_clave_y_familias_se_importan_y_exportan(self):
+        """21-12-2026: columnas opcionales Puesto Clave (Sí/No) y Familias («;»)."""
+        import io
+
+        from openpyxl import load_workbook
+
+        from .importacion import exportar_cargos, importar_cargos
+        from .models import NCargo, NFamiliaCargo, NTipoFamilia
+        tipo = NTipoFamilia.objects.create(nombre='Puestos Claves')
+        NFamiliaCargo.objects.create(nombre='Linieros', tipo_familia=tipo)
+        NFamiliaCargo.objects.create(nombre='Electricistas', tipo_familia=tipo)
+        r = importar_cargos(self.excel_con_clave([
+            ('Liniero A', 'XI', 'Operario', 3000, 'Sí', 'linieros; Electricistas'),
+            ('Chofer', 'XI', 'Operario', 2000, '', '')]))
+        self.assertEqual(r['errores'], [])
+        liniero = NCargo.objects.get(descripcion='Liniero A')
+        self.assertTrue(liniero.puesto_clave)
+        self.assertEqual(sorted(f.nombre for f in liniero.familias.all()), ['Electricistas', 'Linieros'])
+        self.assertFalse(NCargo.objects.get(descripcion='Chofer').puesto_clave)
+
+        salida = io.BytesIO()
+        exportar_cargos().save(salida)
+        salida.seek(0)
+        hoja = load_workbook(salida).active
+        self.assertEqual([c.value for c in hoja[1]][4:], ['Puesto Clave', 'Familias'])
+        salida.seek(0)
+        vuelta = importar_cargos(salida, 'ACTUALIZAR')
+        self.assertEqual((vuelta['actualizados'], vuelta['sin_cambios']), ([], 2))
+
+        # Quitar el puesto clave y una familia al actualizar.
+        r = importar_cargos(self.excel_con_clave([('Liniero A', 'XI', 'Operario', 3000, 'No', 'Linieros')]),
+                            'ACTUALIZAR')
+        self.assertEqual(len(r['actualizados']), 1)
+        liniero.refresh_from_db()
+        self.assertFalse(liniero.puesto_clave)
+        self.assertEqual([f.nombre for f in liniero.familias.all()], ['Linieros'])
+
+    def test_sin_las_columnas_nuevas_no_se_tocan_ni_el_puesto_clave_ni_las_familias(self):
+        from .importacion import importar_cargos
+        from .models import NCargo, NFamiliaCargo, NTipoFamilia
+        familia = NFamiliaCargo.objects.create(
+            nombre='Linieros', tipo_familia=NTipoFamilia.objects.create(nombre='Puestos Claves'))
+        importar_cargos(self.excel([('Liniero A', 'XI', 'Operario', 3000)]))
+        cargo = NCargo.objects.get()
+        cargo.puesto_clave = True
+        cargo.save()
+        cargo.familias.add(familia)
+        r = importar_cargos(self.excel([('Liniero A', 'XI', 'Operario', 3500)]), 'ACTUALIZAR')
+        self.assertEqual(len(r['actualizados']), 1)
+        cargo.refresh_from_db()
+        self.assertTrue(cargo.puesto_clave)
+        self.assertEqual(cargo.familias.count(), 1)
+
+    def test_familia_desconocida_o_clave_rara_no_guardan_nada(self):
+        from .importacion import importar_cargos
+        from .models import NCargo
+        r = importar_cargos(self.excel_con_clave([
+            ('Liniero A', 'XI', 'Operario', 3000, 'quizás', ''),
+            ('Chofer', 'XI', 'Operario', 2000, 'No', 'Inventada')]))
+        self.assertEqual(len(r['errores']), 2)
+        self.assertIn('Inventada', r['errores'][1])
+        self.assertFalse(NCargo.objects.exists())
+
 
 class EspecialidadesSinNivelTests(TestCase):
     """19-11-2026: en la empresa no había ninguna especialidad de Técnico Medio y el

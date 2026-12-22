@@ -13,7 +13,7 @@
     <span class="small">Cifras oficiales de la plantilla aprobada</span>
 </div>
 <div class="orb-tabla-scroll orb-tabla-alto">
-    {% include "pages/informes_anexo/partials/tabla_17_1.html" with filas=filas total=total %}
+    {% include "pages/informes_anexo/partials/tabla_17_1.html" with filas=filas total=total raiz=unidad.pk %}
 </div>
 
 {% if total_fuera.total %}
@@ -22,6 +22,6 @@
         <span class="small">No suman en el Total de arriba</span>
     </div>
     <div class="orb-tabla-scroll orb-tabla-alto">
-        {% include "pages/informes_anexo/partials/tabla_17_1.html" with filas=filas_fuera total=total_fuera %}
+        {% include "pages/informes_anexo/partials/tabla_17_1.html" with filas=filas_fuera total=total_fuera raiz=unidad.pk fuera=1 %}
     </div>
 {% endif %}

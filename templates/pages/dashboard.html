@@ -327,13 +327,13 @@
         </div>
         <div class="col-12 col-lg-4">
             <div class="card h-100 shadow border-0">
-                <div class="card-header pb-0 text-center"><h6 class="m-0 fw-bold">Nivel Educacional (Activos)</h6></div>
+                <div class="card-header pb-0 text-center position-relative dash-cabecera-desglose"><h6 class="m-0 fw-bold">Nivel Educacional (Activos)</h6><button type="button" class="dash-btn-desglose" onclick="abrirVentanaDe('dps', 'campo=nivel_educ')" title="Desglose por sexo" aria-label="Desglose por sexo">DPS</button></div>
                 <div class="card-body d-flex justify-content-center align-items-center p-0"><div id="educacionalPieChart" style="width: 100%;"></div></div>
             </div>
         </div>
         <div class="col-12 col-lg-4">
             <div class="card h-100 shadow border-0">
-                <div class="card-header pb-0 text-center"><h6 class="m-0 fw-bold">Categoría Ocupacional</h6></div>
+                <div class="card-header pb-0 text-center position-relative dash-cabecera-desglose"><h6 class="m-0 fw-bold">Categoría Ocupacional</h6><button type="button" class="dash-btn-desglose" onclick="abrirVentanaDe('dps', 'campo=cat_ocupacional')" title="Desglose por sexo" aria-label="Desglose por sexo">DPS</button></div>
                 <div class="card-body d-flex justify-content-center align-items-center p-0"><div id="catOcupacionalDonut" style="width: 100%;"></div></div>
             </div>
         </div>
@@ -342,7 +342,7 @@
     <div class="row g-3 mb-3">
         <div class="col-12 col-lg-4">
             <div class="card h-100 shadow border-0">
-                <div class="card-header pb-0 text-center"><h6 class="m-0 fw-bold">Tipos de Contratos</h6></div>
+                <div class="card-header pb-0 text-center position-relative dash-cabecera-desglose"><h6 class="m-0 fw-bold">Tipos de Contratos</h6><button type="button" class="dash-btn-desglose" onclick="abrirVentanaDe('dps', 'campo=tipo')" title="Desglose por sexo" aria-label="Desglose por sexo">DPS</button></div>
                 <div class="card-body d-flex justify-content-center align-items-center p-0"><div id="tiposContratoChart" style="width: 100%;"></div></div>
             </div>
         </div>
@@ -429,13 +429,13 @@
         </div>
         <div class="col-12 col-lg-4">
             <div class="card h-100 shadow border-0">
-                <div class="card-header pb-0 text-center"><h6 class="m-0 fw-bold">Distribución por Raza</h6></div>
+                <div class="card-header pb-0 text-center position-relative dash-cabecera-desglose"><h6 class="m-0 fw-bold">Distribución por Raza</h6><button type="button" class="dash-btn-desglose" onclick="abrirVentanaDe('dps', 'campo=raza')" title="Desglose por sexo" aria-label="Desglose por sexo">DPS</button></div>
                 <div class="card-body d-flex justify-content-center align-items-center p-0"><div id="razaPieChart" style="width: 100%;"></div></div>
             </div>
         </div>
         <div class="col-12 col-lg-4">
             <div class="card h-100 shadow border-0">
-                <div class="card-header pb-0 text-center"><h6 class="m-0 fw-bold">Distribución por Especialidad</h6></div>
+                <div class="card-header pb-0 text-center position-relative dash-cabecera-desglose"><h6 class="m-0 fw-bold">Distribución por Especialidad</h6><button type="button" class="dash-btn-desglose" onclick="abrirVentanaDe('dpe')" title="Desglose por especialidad: todas, con su total y por sexo" aria-label="Desglose por especialidad: todas, con su total y por sexo">DPE</button></div>
                 <div class="card-body d-flex justify-content-center align-items-center p-0"><div id="especialidadPieChart" style="width: 100%;"></div></div>
             </div>
         </div>
@@ -444,13 +444,13 @@
     <div class="row g-3 mb-3">
         <div class="col-12 col-lg-4">
             <div class="card h-100 shadow border-0">
-                <div class="card-header pb-0 text-center"><h6 class="m-0 fw-bold">Distribución por Municipio</h6></div>
+                <div class="card-header pb-0 text-center position-relative dash-cabecera-desglose"><h6 class="m-0 fw-bold">Distribución por Municipio</h6><button type="button" class="dash-btn-desglose" onclick="abrirVentanaDe('dps', 'campo=municipio')" title="Desglose por sexo" aria-label="Desglose por sexo">DPS</button></div>
                 <div class="card-body d-flex justify-content-center align-items-center p-0"><div id="municipioPieChart" style="width: 100%;"></div></div>
             </div>
         </div>
         <div class="col-12 col-lg-4">
             <div class="card h-100 shadow border-0">
-                <div class="card-header pb-0 text-center"><h6 class="m-0 fw-bold">Distribución por Grado Científico</h6></div>
+                <div class="card-header pb-0 text-center position-relative dash-cabecera-desglose"><h6 class="m-0 fw-bold">Distribución por Grado Científico</h6><button type="button" class="dash-btn-desglose" onclick="abrirVentanaDe('dps', 'campo=grado_cientifico')" title="Desglose por sexo" aria-label="Desglose por sexo">DPS</button></div>
                 <div class="card-body d-flex justify-content-center align-items-center p-0"><div id="gradoCientificoPieChart" style="width: 100%;"></div></div>
             </div>
         </div>
@@ -538,6 +538,16 @@
 
 /* ===== Tarjetas y piezas que llevan a su lista (12-10-2026) ===== */
 a.dash-enlace { color: inherit; text-decoration: none; cursor: pointer; }
+/* Botones DPS (desglose por sexo) y DPE (desglose por especialidad), 21-12-2026. */
+.dash-btn-desglose {
+    position: absolute; top: .55rem; right: .75rem;
+    border: 1px solid #c7d2fe; background: #eef2ff; color: #3730a3;
+    font-size: .72rem; font-weight: 700; letter-spacing: .04em; line-height: 1;
+    padding: .3rem .5rem; border-radius: .4rem; cursor: pointer;
+}
+/* El título deja sitio al botón a los dos lados, para seguir centrado. */
+.dash-cabecera-desglose h6 { padding: 0 2.9rem; text-wrap: balance; }
+.dash-btn-desglose:hover, .dash-btn-desglose:focus-visible { background: #e0e7ff; outline: none; box-shadow: 0 0 0 2px #a5b4fc; }
 a.card.dash-enlace { transition: transform .15s ease, box-shadow .15s ease; }
 a.card.dash-enlace:hover { transform: translateY(-2px); box-shadow: 0 .4rem 1rem rgba(67, 89, 113, .18) !important; }
 a.dash-enlace:not(.card):hover { filter: brightness(1.08); }
@@ -600,12 +610,86 @@ document.addEventListener('click', function (e) {
     enlace.setAttribute('href', url.pathname + url.search);
 });
 
-window.abrirVentanaDashboard = function (url) {
+// «← Volver» (22-12-2026): lo que se abre DESDE una ventana (pulsar una fila de DPS,
+// DPE u Otros) se apila; «Volver» regresa paso a paso, como Atrás del navegador.
+// Al cerrar la ventana se olvida todo.
+const pilaVentanas = [];
+let urlVentanaActual = null;
+
+function cargarVentanaDashboard(url) {
+    urlVentanaActual = url;
     const contenido = document.getElementById('contenidoModalDashboard');
     contenido.innerHTML = '<div class="modal-body text-center text-muted py-5">Cargando…</div>';
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDashboard')).show();
     htmx.ajax('GET', url, { target: '#contenidoModalDashboard', swap: 'innerHTML' });
+}
+
+window.abrirVentanaDashboard = function (url) {
+    const modal = document.getElementById('modalDashboard');
+    if (modal.classList.contains('show') && urlVentanaActual) {
+        pilaVentanas.push(urlVentanaActual);
+    } else {
+        pilaVentanas.length = 0;
+    }
+    cargarVentanaDashboard(url);
+    bootstrap.Modal.getOrCreateInstance(modal).show();
 };
+
+window.volverVentanaDashboard = function () {
+    const anterior = pilaVentanas.pop();
+    if (anterior) cargarVentanaDashboard(anterior);
+};
+
+document.body.addEventListener('htmx:afterSwap', function (e) {
+    // Solo cuando llega una ventana entera (buscar o paginar repinta solo su tabla).
+    if (e.target.id !== 'contenidoModalDashboard' || !pilaVentanas.length) return;
+    const cabecera = e.target.querySelector('.modal-header');
+    if (!cabecera || cabecera.querySelector('.dash-volver')) return;
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'btn btn-sm btn-outline-secondary me-2 dash-volver';
+    boton.innerHTML = '<i class="bx bx-arrow-back me-1"></i>Volver';
+    boton.title = 'Volver a la ventana anterior';
+    boton.addEventListener('click', window.volverVentanaDashboard);
+    cabecera.insertBefore(boton, cabecera.firstChild);
+});
+
+document.getElementById('modalDashboard').addEventListener('hidden.bs.modal', function () {
+    pilaVentanas.length = 0;
+    urlVentanaActual = null;
+});
+
+// El histórico de un trabajador se abre POR ENCIMA de la ventana (22-12-2026: salía
+// detrás y no se veía). Al cerrarlo se sigue en la ventana tal como estaba.
+(function () {
+    const historico = document.getElementById('modalHistorico');
+    if (!historico) return;
+    // La ventana de abajo «atrapa» el cursor (Bootstrap): mientras el histórico está
+    // encima se le suelta, o las dos se lo disputarían.
+    function trampaDeLaVentana() {
+        const instancia = bootstrap.Modal.getInstance(document.getElementById('modalDashboard'));
+        return instancia && instancia._focustrap;
+    }
+    historico.addEventListener('show.bs.modal', function () {
+        if (document.getElementById('modalDashboard').classList.contains('show')) {
+            // Los estilos fijan 1090 con !important para todas las ventanas: hace falta
+            // la misma fuerza para quedar encima.
+            historico.style.setProperty('z-index', '1100', 'important');
+            try { trampaDeLaVentana() && trampaDeLaVentana().deactivate(); } catch (e) { /* nada */ }
+        }
+    });
+    historico.addEventListener('shown.bs.modal', function () {
+        if (!historico.style.getPropertyValue('z-index')) return;
+        const fondos = document.querySelectorAll('.modal-backdrop');
+        if (fondos.length) fondos[fondos.length - 1].style.setProperty('z-index', '1095', 'important');
+    });
+    historico.addEventListener('hidden.bs.modal', function () {
+        if (historico.style.getPropertyValue('z-index')) {
+            try { trampaDeLaVentana() && trampaDeLaVentana().activate(); } catch (e) { /* nada */ }
+        }
+        historico.style.removeProperty('z-index');
+        if (document.querySelector('.modal.show')) document.body.classList.add('modal-open');
+    });
+})();
 
 // «Ver más» de Recordatorios lleva la prioridad elegida en la tarjeta.
 document.addEventListener('change', function (e) {
@@ -1010,17 +1094,37 @@ document.addEventListener('DOMContentLoaded', function () {
         tooltip: { enabled: true, y: { formatter: function(val) { return val + " personas"; } } }
     });
 
-    // 9. Distribución por Especialidad (Top 5 + Otros; "Otros" no navega porque
-    // su código en el array paralelo es `null`)
+    // 9. Distribución por Especialidad (Top 5 + Otros). Desde el 21-12-2026 «Otros»
+    // abre la tabla de las demás especialidades y «Sin Definir» a los que no tienen
+    // (los dos llevan código `null` en el array paralelo; se distinguen por el nombre).
     const especialidadCodigos = {{ especialidad_codigos|safe|default:"[]" }};
+    const especialidadEtiquetas = {{ especialidad_labels|safe|default:"[]" }};
+    // Una porción de un gráfico Top 5 + Otros (Especialidad y Municipio, 22-12-2026).
+    // «Otros» (la última, sin código) abre la tabla de los demás; el gráfico le dice
+    // cuáles ya enseñó, así suma lo mismo que la porción.
+    function abrirTop5(campo, codigos, etiquetas, indice) {
+        const codigo = codigos[indice];
+        if (codigo !== null && codigo !== undefined) { irAContratos(campo, codigo); return; }
+        const esOtros = indice === etiquetas.length - 1 && etiquetas[indice] === 'Otros';
+        if (!esOtros) {
+            if (campo === 'especialidad') abrirVentanaDe('activos', 'especialidad=ninguna');
+            return;
+        }
+        const vistos = codigos.slice(0, indice).filter(function (c) { return c !== null; });
+        const sinEnVista = codigos.slice(0, indice).some(function (c) { return c === null; });
+        abrirVentanaDe('otros', 'campo=' + campo + '&excluir=' + vistos.join(',') + (sinEnVista ? '&sin=1' : ''));
+    }
+    function abrirEspecialidad(indice) {
+        abrirTop5('especialidad', especialidadCodigos, especialidadEtiquetas, indice);
+    }
     renderChartSafely('#especialidadPieChart', {
         series: {{ especialidad_data|safe|default:"[]" }},
         chart: {
             type: 'pie', height: esMovil ? 258 : 230,
             events: {
                 mounted: function () { agregarCantidadALeyenda('#especialidadPieChart', {{ especialidad_data|safe|default:"[]" }}); },
-                legendClick: legendClickHaciaContratos('especialidad', especialidadCodigos),
-                dataPointSelection: porcionHaciaVentana('especialidad', especialidadCodigos)
+                legendClick: function (chartContext, seriesIndex) { abrirEspecialidad(seriesIndex); },
+                dataPointSelection: function (evento, chartContext, config) { abrirEspecialidad(config.dataPointIndex); }
             }
         },
         labels: {{ especialidad_labels|safe|default:"[]" }},
@@ -1037,14 +1141,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 10. Distribución por Municipio (Top 5 + Otros)
     const municipioCodigos = {{ municipio_codigos|safe|default:"[]" }};
+    const municipioEtiquetas = {{ municipio_labels|safe|default:"[]" }};
     renderChartSafely('#municipioPieChart', {
         series: {{ municipio_data|safe|default:"[]" }},
         chart: {
             type: 'donut', height: esMovil ? 258 : 230,
             events: {
                 mounted: function () { agregarCantidadALeyenda('#municipioPieChart', {{ municipio_data|safe|default:"[]" }}); },
-                legendClick: legendClickHaciaContratos('municipio', municipioCodigos),
-                dataPointSelection: porcionHaciaVentana('municipio', municipioCodigos)
+                legendClick: function (chartContext, seriesIndex) {
+                    abrirTop5('municipio', municipioCodigos, municipioEtiquetas, seriesIndex);
+                },
+                dataPointSelection: function (evento, chartContext, config) {
+                    abrirTop5('municipio', municipioCodigos, municipioEtiquetas, config.dataPointIndex);
+                }
             }
         },
         labels: {{ municipio_labels|safe|default:"[]" }},

@@ -174,9 +174,11 @@ class CAltaForm(forms.ModelForm):
         required=False, choices=(('', 'Sin cambios'), ('poner', 'Escritos a mano'),
                                  ('quitar', 'Volver al cálculo de Orbith')),
         widget=forms.HiddenInput())
-    anos_anteriores = forms.DecimalField(
+    # Solo años ENTEROS desde el 21-12-2026 (ver `contratos/antiguedad.py`).
+    anos_anteriores = forms.IntegerField(
         label='Años anteriores escritos a mano',
-        required=False, min_value=0, max_value=80, max_digits=4, decimal_places=2,
+        required=False, min_value=0, max_value=80,
+        error_messages={'invalid': 'Los años de servicio anteriores van en años enteros (por ejemplo 4).'},
         widget=forms.HiddenInput())
     anos_anteriores_motivo = forms.CharField(label='Motivo de los años anteriores', required=False,
                                              max_length=255, widget=forms.HiddenInput())
@@ -709,7 +711,7 @@ class CAltaForm(forms.ModelForm):
         # quien tenga el permiso especial «Ajustar años de servicio».
         accion_anteriores = cleaned_data.get('anos_anteriores_accion') or ''
         if accion_anteriores == 'poner' and cleaned_data.get('anos_anteriores') is None:
-            self.add_error(None, 'Escriba los años de servicio anteriores (de 0 a 80) o cancele el cambio.')
+            self.add_error(None, 'Escriba los años de servicio anteriores en años enteros (de 0 a 80) o cancele el cambio.')
         if accion_anteriores and self.instance.pk:
             from .antiguedad import puede_ajustar
             if not puede_ajustar(self.user):

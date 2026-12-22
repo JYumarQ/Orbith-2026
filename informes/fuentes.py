@@ -79,6 +79,9 @@ class FilaCargo:
     # aprobada por el organismo. Los informes de plantilla la excluyen de sus
     # cifras de plazas (aprobadas, cubiertas y vacantes).
     en_plantilla: bool = True
+    # El cargo de la plantilla (en un cierre, el que era ese día). Empareja sin dudas a
+    # la gente con SU cargo, también si el mismo nombre se repite (22-12-2026).
+    cargo_id: object = None
 
     @property
     def activo(self):
@@ -137,6 +140,7 @@ class FilaContrato:
     # (15-12-2026). En un cierre, el que guardó su foto; las fotos sin ese dato
     # cuentan desde la fecha de alta.
     inicio_periodo: object = None
+    cargo_id: object = None   # el mismo de `FilaCargo.cargo_id`
 
     @property
     def es_mujer(self):
@@ -403,6 +407,7 @@ def fuente_actual(unidades_ids=None):
             funcionario=bool(cargo.funcionario),
             designado=bool(cargo.designado),
             en_plantilla=bool(cargo.en_plantilla),
+            cargo_id=cargo.pk,
         ))
 
     hoy = timezone.localdate()
@@ -444,6 +449,7 @@ def fuente_actual(unidades_ids=None):
             dias_restantes=_dias_restantes(contrato.inicio_periodo, contrato.duracion, hoy),
             en_plantilla=bool(cargo.en_plantilla) if cargo else True,
             aspirante_id=contrato.aspirante_id,
+            cargo_id=contrato.cargo_id,
         ))
 
     return FuenteDatos(
@@ -518,20 +524,21 @@ def fuente_de_cierre(periodo, unidades_ids=None):
             funcionario=fila.funcionario,
             designado=fila.designado,
             en_plantilla=fila.en_plantilla,
+            cargo_id=fila.cargo_id_original,
         )
         for fila in CierreCargo.objects.filter(cierre_id__in=ids)
     ]
 
-    # Los dos datos que cada contrato necesita de SU fila de cargo: si el cargo
-    # tenía plazas (`cargo_activo`) y si estaba dentro de la plantilla aprobada.
+    # Los tres datos que cada contrato necesita de SU fila de cargo: si el cargo
+    # tenía plazas (`cargo_activo`), si estaba dentro de la plantilla aprobada y cuál era.
     # Se resuelven en un diccionario, con una sola consulta, para no cruzar la
     # clave foránea una vez por contrato.
     datos_por_cargo = {
-        pk: (aprobadas, en_plantilla)
-        for pk, aprobadas, en_plantilla in CierreCargo.objects
+        pk: (aprobadas, en_plantilla, cargo_id)
+        for pk, aprobadas, en_plantilla, cargo_id in CierreCargo.objects
         .filter(cierre_id__in=ids)
-        .values_list('pk', 'cant_aprobada', 'en_plantilla')}
-    SIN_CARGO = (0, True)  # la fila de cargo se perdió: se asume plantilla
+        .values_list('pk', 'cant_aprobada', 'en_plantilla', 'cargo_id_original')}
+    SIN_CARGO = (0, True, None)  # la fila de cargo se perdió: se asume plantilla
 
     contratos = [
         FilaContrato(
@@ -567,6 +574,7 @@ def fuente_de_cierre(periodo, unidades_ids=None):
                 fila.inicio_periodo or fila.fecha_alta, fila.duracion,
                 fecha_de_cierre.get(fila.cierre_id)),
             en_plantilla=datos_por_cargo.get(fila.cierre_cargo_id, SIN_CARGO)[1],
+            cargo_id=datos_por_cargo.get(fila.cierre_cargo_id, SIN_CARGO)[2],
         )
         for fila in CierreContrato.objects.filter(cierre_id__in=ids)
     ]

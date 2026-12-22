@@ -8,8 +8,9 @@
     <i class="bx bx-spreadsheet me-1"></i>Excel
   </a>
   <div class="d-flex flex-wrap gap-2">
-    {% for texto, url in ver_mas %}
-    <a href="{{ url }}" class="btn btn-sm btn-primary">{{ texto }} <i class="bx bx-right-arrow-alt ms-1"></i></a>
+    {% for enlace in ver_mas %}
+    {# El tercer dato, si lo hay, abre en otra pestaña (Informe Inteligente, 21-12-2026). #}
+    <a href="{{ enlace.1 }}" class="btn btn-sm btn-primary"{% if enlace.2 %} target="_blank" rel="noopener"{% endif %}>{{ enlace.0 }} <i class="bx {% if enlace.2 %}bx-link-external{% else %}bx-right-arrow-alt{% endif %} ms-1"></i></a>
     {% endfor %}
     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
   </div>

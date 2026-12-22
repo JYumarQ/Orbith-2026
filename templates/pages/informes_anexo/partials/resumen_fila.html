@@ -1,0 +1,16 @@
+<tr class="{% if es_total %}fila-total{% elif es_hija %}res-hija{% endif %}" data-p-ambito="{{ f.ambito }}" data-p-fuera="{{ fuera|default:'' }}">
+    <td class="td-nombre">{{ f.nombre }}</td>
+    <td class="text-end td-cifra{% if f.aprobadas %} cifra-pulsable{% endif %}" data-p-columna="aprobadas">{{ f.aprobadas }}</td>
+    {% if fuera %}
+    <td class="text-end td-cifra{% if f.personas %} cifra-pulsable{% endif %}" data-p-columna="personas">{{ f.personas }}</td>
+    {% else %}
+    <td class="text-end td-cifra{% if f.cubiertas %} cifra-pulsable{% endif %}" data-p-columna="cubiertas">{{ f.cubiertas }}</td>
+    <td class="text-end td-cifra{% if f.vacantes %} cifra-pulsable{% endif %}" data-p-columna="vacantes">{{ f.vacantes }}</td>
+    <td class="res-col-ocupacion">
+        <div class="res-ocupacion" title="{{ f.cubiertas }} de {{ f.aprobadas }} plazas cubiertas">
+            <span class="res-barra" aria-hidden="true"><span style="width: {{ f.barra }}%;"></span></span>
+            <span class="res-pct">{{ f.ocupacion|floatformat:0 }} %</span>
+        </div>
+    </td>
+    {% endif %}
+</tr>

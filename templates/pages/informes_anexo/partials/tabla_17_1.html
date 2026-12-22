@@ -18,7 +18,11 @@
 
    Las filas de rótulo van sin cifras a propósito. Sus números son los del
    `Subtotal` que cierra el bloque, y repetirlos arriba haría que la columna
-   pareciera sumar el doble de lo que suma. {% endcomment %}
+   pareciera sumar el doble de lo que suma.
+
+   Cada cifra es pulsable (22-12-2026): enseña los cargos que la suman. La fila dice de
+   quién es (`raiz`, `sub` o `depto`), la casilla qué categoría, y `fuera` y `raiz` los
+   pasa quien incluye la tabla. {% endcomment %}
 <table class="inf-tabla table-moderna orb-tabla-fija">
     <thead>
         <tr>
@@ -31,15 +35,15 @@
     </thead>
     <tbody>
         {% for fila in filas %}
-            <tr class="anx-f-{{ fila.nivel }}">
+            <tr class="anx-f-{{ fila.nivel }}" data-p-raiz="{% if fila.pk %}{{ fila.pk }}{% else %}{{ raiz|default:'' }}{% endif %}" data-p-sub="{{ fila.sub|default:'' }}" data-p-depto="{{ fila.depto|default:'' }}" data-p-fuera="{{ fuera|default:'' }}">
                 <td class="td-nombre">{{ fila.denominacion }}</td>
                 {% if fila.nivel == "bloque" %}
                     <td colspan="{{ columnas_17_1|length|add:1 }}"></td>
                 {% else %}
                     {% for clave, rotulo, nombre, categorias in columnas_17_1 %}
-                        <td class="td-cifra {% if fila|get_item:clave %}td-cifra--fuerte{% else %}td-cifra--cero{% endif %}">{{ fila|get_item:clave }}</td>
+                        <td class="td-cifra {% if fila|get_item:clave %}td-cifra--fuerte cifra-pulsable{% else %}td-cifra--cero{% endif %}" data-p-cat="{{ clave }}">{{ fila|get_item:clave }}</td>
                     {% endfor %}
-                    <td class="td-cifra {% if fila.total %}td-cifra--azul{% else %}td-cifra--cero{% endif %}">{{ fila.total }}</td>
+                    <td class="td-cifra {% if fila.total %}td-cifra--azul cifra-pulsable{% else %}td-cifra--cero{% endif %}">{{ fila.total }}</td>
                 {% endif %}
             </tr>
         {% empty %}
@@ -49,12 +53,12 @@
         {% endfor %}
     </tbody>
     <tfoot>
-        <tr class="fila-total">
+        <tr class="fila-total" data-p-raiz="{{ raiz|default:'' }}" data-p-fuera="{{ fuera|default:'' }}">
             <td class="td-nombre">{{ total.denominacion }}</td>
             {% for clave, rotulo, nombre, categorias in columnas_17_1 %}
-                <td class="td-cifra">{{ total|get_item:clave }}</td>
+                <td class="td-cifra{% if total|get_item:clave %} cifra-pulsable{% endif %}" data-p-cat="{{ clave }}">{{ total|get_item:clave }}</td>
             {% endfor %}
-            <td class="td-cifra">{{ total.total }}</td>
+            <td class="td-cifra{% if total.total %} cifra-pulsable{% endif %}">{{ total.total }}</td>
         </tr>
     </tfoot>
 </table>

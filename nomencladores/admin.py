@@ -89,8 +89,10 @@ class NCargoAdmin(AuditoriaAdminMixin, admin.ModelAdmin):
         return vista_importar(
             self, request, importar_cargos, 'Importar cargos desde Excel',
             'Hoja <b>CARGOS_CODIGO</b> (o la primera) con las columnas <b>Cargos</b>, <b>Grupo Escala</b>, '
-            '<b>Categoría Ocupacional</b> y <b>Salario Básico</b>. Un cargo se reconoce por su nombre '
-            '(sin tener en cuenta tildes ni mayúsculas).',
+            '<b>Categoría Ocupacional</b> y <b>Salario Básico</b>. Opcionales: <b>Puesto Clave</b> '
+            '(Sí o No) y <b>Familias</b> (nombres separados por «;»); si una no está en el Excel, '
+            'ese dato de los cargos no se toca. Un cargo se reconoce por su nombre y su grupo de '
+            'escala (sin tener en cuenta tildes ni mayúsculas).',
             reverse('admin:exportar-ncargo'))
 
     def exportar_view(self, request):

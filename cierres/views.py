@@ -21,11 +21,12 @@ Reparto de responsabilidades entre pantallas:
 from datetime import date
 
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from . import filtros, servicios
+from . import cifras, filtros, servicios
 from .constantes import DIA_FIN_VENTANA, DIA_INICIO_VENTANA
 from .models import CierreUnidad, EstadoUnidad
 from .periodos import en_plazo_ordinario, en_ventana, periodo_de, ultimo_dia_del_mes
@@ -181,7 +182,7 @@ def historial(request, unidad_id):
     unidad = get_object_or_404(filtros.unidades_visibles(request.user), pk=unidad_id)
     return render(request, 'pages/cierres/partials/historial.html', {
         'unidad': unidad,
-        'cierres': filtros.historial_visible(request.user, unidad),
+        'cierres': cifras.con_det_y_adie(filtros.historial_visible(request.user, unidad)),
     })
 
 
@@ -192,13 +193,65 @@ def detalle(request, cierre_id):
     cierre = get_object_or_404(
         filtros.historial_visible(request.user), pk=cierre_id)
 
-    por_departamento = {}
-    for fila in cierre.cargos.all():
+    por_departamento, fuera = {}, 0
+    for fila in cifras.con_det_y_adie(cierre.cargos.all()):
         clave = fila.departamento_descripcion or 'Sin departamento'
         por_departamento.setdefault(clave, []).append(fila)
+        fuera += not fila.en_plantilla
 
     return render(request, 'pages/cierres/partials/detalle_cierre.html', {
         'cierre': cierre,
         'departamentos': sorted(por_departamento.items()),
         'total_contratos': cierre.contratos.count(),
+        # Sus plazas no suman en las tarjetas: se marcan y se explica (22-12-2026).
+        'cargos_fuera': fuera,
     })
+
+
+def _cifra_pedida(request, cierre_id):
+    """`(cierre, Cifra)` de la dirección, dentro de lo que el usuario puede ver."""
+    cierre = get_object_or_404(filtros.historial_visible(request.user), pk=cierre_id)
+    cifra = cifras.obtener(cierre, (request.GET.get('cifra') or '').strip(), request.GET.get('cargo'))
+    if cifra is None:
+        raise Http404('Cifra no válida.')
+    return cierre, cifra
+
+
+@login_required
+@acceso_cierres
+def detalle_cifra(request, cierre_id):
+    """Quiénes (o qué cargos) hay detrás de una cifra de la fotografía. Fragmento
+    para el mismo modal: `list_cierres.html` le pone el «← Volver»."""
+    cierre, cifra = _cifra_pedida(request, cierre_id)
+    return render(request, 'pages/cierres/partials/cifra_cierre.html', {
+        'cierre': cierre, 'cifra': cifra,
+        'url_excel': '%s?%s' % (reverse('cifra_cierre_excel', args=[cierre.pk]), request.GET.urlencode()),
+    })
+
+
+@login_required
+@acceso_cierres
+def cifra_excel(request, cierre_id):
+    """El Excel de lo que se ve en `detalle_cifra`, con portada y logo."""
+    from core.nombres_descarga import nombre_de_informe
+    from informes.excel import LibroDeInforme, respuesta
+    from informes.views import _cabecera_documento
+
+    cierre, cifra = _cifra_pedida(request, cierre_id)
+    contexto = _cabecera_documento(request)
+    contexto['cab_unidades'] = [cierre.unidad_descripcion]
+    contexto['cab_unidades_resumen'] = cierre.unidad_descripcion
+    contexto['periodo_texto'] = 'Cierre de %s' % cierre.periodo.etiqueta
+
+    filas = [[(f[clave].strftime('%d/%m/%Y') if tipo == 'fecha' and f[clave] else f[clave])
+              for _r, clave, tipo in cifra.columnas] for f in cifra.filas]
+    anchos = [min(60, max([len(rotulo) + 4] + [len(str(f[i] or '')) + 2 for f in filas]))
+              for i, (rotulo, _c, _t) in enumerate(cifra.columnas)]
+    libro = LibroDeInforme(contexto, cifra.titulo)
+    libro.portada(cifras=cifra.resumen)
+    libro.datos('Trabajadores' if cifra.tipo == 'personas' else 'Cargos',
+                [r for r, _c, _t in cifra.columnas], filas, anchos=anchos,
+                centradas=[i for i, (_r, _c, t) in enumerate(cifra.columnas, start=1) if t])
+    nombre = nombre_de_informe('Cierre', cierre.periodo.etiqueta, cierre.unidad_descripcion,
+                               cifra.titulo, extension='xlsx', fecha=False)
+    return respuesta(libro.libro, nombre)

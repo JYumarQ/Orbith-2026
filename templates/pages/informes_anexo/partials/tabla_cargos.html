@@ -11,7 +11,9 @@
    publica `static/css/informes-rrhh.css` a partir de
    `nomencladores.COLORES_CAT_OCUPACIONAL`. Antes este módulo repetía esos
    colores por su cuenta (`anx-cat-*`), así que un cargo Técnico salía de un azul
-   en el Anexo y de otro en el resto de la aplicación. {% endcomment %}
+   en el Anexo y de otro en el resto de la aplicación.
+
+   Pulsar las plazas de un cargo enseña quién trabaja en él (22-12-2026). {% endcomment %}
 <table class="inf-tabla table-moderna mb-0">
     <tbody>
     {% for cargo in cargos %}
@@ -20,7 +22,7 @@
             <td class="text-center" style="width:110px;">
                 <span class="cat-insignia cat-{{ cargo.ncargo.cat_ocupacional }}">{{ etiquetas_categoria|get_item:cargo.ncargo.cat_ocupacional }}</span>
             </td>
-            <td class="td-cifra td-cifra--fuerte" style="width:90px;">{{ cargo.cant_aprobada }}</td>
+            <td class="td-cifra td-cifra--fuerte cifra-pulsable" style="width:90px;" title="Ver quién trabaja en este cargo" data-p-cargo="{{ cargo.pk }}">{{ cargo.cant_aprobada }}</td>
             <td class="text-center" style="width:120px;">{{ cargo.rol.tipo|default:"—" }}</td>
             <td>{{ cargo.nivel_preparacion.nombre|default:"" }}</td>
             <td class="text-center font-monospace" style="width:90px;">{{ cargo.ncargo.grupo_escala.nivel }}</td>

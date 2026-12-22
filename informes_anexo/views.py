@@ -32,7 +32,7 @@ mano `?padre=` con el id de una unidad ajena recibe la primera de las suyas, no
 la que pidió.
 """
 from datetime import date
-from . import anexo17_1, anexo17_2
+from . import anexo17_1, anexo17_2, cifras, resumen
 from .excel.libro import (MODO_17, MODO_17_1, MODO_17_2, MODO_AMBOS,
                          libro_del_anexo, nombre_de_fichero, respuesta_excel)
 from .excel.libro17_2 import libro_del_anexo_17_2
@@ -50,7 +50,7 @@ from configuracion.models import Configuracion
 from contratos.models import CAlta
 from nomencladores.models import NCargo
 from strorganizativa.models import CargoPlantilla, Departamento, UnidadOrganizativa
-from usuarios.alcance import tiene_alcance_acotado, ve_toda_la_empresa
+from usuarios.alcance import es_moderador, tiene_alcance_acotado, ve_toda_la_empresa
 
 NOMBRE_CARGO_DIRECTOR_CH = "Director de Capital Humano"
 NOMBRE_CARGO_DIRECTOR_GENERAL = "Director General"
@@ -1131,3 +1131,167 @@ class ExportarAnexo17_2ExcelView(PermisoAnexoMixin, View):
         libro = libro_del_anexo_17_2(datos)
         nombre = nombre_de_fichero(datos, MODO_17_2)
         return respuesta_excel(libro, nombre)
+
+
+# ==========================================================================
+# LO QUE HAY DETRÁS DE UNA CIFRA DE LOS ANEXOS 17 Y 17.1 (22-12-2026)
+# ==========================================================================
+
+class CifraAnexoView(PermisoAnexoMixin, View):
+    """La ventana (o el Excel) de una cifra: sus cargos y, de un cargo, su gente. Con
+    el alcance del rol, las unidades elegidas y los filtros de la pantalla."""
+
+    def get(self, request, *args, **kwargs):
+        raices = _raices_del_alcance(request.user)
+        respuesta = cifras.cifra_de_anexo(
+            request, _unidades_del_alcance(request.user), _unidades_elegidas(request, raices),
+            _obtener_filtros(request))
+        if respuesta is None:
+            raise Http404("La cifra no existe o está fuera de su alcance.")
+        return respuesta
+
+
+# ==========================================================================
+# RESUMEN DE LA PLANTILLA (22-12-2026)
+# ==========================================================================
+
+class PermisoResumenMixin(PermisoAnexoMixin):
+    """Administrador y Observador (este, con su alcance). El Moderador no lo ve
+    (decisión del usuario): ni en el menú ni escribiendo la dirección."""
+
+    def test_func(self):
+        return super().test_func() and not es_moderador(self.request.user)
+
+    def handle_no_permission(self):
+        if not self.request.user.is_authenticated:
+            from django.contrib.auth.views import redirect_to_login
+            return redirect_to_login(self.request.get_full_path())
+        raise PermissionDenied("El Resumen de la plantilla es solo para el Administrador y el Observador.")
+
+
+def _datos_del_resumen(request):
+    """Las tablas del panel, para la pantalla y para el Excel."""
+    from informes import fuentes
+
+    fuente, contexto = fuentes.resolver_fuente(request)
+    unidades, total = resumen.ocupacion_por_unidad(fuente)
+    fuera, total_fuera = resumen.ocupacion_por_unidad(fuente, en_plantilla=False)
+    categorias = resumen.por_categoria(fuente)
+    grupos, totales_grupos = resumen.grupos_por_categoria(fuente)
+    return {
+        **contexto,
+        "columnas_17_1": anexo17_1.COLUMNAS_17_1,
+        "filas": unidades, "total": total,
+        "filas_fuera": fuera, "total_fuera": total_fuera,
+        "categorias": categorias, "circulo": resumen.circulo(categorias),
+        "grupos": grupos, "totales_grupos": totales_grupos,
+    }
+
+
+class ResumenPlantillaView(PermisoResumenMixin, TemplateView):
+    template_name = "pages/informes_anexo/resumen.html"
+
+    def get_context_data(self, **kwargs):
+        from informes.views import _combo_unidades
+
+        context = super().get_context_data(**kwargs)
+        context.update(_datos_del_resumen(self.request))
+        context["unidades"] = _combo_unidades(self.request.user)
+        return context
+
+
+class ResumenCifraView(PermisoResumenMixin, View):
+    """Qué hay detrás de una cifra del panel: cargos, o personas si se pulsa
+    «Cubiertas» o un cargo. De la misma fuente que la tabla (hoy o el cierre)."""
+
+    def get(self, request, *args, **kwargs):
+        from informes import fuentes
+
+        fuente, _contexto = fuentes.resolver_fuente(request)
+        periodo = "Cierre de %s" % fuente.etiqueta if fuente.es_historica else ""
+        pedido = request.GET.get
+
+        if pedido("cargo"):
+            cargo = next((c for c in fuente.cargos if str(c.cargo_id) == pedido("cargo")), None)
+            if cargo is None:
+                raise Http404("El cargo no existe o está fuera de su alcance.")
+            personas = resumen.personas_de_cargos(fuente, {cargo.cargo_id})
+            return cifras.responder(
+                request, cargo.ncargo_descripcion, "personas", personas, periodo=periodo,
+                subtitulo="%s · %s" % (fuente.nombre_unidad(cargo.unidad_id), cargo.departamento_descripcion),
+                nota=cifras.nota_del_cargo(cargo.cant_aprobada, cargo.cant_cubierta, cargo.vacantes,
+                                           cargo.en_plantilla, personas))
+
+        columna, categoria = pedido("columna") or "aprobadas", pedido("cat") or ""
+        ambito, grupo, fuera = pedido("ambito") or "", pedido("grupo") or "", pedido("fuera") == "1"
+        nombres = {"aprobadas": "Plazas aprobadas", "cubiertas": "Plazas cubiertas",
+                   "vacantes": "Plazas vacantes", "personas": "Trabajadores"}
+        if columna not in nombres or (categoria and categoria not in resumen.NOMBRE_DE_CLAVE):
+            raise Http404("Cifra no válida.")
+        filas = resumen.cargos_de_cifra(fuente, ambito, categoria, grupo, fuera, columna)
+
+        titulo = "Fuera de la plantilla aprobada" if fuera else nombres[columna]
+        partes = [nombres[columna]] if fuera and columna == "personas" else []
+        if ambito[1:].isdigit():
+            partes.append(fuente.nombre_unidad(int(ambito[1:]), "") or UnidadOrganizativa.objects.filter(
+                pk=ambito[1:]).values_list("descripcion", flat=True).first() or "")
+        partes += [resumen.NOMBRE_DE_CLAVE[categoria]] if categoria else []
+        partes += ["Grupo %s" % grupo] if grupo else []
+        partes += [fuente.etiqueta] if fuente.es_historica else []
+        subtitulo = " · ".join(p for p in partes if p)
+        if columna in ("cubiertas", "personas"):
+            personas = resumen.personas_de_cargos(fuente, {f["cargo_id"] for f in filas},
+                                                  solo_plaza=columna == "cubiertas")
+            return cifras.responder(request, titulo, "personas", personas, subtitulo, periodo=periodo)
+        return cifras.responder(request, titulo, "cargos", filas, subtitulo, periodo=periodo, fuera=fuera,
+                                nota="Pulse un cargo para ver quién trabaja en él." if filas else "")
+
+
+class ResumenExcelView(PermisoResumenMixin, View):
+    """El panel en Excel: portada y una hoja por tabla, con las mismas cifras."""
+
+    def get(self, request, *args, **kwargs):
+        from core.nombres_descarga import nombre_de_informe
+        from informes.excel import LibroDeInforme, respuesta
+        from informes.fuentes import texto_sin_cierre
+        from informes.views import _cabecera_documento
+
+        datos = _datos_del_resumen(request)
+        contexto = {**_cabecera_documento(request), **{k: datos[k] for k in (
+            "es_historico", "fuente_etiqueta", "unidades_sin_cierre")}}
+        contexto["periodo_texto"] = ("Cierre de %s" % datos["fuente_etiqueta"] if datos["es_historico"]
+                                     else "al %s" % date.today().strftime("%d/%m/%Y"))
+        total, fuera = datos["total"], datos["total_fuera"]
+        libro = LibroDeInforme(contexto, "Resumen de la plantilla")
+        portada = [("Plazas aprobadas", total.aprobadas), ("Cubiertas", total.cubiertas),
+                   ("Vacantes", total.vacantes), ("% de ocupación", total.ocupacion),
+                   ("Fuera de plantilla", fuera.aprobadas)]
+        aviso = texto_sin_cierre(contexto)
+        libro.portada(cifras=portada + ([("Aviso", aviso)] if aviso else []))
+
+        def ocupacion(filas, con_vacantes=True):
+            for fila in filas:
+                for f, sangria in [(fila, "")] + [(h, "    ") for h in fila.hijas]:
+                    yield [sangria + f.nombre, f.aprobadas] + (
+                        [f.cubiertas, f.vacantes, f.ocupacion] if con_vacantes else [f.personas])
+
+        libro.datos("Por unidad", ["Unidad", "Aprobadas", "Cubiertas", "Vacantes", "% ocupación"],
+                    list(ocupacion(datos["filas"])), anchos=[48, 13, 13, 13, 14], centradas=(2, 3, 4, 5),
+                    total=["Total", total.aprobadas, total.cubiertas, total.vacantes, total.ocupacion],
+                    # Con subunidades dentro, ordenar la tabla mezclaría una cosa con otra.
+                    filtrable=not any(f.hijas for f in datos["filas"]))
+        libro.datos("Por categoría", ["Categoría", "Aprobadas", "% del total", "Cubiertas", "Vacantes", "% ocupación"],
+                    [[c["nombre"], c["fila"].aprobadas, c["porcentaje"], c["fila"].cubiertas,
+                      c["fila"].vacantes, c["fila"].ocupacion] for c in datos["categorias"]],
+                    anchos=[30, 13, 13, 13, 13, 14], centradas=(2, 3, 4, 5, 6),
+                    total=["Total", total.aprobadas, 100 if total.aprobadas else 0, total.cubiertas,
+                           total.vacantes, total.ocupacion])
+        libro.datos("Por grupo de escala", ["Grupo"] + [n for _c, _r, n, _x in datos["columnas_17_1"]] + ["Total"],
+                    [[g["grupo"]] + [c["cantidad"] for c in g["casillas"]] + [g["total"]] for g in datos["grupos"]],
+                    anchos=[14, 16, 16, 20, 16, 16, 12], centradas=(1, 2, 3, 4, 5, 6, 7),
+                    total=["Total"] + [t["cantidad"] for t in datos["totales_grupos"]] + [total.aprobadas])
+        if datos["filas_fuera"]:
+            libro.datos("Fuera de plantilla", ["Unidad", "Plazas", "Trabajadores"],
+                        list(ocupacion(datos["filas_fuera"], con_vacantes=False)), anchos=[48, 13, 13],
+                        centradas=(2, 3), total=["Total", fuera.aprobadas, fuera.personas], filtrable=False)
+        return respuesta(libro.libro, nombre_de_informe("Resumen_de_la_plantilla", extension="xlsx"))

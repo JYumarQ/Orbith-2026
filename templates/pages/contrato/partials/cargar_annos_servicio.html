@@ -25,10 +25,11 @@
        data-guardado-a-mano="{{ guardado_a_mano|yesno:'1,0' }}"
        data-pendiente="{{ pendiente|yesno:'1,0' }}"
        data-actual="{% if a %}{{ a.actual|stringformat:'.2f' }}{% else %}0.00{% endif %}"
-       data-anteriores="{% if a %}{{ a.anteriores.valor|stringformat:'.2f' }}{% else %}0.00{% endif %}"
+       data-anteriores="{% if a %}{{ a.anteriores.valor|floatformat:'0' }}{% else %}0{% endif %}"
        data-historico="{% if a %}{{ a.anteriores.historico|stringformat:'.2f' }}{% else %}0.00{% endif %}"
        data-a-mano="{% if a and a.anteriores.a_mano %}1{% else %}0{% endif %}"
        data-motivo="{% if a %}{{ a.anteriores.motivo }}{% endif %}"
+       data-aumento="{% if a %}El aumento a {{ a.cumplidos|add:1 }} años es el {{ a.proximo|date:'d/m/Y' }}, aniversario de la F. Alta Ininterrumpida{% if a.dias_diferencia %}; la fórmula de RRHH (días ÷ 365) llega a ese año el {{ a.fecha_formula|date:'d/m/Y' }}, {{ a.dias_diferencia }} día{{ a.dias_diferencia|pluralize }} antes{% endif %}.{% endif %}"
        data-directo="{{ guarda_directo|yesno:'1,0' }}"
        data-url-pedir="{{ url_pedir|default:'' }}"
        title="Años de servicio como el Excel de RRHH: los anteriores más los de desde la F. Alta Ininterrumpida.{% if puede_ajustar %} Doble clic para escribir los años anteriores.{% endif %}">
@@ -37,11 +38,12 @@
 <div id="linea_antiguedad" hx-swap-oob="true" class="col-12 small text-muted mt-1">
   {% if a %}
     Años de servicio: <strong>{{ a.total|stringformat:'.2f' }} años</strong>
-    = {{ a.anteriores.valor|stringformat:'.2f' }} anteriores
-    ({% if a.anteriores.a_mano %}escritos a mano{% if a.anteriores.por %} por {{ a.anteriores.por }}{% endif %}{% if a.anteriores.el %} el {{ a.anteriores.el|date:'d/m/Y' }}{% endif %}{% if a.anteriores.sumado_despues %}, más {{ a.anteriores.sumado_despues|stringformat:'.2f' }} de etapas posteriores{% endif %}{% if a.anteriores.motivo %}: «{{ a.anteriores.motivo }}»{% endif %}{% else %}los calcula Orbith con el histórico{% endif %})
+    = {{ a.anteriores.valor|floatformat:'0' }} anteriores
+    ({% if a.anteriores.a_mano %}escritos a mano{% if a.anteriores.por %} por {{ a.anteriores.por }}{% endif %}{% if a.anteriores.el %} el {{ a.anteriores.el|date:'d/m/Y' }}{% endif %}{% if a.anteriores.sumado_despues %}, más {{ a.anteriores.sumado_despues|stringformat:'.2f' }} de etapas posteriores{% endif %}{% if a.anteriores.motivo %}: «{{ a.anteriores.motivo }}»{% endif %}{% else %}los calcula Orbith con el histórico{% endif %}{% if a.anteriores.sobra %}; salen {{ a.anteriores.exacto|stringformat:'.2f' }} y solo cuentan los años enteros{% endif %})
     + {{ a.actual|stringformat:'.2f' }} desde la F. Alta Ininterrumpida
     · <strong>{{ a.cumplidos }} cumplido{{ a.cumplidos|pluralize }}</strong>
-    · cumple {{ a.cumplidos|add:1 }} el {{ a.proximo|date:'d/m/Y' }}
+    · el aumento a {{ a.cumplidos|add:1 }} años es el {{ a.proximo|date:'d/m/Y' }}, aniversario de la F. Alta Ininterrumpida{% if a.dias_diferencia %}
+      (la fórmula de RRHH llega a {{ a.cumplidos|add:1 }} años el {{ a.fecha_formula|date:'d/m/Y' }}, {{ a.dias_diferencia }} día{{ a.dias_diferencia|pluralize }} antes, porque divide entre 365 y los años bisiestos tienen 366 días){% endif %}
     {% if pendiente %}<span class="text-primary fw-semibold">· cambio sin guardar: se aplica al guardar el contrato</span>{% endif %}
   {% endif %}
 </div>

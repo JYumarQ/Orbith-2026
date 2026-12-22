@@ -47,6 +47,7 @@ from .motor import (
     annos_con_cierre,
     calcular_indicadores,
     calcular_desglose,
+    calcular_desglose_cruzado,
     obtener_rutas_select_related,
     ConfiguracionInformeInvalida,
 )
@@ -212,6 +213,15 @@ def _preparar_datos_informe(request):
         )
         desgloses.append({"clave": key_desglose, "etiqueta": etiqueta, "filas": filas_desglose})
 
+    # Tabla cruzada de dos campos (p. ej. Raza en filas y Sexo en columnas), si
+    # se pidió. Una sola consulta agrupada; ver motor.calcular_desglose_cruzado.
+    cruce = None
+    pedido = configuracion.get("cruce") or {}
+    if isinstance(pedido, dict) and (pedido.get("filas") or pedido.get("columnas")):
+        cruce = calcular_desglose_cruzado(
+            queryset, definicion_modelo, pedido.get("filas"), pedido.get("columnas"),
+            total_registros)
+
     campos_elegidos = [
         {
             "key": k,
@@ -235,6 +245,7 @@ def _preparar_datos_informe(request):
         "campos_elegidos": campos_elegidos,
         "indicadores": indicadores,
         "desgloses": desgloses,
+        "cruce": cruce,
         "total_registros": total_registros,
     }
 
@@ -350,6 +361,7 @@ def generar_vista_previa(request):
         context = {
             "indicadores": datos["indicadores"],
             "desgloses": datos["desgloses"],
+            "cruce": datos["cruce"],
             "filas": filas,
             "campos_elegidos": datos["campos_elegidos"],
             "pagina": pagina,
@@ -448,6 +460,7 @@ def _contexto_de_exportacion(request, datos):
         "matriz": matriz,
         "indicadores": datos["indicadores"],
         "desgloses": datos["desgloses"],
+        "cruce": datos["cruce"],
         "total_registros": datos["total_registros"],
 
         "modo": modo,

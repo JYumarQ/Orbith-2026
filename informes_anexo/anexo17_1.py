@@ -102,11 +102,14 @@ def _acumular_en(destino, origen):
     destino["total"] += origen["total"]
 
 
-def _cargos_agregados(en_plantilla, permitidas, unidades_ids=None, filtros=None):
-    """Plazas aprobadas agrupadas por unidad, departamento y categoría.
+def cargos_del_informe(en_plantilla, permitidas, unidades_ids=None, filtros=None):
+    """Los cargos que cuentan en el informe, sin agrupar.
 
-    UNA sola consulta, con la suma hecha en la base. `unidades_ids` acota a un
-    conjunto concreto de unidades; `permitidas` es el alcance del usuario, con el
+    La usan el conteo (`_cargos_agregados`) y la ventana que enseña qué hay detrás de
+    una cifra (`cifras.py`, 22-12-2026): al ser la misma, la lista suma siempre lo que
+    dice la casilla. `en_plantilla=None` no distingue (los de dentro y los de fuera).
+
+    `unidades_ids` acota a un conjunto concreto de unidades; `permitidas` es el alcance del usuario, con el
     mismo contrato que en `views._unidades_del_alcance()`: `None` no acota nada y
     un conjunto vacío no deja pasar ni una fila.
 
@@ -116,7 +119,9 @@ def _cargos_agregados(en_plantilla, permitidas, unidades_ids=None, filtros=None)
     cifra que el 17.1 pone en la pestaña de una unidad tiene que ser la de los
     obreros de esa unidad, no su total de siempre.
     """
-    consulta = CargoPlantilla.objects.filter(activo=True, en_plantilla=en_plantilla)
+    consulta = CargoPlantilla.objects.filter(activo=True)
+    if en_plantilla is not None:
+        consulta = consulta.filter(en_plantilla=en_plantilla)
 
     if permitidas is not None:
         consulta = consulta.filter(departamento__unidad_organizativa_id__in=permitidas)
@@ -136,9 +141,14 @@ def _cargos_agregados(en_plantilla, permitidas, unidades_ids=None, filtros=None)
                 consulta = consulta.filter(ncargo__cat_ocupacional=categoria)
         if rol and rol != "ALL":
             consulta = consulta.filter(rol__tipo=rol)
+    return consulta
 
+
+def _cargos_agregados(en_plantilla, permitidas, unidades_ids=None, filtros=None):
+    """Plazas aprobadas agrupadas por unidad, departamento y categoría: UNA sola
+    consulta, con la suma hecha en la base."""
     return (
-        consulta
+        cargos_del_informe(en_plantilla, permitidas, unidades_ids, filtros)
         .values(
             "departamento_id",
             "departamento__unidad_organizativa_id",
@@ -213,7 +223,9 @@ def filas_de_unidad(raiz, permitidas, en_plantilla=True, filtros=None):
         .order_by("orden_informe", "id")
     )
 
-    conteos = {depto.pk: _fila(depto.descripcion) for depto in departamentos}
+    # `depto` y `sub` dicen a qué corresponde cada fila: con eso se abre lo que hay
+    # detrás de su cifra (22-12-2026).
+    conteos = {depto.pk: {**_fila(depto.descripcion), "depto": depto.pk} for depto in departamentos}
     for grupo in _cargos_agregados(en_plantilla, permitidas, unidades_ids, filtros):
         fila = conteos.get(grupo["departamento_id"])
         if fila is not None:
@@ -242,7 +254,7 @@ def filas_de_unidad(raiz, permitidas, en_plantilla=True, filtros=None):
         if subunidades:
             filas.append(_fila(unidad.descripcion, nivel=NIVEL_BLOQUE))
 
-        subtotal = _fila("Subtotal", nivel=NIVEL_SUBTOTAL)
+        subtotal = {**_fila("Subtotal", nivel=NIVEL_SUBTOTAL), "sub": unidad.pk}
         for fila_depto in deptos:
             filas.append(fila_depto)
             _acumular_en(subtotal, fila_depto)

@@ -1,0 +1,48 @@
+{% load dashboard_ventanas %}
+{% comment %} Lo que hay detrás de una cifra de la fotografía (`cierres/cifras.py`): personas o
+   cargos, tal como quedaron guardados ese día. Va en el mismo modal que la fotografía;
+   «← Volver» lo pone `list_cierres.html`. {% endcomment %}
+<div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+    <div class="modal-content">
+        <div class="modal-header">
+            <div class="me-auto">
+                <h5 class="modal-title mb-0">{{ cifra.titulo }}</h5>
+                <div class="small text-slate-500">{{ cierre.unidad_descripcion }} — {{ cierre.periodo.etiqueta }}</div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+
+        <div class="modal-body">
+            {% if cifra.nota %}<p class="small text-slate-500 mb-2"><i class="bx bx-info-circle me-1"></i>{{ cifra.nota }}</p>{% endif %}
+            <div class="table-responsive">
+                <table class="inf-tabla table-moderna mb-0">
+                    <thead class="table-light">
+                        <tr>{% for rotulo, clave, tipo in cifra.columnas %}<th{% if tipo == 'num' %} class="text-end"{% endif %}>{{ rotulo }}</th>{% endfor %}</tr>
+                    </thead>
+                    <tbody>
+                        {% for fila in cifra.filas %}
+                            <tr{% if fila.aspirante_id %} class="cursor-pointer" title="Pulse para ver su histórico"
+                                onclick="abrirModalHistorico('{% url 'historico_trabajador' fila.aspirante_id %}')"{% endif %}>
+                                {% for rotulo, clave, tipo in cifra.columnas %}
+                                    {% with valor=fila|campo:clave %}
+                                        <td{% if tipo == 'num' %} class="text-end"{% endif %}>{% if tipo == 'fecha' %}{{ valor|date:"d/m/Y"|default:"—" }}{% elif clave == 'nombre' %}<strong>{{ valor }}</strong>{% else %}{{ valor }}{% endif %}</td>
+                                    {% endwith %}
+                                {% endfor %}
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="{{ cifra.columnas|length }}" class="text-center text-muted py-4">Nadie en esta cifra.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="small text-slate-500 mt-2 mb-0">
+                {{ cifra.filas|length }} {% if cifra.tipo == 'cargos' %}cargo{{ cifra.filas|length|pluralize }}{% else %}persona{{ cifra.filas|length|pluralize }}{% endif %}, como quedaron en el cierre.
+            </p>
+        </div>
+
+        <div class="modal-footer justify-content-between">
+            <a href="{{ url_excel }}" class="btn btn-sm btn-success" title="Descargar en Excel esta lista"><i class="bx bx-spreadsheet me-1"></i>Excel</a>
+            <button type="button" class="btn inf-btn-suave" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+    </div>
+</div>
