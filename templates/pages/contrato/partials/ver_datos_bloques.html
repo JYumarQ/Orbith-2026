@@ -1,0 +1,12 @@
+{# Los bloques (título y pares rótulo-valor) de una pestaña de «Ver datos». #}
+{% for titulo, filas in bloques %}
+<h6 class="text-primary border-bottom pb-1 mb-2{% if not forloop.first %} mt-4{% endif %}">{{ titulo }}</h6>
+<dl class="row g-2 mb-0">
+  {% for rotulo, valor in filas %}
+  <div class="col-6 col-lg-4">
+    <dt class="small text-muted fw-normal">{{ rotulo }}</dt>
+    <dd class="mb-0 fw-semibold text-break">{{ valor }}</dd>
+  </div>
+  {% endfor %}
+</dl>
+{% endfor %}

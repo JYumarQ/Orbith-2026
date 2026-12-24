@@ -126,7 +126,14 @@ def _filas_de_cargos(consulta):
 
 
 def cifra_de_anexo(request, permitidas, elegidas, filtros):
-    """La respuesta para una cifra de los Anexos 17 y 17.1, o None si no es válida.
+    """La respuesta para una cifra de los Anexos 17 y 17.1, o None si no es válida."""
+    cifra = describir_cifra_de_anexo(request, permitidas, elegidas, filtros)
+    return cifra and responder(request, **cifra)
+
+
+def describir_cifra_de_anexo(request, permitidas, elegidas, filtros):
+    """Lo que hay detrás de una cifra (los argumentos de `responder`), o None si no es
+    válida. Lo usan la ventana del PC y el teléfono.
 
     `raiz`, `sub` y `depto` dicen la fila; `cat`, la columna (vacía = Total); `fuera=1`,
     la tabla de los cargos fuera de plantilla; `cargo`, la gente de un cargo."""
@@ -150,10 +157,10 @@ def cifra_de_anexo(request, permitidas, elegidas, filtros):
         } for c in CAlta.objects.filter(cargo_id=cargo['cargo_id'], aspirante__estado='ACTIVO')
             .select_related('aspirante', 'tipo').order_by('-tipo__ocupa_plaza', 'aspirante__nombre',
                                                           'aspirante__papellido')]
-        return responder(request, cargo['cargo'], 'personas', personas,
-                         subtitulo='%s · %s' % (cargo['unidad'], cargo['departamento']),
-                         nota=nota_del_cargo(cargo['aprobadas'], cargo['cubiertas'], cargo['vacantes'],
-                                             cargo['en_plantilla'], personas))
+        return dict(titulo=cargo['cargo'], tipo='personas', filas=personas,
+                    subtitulo='%s · %s' % (cargo['unidad'], cargo['departamento']),
+                    nota=nota_del_cargo(cargo['aprobadas'], cargo['cubiertas'], cargo['vacantes'],
+                                        cargo['en_plantilla'], personas))
 
     consulta = anexo17_1.cargos_del_informe(not fuera, permitidas, filtros=filtros).filter(del_alcance)
     titulo, subtitulo = 'Toda la plantilla del informe', ''
@@ -180,5 +187,5 @@ def cifra_de_anexo(request, permitidas, elegidas, filtros):
         titulo = '%s · %s' % (filas[0]['unidad'], filas[0]['departamento'])
     if fuera:
         subtitulo = ' · '.join(t for t in (subtitulo, 'Fuera de la plantilla aprobada') if t)
-    return responder(request, titulo, 'cargos', filas, subtitulo=subtitulo or 'Plazas aprobadas',
-                     nota='Pulse un cargo para ver quién trabaja en él.' if filas else '', fuera=fuera)
+    return dict(titulo=titulo, tipo='cargos', filas=filas, subtitulo=subtitulo or 'Plazas aprobadas',
+                nota='Pulse un cargo para ver quién trabaja en él.' if filas else '', fuera=fuera)

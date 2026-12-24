@@ -114,6 +114,13 @@
         
         <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
             
+            <div class="d-flex align-items-center gap-2">
+            {% comment %} «Ver datos» (23-12-2026) va fuera de la botonera de escritura: es
+               solo consulta y el Observador también la usa. {% endcomment %}
+            <button type="button" class="btn btn-sm btn-outline-primary" id="btn-ver-datos" disabled
+                    onclick="abrirVerDatos(this.dataset.url)" title="Ver datos personales y del contrato">
+                <i class="fas fa-eye"></i>
+            </button>
             {% comment %} Observador: las tres acciones son de escritura, así que la botonera
                entera queda inactiva de forma permanente. El backend ya lo impide
                (`write_required` en bolsa/urls.py -> bolsa/views.py); esto es para
@@ -140,6 +147,7 @@
                     {% if not puede_editar %}disabled{% endif %}>
                     <i class="fas fa-trash"></i>
                 </button>
+            </div>
             </div>
 
             <div id="search_container" class="ms-3 grow" style="max-width: 300px;">
@@ -173,7 +181,7 @@
                        fechas de la baja. La Dashboard llega aquí con ellos rellenos. {% endcomment %}
                     <div class="mb-2">
                         <label class="small text-muted">Unidad Organizativa</label>
-                        {% include 'base/partials/selector_unidades.html' with id_caja='filtro_unidad_bajas' campo='unidad' id_select='filter_unidad' unidades=unidades_filtro seleccionadas=filtro_unidad marcador='Todas' clase_extra='chip-multiselect--sm' %}
+                        {% include 'base/partials/selector_unidades.html' with id_caja='filtro_unidad_bajas' campo='unidad' id_select='filter_unidad' unidades=unidades_filtro seleccionadas=filtro_unidad clase_extra='chip-multiselect--sm' %}
                     </div>
                     <div class="row g-2 mb-2">
                         <div class="col-6">
@@ -553,6 +561,9 @@
         }
 
         // 4. Actualizar botones
+        const btnVer = document.getElementById('btn-ver-datos');
+        btnVer.setAttribute('data-url', fila.getAttribute('data-url-ver-datos'));
+        btnVer.disabled = false;
         document.getElementById('btn-editar').setAttribute('data-url', urlEditar);
         document.getElementById('btn-contrato').setAttribute('data-url', urlContrato);
         
@@ -569,13 +580,16 @@
             toolbar.classList.add('toolbar-disabled');
             toolbar.classList.remove('toolbar-active');
         }
+        const btnVer = document.getElementById('btn-ver-datos');
+        if (btnVer) btnVer.disabled = true;
         seleccionadoID = null;
     }
 
     // EVENTO GLOBAL: Detectar clicks fuera de la tabla
     document.addEventListener('click', function(e) {
         const clickEnFila = e.target.closest('.fila-aspirante');
-        const clickEnToolbar = e.target.closest('#aspirante-toolbar');
+        // La ventana de «Ver datos» tampoco deselecciona: al cerrarla se sigue donde estaba.
+        const clickEnToolbar = e.target.closest('#aspirante-toolbar, #btn-ver-datos, #modalVerDatos');
 
         if (!clickEnFila && !clickEnToolbar) {
             deseleccionarTodo();
@@ -661,5 +675,6 @@
 </script>
 
 {% include 'pages/contrato/partials/modal_historico_include.html' %}
+{% include 'pages/contrato/partials/modal_ver_datos.html' %}
 
 {% endblock extra_scripts %}

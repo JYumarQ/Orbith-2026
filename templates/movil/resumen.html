@@ -1,0 +1,34 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}
+<div class="dos"><div><p class="sub">Plazas cubiertas</p><p class="cifra">{{ total.cubiertas|miles }}</p><p class="sub">de {{ total.aprobadas|miles }} plazas aprobadas</p></div>{% anillo porciento '#a5b4fc' 104 '#37327f' %}</div>
+{% include 'movil/partials/pildora_unidades.html' %}
+{% endblock %}
+{% block papel %}{% url 'movil:resumen_cifra' as lista %}
+{% include 'movil/partials/sin_cierre.html' with faltan=unidades_sin_cierre mes=rotulo_mes %}
+{% if filas %}
+<div class="panel sin">
+<a class="campo" href="{{ lista }}?columna=aprobadas"><span>Aprobadas</span><b>{{ total.aprobadas|miles }}</b></a>
+<a class="campo" href="{{ lista }}?columna=cubiertas"><span>Cubiertas</span><b>{{ total.cubiertas|miles }}</b></a>
+<a class="campo" href="{{ lista }}?columna=vacantes"><span>Vacantes</span><b>{{ total.vacantes|miles }}</b></a>
+</div>
+<section><h3>Plazas por categoría ocupacional</h3>{% include 'movil/partials/dona_plazas.html' with todas=total.aprobadas destino=lista %}</section>
+<section><h3>Por unidad</h3>
+{% for f in filas %}<details><summary class="fila">{% anillo f.porciento f.color 56 %}<span class="t"><b>{{ f.nombre }}</b><span class="sub">{{ f.cubiertas|miles }} de {{ f.aprobadas|miles }} plazas</span></span>{% icono 'ir' 'g' %}</summary>
+<a class="campo" href="{{ lista }}?ambito={{ f.ambito }}&amp;columna=aprobadas"><span>Aprobadas</span><b>{{ f.aprobadas|miles }}</b></a>
+<a class="campo" href="{{ lista }}?ambito={{ f.ambito }}&amp;columna=cubiertas"><span>Cubiertas</span><b>{{ f.cubiertas|miles }}</b></a>
+<a class="campo" href="{{ lista }}?ambito={{ f.ambito }}&amp;columna=vacantes"><span>Vacantes</span><b>{{ f.vacantes|miles }}</b></a>
+{% for h in f.hijas %}<a class="campo" href="{{ lista }}?ambito={{ h.ambito }}&amp;columna=aprobadas"><span>{{ h.nombre }}</span><b>{{ h.cubiertas|miles }} de {{ h.aprobadas|miles }}</b></a>
+{% endfor %}</details>
+{% endfor %}</section>
+<section><h3>Por grupo de escala</h3>
+{% for g in escalas %}<details><summary class="fila"><span class="t"><b>{% if g.valor == '-' %}Sin grupo{% else %}Grupo {{ g.grupo }}{% endif %}</b><span class="sub">{{ g.total|miles }} {{ g.total|pluralize:'plaza aprobada,plazas aprobadas' }}</span></span>{% icono 'ir' 'g' %}</summary>
+{% for c in g.partes %}<a class="campo" href="{{ lista }}?grupo={{ g.valor|urlencode }}&amp;cat={{ c.clave }}"><span>{{ c.nombre }}</span><b>{{ c.cantidad|miles }}</b></a>
+{% empty %}<div class="campo"><span>Sin plazas aprobadas</span></div>{% endfor %}</details>
+{% endfor %}</section>
+{% else %}{% include 'movil/partials/vacio.html' with aviso='Sin plazas' texto='Con las unidades y el mes elegidos no hay plazas que mostrar.' %}{% endif %}
+{% if filas_fuera %}<section><h3>Fuera de la plantilla aprobada</h3><div class="panel sin">
+<a class="campo" href="{{ lista }}?fuera=1&amp;columna=aprobadas"><span>Plazas</span><b>{{ total_fuera.aprobadas|miles }}</b></a>
+<a class="campo" href="{{ lista }}?fuera=1&amp;columna=personas"><span>Trabajadores</span><b>{{ total_fuera.personas|miles }}</b></a>
+</div><p class="sub" style="margin-top:10px">No suman en las cifras de arriba.</p></section>{% endif %}
+{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_unidades.html' %}{% include 'movil/partials/hoja_mes.html' %}{% endblock %}

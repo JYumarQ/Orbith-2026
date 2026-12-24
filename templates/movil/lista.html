@@ -1,0 +1,9 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p style="font-size:22px;font-weight:700;line-height:1.2">{{ encabezado }}</p><p class="sub">{{ total|miles }} en la lista</p>
+{% include 'movil/partials/pildora_unidades.html' %}{% endblock %}
+{% block papel %}
+{% if total %}<section>{% for p in pagina %}{% include 'movil/partials/persona.html' %}{% endfor %}</section>
+{% include 'movil/partials/paginas.html' %}
+{% else %}{% include 'movil/partials/vacio.html' with aviso='No hay nadie' texto='Con las unidades elegidas, esta lista está vacía.' %}{% endif %}
+{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_unidades.html' %}{% endblock %}

@@ -1,0 +1,9 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="sub">{{ cargo.departamento.unidad_organizativa.descripcion }}, {{ cargo.departamento.descripcion }}</p><p class="titular">{{ cargo.ncargo.descripcion }}</p>
+<p class="sub">{{ plazas.cubiertas }} de {{ plazas.aprobadas }} {{ plazas.aprobadas|pluralize:'plaza cubierta,plazas cubiertas' }}{% if plazas.vacantes and cargo.en_plantilla and cargo.activo %}, {{ plazas.vacantes }} {{ plazas.vacantes|pluralize:'vacante,vacantes' }}{% endif %}</p>
+{% if not cargo.activo %}<span class="et t-ros">Cargo inactivo</span>{% elif not cargo.en_plantilla %}<span class="et t-amb">Fuera de la plantilla aprobada</span>{% endif %}{% endblock %}
+{% block papel %}
+{% if total %}<section><h3>{{ total|miles }} {{ total|pluralize:'trabajador,trabajadores' }}</h3>{% for p in pagina %}{% include 'movil/partials/persona.html' %}{% endfor %}</section>
+{% include 'movil/partials/paginas.html' %}
+{% else %}{% include 'movil/partials/vacio.html' with aviso='No trabaja nadie en este cargo' texto='Todas sus plazas están vacantes.' %}{% endif %}
+{% endblock %}

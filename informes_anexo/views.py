@@ -50,7 +50,8 @@ from configuracion.models import Configuracion
 from contratos.models import CAlta
 from nomencladores.models import NCargo
 from strorganizativa.models import CargoPlantilla, Departamento, UnidadOrganizativa
-from usuarios.alcance import es_moderador, tiene_alcance_acotado, ve_toda_la_empresa
+from usuarios.alcance import (es_moderador, rotulo_de_alcance, tiene_alcance_acotado,
+                              ve_toda_la_empresa)
 
 NOMBRE_CARGO_DIRECTOR_CH = "Director de Capital Humano"
 NOMBRE_CARGO_DIRECTOR_GENERAL = "Director General"
@@ -447,21 +448,6 @@ def _raices_del_alcance(usuario):
     return raices
 
 
-def _marcador_de_unidades(usuario, raices):
-    """Qué dice la caja del selector cuando no hay ninguna unidad marcada.
-
-    No es un adorno: en este control «nada marcado» significa «todo lo que tu rol
-    te deja ver», y esa frase no es la misma para todos. Un Administrador ve la
-    empresa entera; un Moderador, sus unidades. Decirle «Todas las unidades» al
-    segundo le haría creer que está mirando la empresa.
-    """
-    if ve_toda_la_empresa(usuario):
-        return "Toda la Empresa"
-    if len(raices) == 1:
-        return raices[0].descripcion
-    return "Todas mis unidades"
-
-
 def _unidades_elegidas(request, raices):
     """Las unidades sobre las que va el informe, cruzadas con el alcance.
 
@@ -512,7 +498,7 @@ def _contexto_de_unidades(request):
         "campo_unidades": CAMPO_UNIDADES,
         "unidades_selector": raices,
         "unidades_marcadas": [str(u.pk) for u in elegidas] if len(elegidas) != len(raices) else [],
-        "marcador_unidades": _marcador_de_unidades(request.user, raices),
+        "marcador_unidades": rotulo_de_alcance(request.user, raices),
         "unidades": elegidas,
         "columnas_17_1": anexo17_1.COLUMNAS_17_1,
         "resumen": resumen,
@@ -895,7 +881,7 @@ def _alcance_del_fichero(request, raices, elegidas):
     hay, y así el fichero archivado se explica solo sin tener que abrirlo.
     """
     if len(elegidas) == len(raices):
-        return _marcador_de_unidades(request.user, raices)
+        return rotulo_de_alcance(request.user, raices)
     if len(elegidas) == 1:
         return elegidas[0].descripcion
     return "%d unidades" % len(elegidas)
@@ -1200,51 +1186,56 @@ class ResumenPlantillaView(PermisoResumenMixin, TemplateView):
         return context
 
 
+def cifra_del_resumen(request):
+    """Qué hay detrás de una cifra del panel (los argumentos de `cifras.responder`):
+    cargos, o personas si se pulsa «Cubiertas» o un cargo. De la misma fuente que la
+    tabla (hoy o el cierre). Lo usan la ventana del PC y el teléfono."""
+    from informes import fuentes
+
+    fuente, _contexto = fuentes.resolver_fuente(request)
+    periodo = "Cierre de %s" % fuente.etiqueta if fuente.es_historica else ""
+    pedido = request.GET.get
+
+    if pedido("cargo"):
+        cargo = next((c for c in fuente.cargos if str(c.cargo_id) == pedido("cargo")), None)
+        if cargo is None:
+            raise Http404("El cargo no existe o está fuera de su alcance.")
+        personas = resumen.personas_de_cargos(fuente, {cargo.cargo_id})
+        return dict(
+            titulo=cargo.ncargo_descripcion, tipo="personas", filas=personas, periodo=periodo,
+            subtitulo="%s · %s" % (fuente.nombre_unidad(cargo.unidad_id), cargo.departamento_descripcion),
+            nota=cifras.nota_del_cargo(cargo.cant_aprobada, cargo.cant_cubierta, cargo.vacantes,
+                                       cargo.en_plantilla, personas))
+
+    columna, categoria = pedido("columna") or "aprobadas", pedido("cat") or ""
+    ambito, grupo, fuera = pedido("ambito") or "", pedido("grupo") or "", pedido("fuera") == "1"
+    nombres = {"aprobadas": "Plazas aprobadas", "cubiertas": "Plazas cubiertas",
+               "vacantes": "Plazas vacantes", "personas": "Trabajadores"}
+    if columna not in nombres or (categoria and categoria not in resumen.NOMBRE_DE_CLAVE):
+        raise Http404("Cifra no válida.")
+    filas = resumen.cargos_de_cifra(fuente, ambito, categoria, grupo, fuera, columna)
+
+    titulo = "Fuera de la plantilla aprobada" if fuera else nombres[columna]
+    partes = [nombres[columna]] if fuera and columna == "personas" else []
+    if ambito[1:].isdigit():
+        partes.append(fuente.nombre_unidad(int(ambito[1:]), "") or UnidadOrganizativa.objects.filter(
+            pk=ambito[1:]).values_list("descripcion", flat=True).first() or "")
+    partes += [resumen.NOMBRE_DE_CLAVE[categoria]] if categoria else []
+    partes += ["Grupo %s" % grupo] if grupo else []
+    partes += [fuente.etiqueta] if fuente.es_historica else []
+    subtitulo = " · ".join(p for p in partes if p)
+    if columna in ("cubiertas", "personas"):
+        personas = resumen.personas_de_cargos(fuente, {f["cargo_id"] for f in filas},
+                                              solo_plaza=columna == "cubiertas")
+        return dict(titulo=titulo, tipo="personas", filas=personas, subtitulo=subtitulo, periodo=periodo)
+    return dict(titulo=titulo, tipo="cargos", filas=filas, subtitulo=subtitulo, periodo=periodo, fuera=fuera,
+                nota="Pulse un cargo para ver quién trabaja en él." if filas else "")
+
+
 class ResumenCifraView(PermisoResumenMixin, View):
-    """Qué hay detrás de una cifra del panel: cargos, o personas si se pulsa
-    «Cubiertas» o un cargo. De la misma fuente que la tabla (hoy o el cierre)."""
 
     def get(self, request, *args, **kwargs):
-        from informes import fuentes
-
-        fuente, _contexto = fuentes.resolver_fuente(request)
-        periodo = "Cierre de %s" % fuente.etiqueta if fuente.es_historica else ""
-        pedido = request.GET.get
-
-        if pedido("cargo"):
-            cargo = next((c for c in fuente.cargos if str(c.cargo_id) == pedido("cargo")), None)
-            if cargo is None:
-                raise Http404("El cargo no existe o está fuera de su alcance.")
-            personas = resumen.personas_de_cargos(fuente, {cargo.cargo_id})
-            return cifras.responder(
-                request, cargo.ncargo_descripcion, "personas", personas, periodo=periodo,
-                subtitulo="%s · %s" % (fuente.nombre_unidad(cargo.unidad_id), cargo.departamento_descripcion),
-                nota=cifras.nota_del_cargo(cargo.cant_aprobada, cargo.cant_cubierta, cargo.vacantes,
-                                           cargo.en_plantilla, personas))
-
-        columna, categoria = pedido("columna") or "aprobadas", pedido("cat") or ""
-        ambito, grupo, fuera = pedido("ambito") or "", pedido("grupo") or "", pedido("fuera") == "1"
-        nombres = {"aprobadas": "Plazas aprobadas", "cubiertas": "Plazas cubiertas",
-                   "vacantes": "Plazas vacantes", "personas": "Trabajadores"}
-        if columna not in nombres or (categoria and categoria not in resumen.NOMBRE_DE_CLAVE):
-            raise Http404("Cifra no válida.")
-        filas = resumen.cargos_de_cifra(fuente, ambito, categoria, grupo, fuera, columna)
-
-        titulo = "Fuera de la plantilla aprobada" if fuera else nombres[columna]
-        partes = [nombres[columna]] if fuera and columna == "personas" else []
-        if ambito[1:].isdigit():
-            partes.append(fuente.nombre_unidad(int(ambito[1:]), "") or UnidadOrganizativa.objects.filter(
-                pk=ambito[1:]).values_list("descripcion", flat=True).first() or "")
-        partes += [resumen.NOMBRE_DE_CLAVE[categoria]] if categoria else []
-        partes += ["Grupo %s" % grupo] if grupo else []
-        partes += [fuente.etiqueta] if fuente.es_historica else []
-        subtitulo = " · ".join(p for p in partes if p)
-        if columna in ("cubiertas", "personas"):
-            personas = resumen.personas_de_cargos(fuente, {f["cargo_id"] for f in filas},
-                                                  solo_plaza=columna == "cubiertas")
-            return cifras.responder(request, titulo, "personas", personas, subtitulo, periodo=periodo)
-        return cifras.responder(request, titulo, "cargos", filas, subtitulo, periodo=periodo, fuera=fuera,
-                                nota="Pulse un cargo para ver quién trabaja en él." if filas else "")
+        return cifras.responder(request, **cifra_del_resumen(request))
 
 
 class ResumenExcelView(PermisoResumenMixin, View):

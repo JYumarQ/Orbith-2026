@@ -28,8 +28,9 @@ from contextvars import ContextVar
 from functools import wraps
 
 from django.contrib.auth.views import redirect_to_login
-from django.http import HttpResponseForbidden
 from django.utils import timezone
+
+from .decorators import rechazar
 
 #: (código, nombre, explicación). El código es también el nombre del campo
 #: booleano de `PerfilPermisos`.
@@ -184,8 +185,8 @@ def permiso_required(codigo):
             if not request.user.is_authenticated:
                 return redirect_to_login(request.get_full_path())
             if not tiene_permiso(request.user, codigo):
-                return HttpResponseForbidden(
-                    'Acceso solo para Administradores o Moderadores con el permiso especial '
+                return rechazar(
+                    request, 'Acceso solo para Administradores o Moderadores con el permiso especial '
                     '«%s».' % NOMBRES[codigo])
             with con_permiso(request.user, codigo):
                 return vista(request, *args, **kwargs)
@@ -201,8 +202,8 @@ class PermisoRequeridoMixin:
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
         if not tiene_permiso(request.user, self.permiso_especial):
-            return HttpResponseForbidden(
-                'Acceso solo para Administradores o Moderadores con el permiso especial '
+            return rechazar(
+                request, 'Acceso solo para Administradores o Moderadores con el permiso especial '
                 '«%s».' % NOMBRES[self.permiso_especial])
         with con_permiso(request.user, self.permiso_especial):
             return super().dispatch(request, *args, **kwargs)

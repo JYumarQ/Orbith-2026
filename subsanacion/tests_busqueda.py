@@ -213,8 +213,9 @@ class BusquedaEnLasListas(Base):
         self.assertEqual(self.contratos('CA:tecnico'), {'1580'})
         self.assertEqual(self.contratos('U:flor'), {'00158'})
         self.assertEqual(self.contratos('CI:9002'), {'1580'})
-        # COD: no se aplica aquí: no filtra nada.
-        self.assertEqual(self.contratos('COD:CTR'), {'00158', '1580'})
+        # COD: no se usa aquí: solo no encuentra a nadie; con algo válido al lado se ignora.
+        self.assertEqual(self.contratos('COD:CTR'), set())
+        self.assertEqual(self.contratos('COD:CTR N:nunez'), {'1580'})
         # Texto libre sin acentos y en cualquier orden.
         self.assertEqual(self.contratos('perez juan'), {'00158'})
 

@@ -772,6 +772,7 @@ def ventana_excel(request, clave):
     from core.nombres_descarga import nombre_de_informe
     from informes.excel import LibroDeInforme, respuesta
     from informes.views import _cabecera_documento
+    from usuarios.alcance import unidades_de_portada
 
     ventana = _construir(request, clave)
     _buscar(ventana, request.GET.get('q'))
@@ -779,9 +780,9 @@ def ventana_excel(request, clave):
     contexto = _cabecera_documento(request)
     _uo_ids, filtro = resolver_filtros(request)
     elegidas = filtro.get('filtro_uo_seleccionadas_txt') or []
-    contexto['cab_unidades'] = list(UnidadOrganizativa.objects.filter(pk__in=elegidas)
-                                    .order_by('orden_informe', 'descripcion')
-                                    .values_list('descripcion', flat=True))
+    contexto['cab_unidades'] = unidades_de_portada(
+        request.user, UnidadOrganizativa.objects.filter(pk__in=elegidas)
+        .order_by('orden_informe', 'descripcion').values_list('descripcion', flat=True))
     contexto['cab_unidades_resumen'] = ', '.join(contexto['cab_unidades']) or 'Todas las unidades'
     contexto['periodo_texto'] = 'al %s' % date.today().strftime('%d/%m/%Y')
 

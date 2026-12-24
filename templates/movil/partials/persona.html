@@ -1,0 +1,11 @@
+{% load movil %}{% comment %}
+  Fila de una persona. `p`: aspirante_id, nombre, cargo y unidad (o `detalle`, que los
+  sustituye) y, si las hay, sus fechas. Sin aspirante_id (alguien que ya no está en Orbith,
+  en un cierre antiguo) sale sin enlace a la ficha.
+{% endcomment %}
+{% if p.aspirante_id %}<a class="fila" href="{% url 'movil:ficha' p.aspirante_id %}">{% else %}<div class="fila">{% endif %}<span class="cara {{ p.aspirante_id|tono_de }}" aria-hidden="true">{{ p.nombre|iniciales }}</span><span class="t"><b>{{ p.nombre }}</b><span class="sub">{% if p.detalle %}{{ p.detalle }}{% else %}{{ p.cargo }}, {{ p.unidad }}{% endif %}</span>
+{% if p.tipo == 'alta' or p.tipo == 'baja' %}<span class="et {% if p.tipo == 'alta' %}t-ver{% else %}t-ros{% endif %}">{{ p.movimiento }} el {{ p.fecha|date:'d/m/Y' }}</span>
+{% elif p.es_baja and not p.fecha_baja %}<span class="et t-ros">Baja sin fecha</span>
+{% elif p.fecha_baja %}<span class="et t-ros">Baja{% if p.unidad and p.unidad != '—' %} en {{ p.unidad }}{% endif %} desde el {{ p.fecha_baja|date:'d/m/Y' }}</span>
+{% elif p.ocupa_plaza is False %}<span class="et t-amb">No ocupa plaza</span>
+{% elif p.situacion %}<span class="et t-ver">Alta el {{ p.fecha_alta|date:'d/m/Y' }}</span>{% if p.situacion != 'Vigente' %}<span class="sub">{{ p.situacion }}</span>{% endif %}{% endif %}</span>{% if p.aspirante_id %}{% icono 'ir' %}</a>{% else %}</div>{% endif %}

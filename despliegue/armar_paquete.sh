@@ -45,7 +45,7 @@ trap 'rm -rf "$TRABAJO"' EXIT
 
 echo "Armando Orbith $VERSION (commit $(git rev-parse --short HEAD))..."
 git -c core.autocrlf=false archive --format=tar --prefix=orbith/ HEAD -- . \
-    ':(exclude)CLAUDE.md' ':(exclude).claude' ':(exclude)despliegue/armar_paquete.sh' \
+    ':(exclude)CLAUDE.md' ':(exclude).claude' ':(exclude)docs' ':(exclude)despliegue/armar_paquete.sh' \
     | tar -xf - -C "$TRABAJO"
 
 mkdir -p "$TRABAJO/orbith/despliegue/paquetes"

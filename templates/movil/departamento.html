@@ -1,0 +1,14 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="sub">{{ departamento.unidad_organizativa.descripcion }}</p><p class="titular">{{ departamento.descripcion }}</p>
+<p class="sub">{{ total.cubiertas|miles }} de {{ total.aprobadas|miles }} plazas cubiertas</p>{% endblock %}
+{% block papel %}
+{% if cargos %}<section>
+{% for c in cargos %}<a class="fila" href="{% url 'movil:cargo' c.pk %}"><span class="t"><b>{{ c.ncargo.descripcion }}</b><span class="sub">{{ c.cant_cubierta }} de {{ c.cant_aprobada }} {{ c.cant_aprobada|pluralize:'plaza,plazas' }}{% if c.gente > c.cant_cubierta %}, {{ c.gente }} {{ c.gente|pluralize:'trabajador,trabajadores' }}{% endif %}</span>{% if c.puntos %}<span class="puntos" aria-hidden="true">{% for lleno in c.puntos %}<i{% if lleno %} class="s"{% endif %}></i>{% endfor %}</span>{% endif %}</span>
+<span class="et {% if c.de_mas %}t-ros{% elif c.vacantes %}t-nar{% else %}t-ver{% endif %}">{% if c.de_mas %}{{ c.de_mas }} de más{% elif c.vacantes %}{{ c.vacantes }} vac.{% elif c.cant_aprobada %}Completo{% else %}Sin plazas{% endif %}</span>{% icono 'ir' %}</a>
+{% endfor %}<div class="clave"><span><i class="p" style="background:var(--indigo)"></i>Cubierta</span><span><i class="p" style="border:2px solid #a9a3e0"></i>Vacante</span></div></section>{% endif %}
+{% if fuera %}<section><h3>Fuera de la plantilla aprobada</h3>
+{% for c in fuera %}{% include 'movil/partials/cargo_aparte.html' %}{% endfor %}<p class="sub" style="margin-top:10px">Sus plazas no suman en el total.</p></section>{% endif %}
+{% if inactivos %}<section><h3>Cargos inactivos con gente</h3>
+{% for c in inactivos %}{% include 'movil/partials/cargo_aparte.html' %}{% endfor %}</section>{% endif %}
+{% if not cargos and not fuera and not inactivos %}{% include 'movil/partials/vacio.html' with aviso='Sin cargos' texto='Este departamento todavía no tiene cargos en Orbith.' %}{% endif %}
+{% endblock %}

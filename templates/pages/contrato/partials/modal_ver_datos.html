@@ -1,0 +1,29 @@
+{% comment %}
+  Ventana «Ver datos», común a Contratos, Bajas y Aspirantes. El contenido lo pinta el
+  servidor (`ver_datos_persona`); un 403 también trae su explicación ya escrita.
+{% endcomment %}
+<div class="modal fade" id="modalVerDatos" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content" id="contenidoVerDatos"></div>
+  </div>
+</div>
+<script>
+  function abrirVerDatos(url) {
+    if (!url) return;
+    const caja = document.getElementById('contenidoVerDatos');
+    const aviso = function (texto) {
+      caja.innerHTML = '<div class="modal-body text-center py-5">' + texto + '</div>';
+    };
+    aviso('<div class="spinner-border text-primary" role="status"></div><p class="mt-2 mb-0">Cargando datos...</p>');
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalVerDatos')).show();
+    fetch(url, {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+      .then(function (respuesta) {
+        if (respuesta.redirected || (!respuesta.ok && respuesta.status !== 403)) throw new Error();
+        return respuesta.text();
+      })
+      .then(function (html) { caja.innerHTML = html; })
+      .catch(function () {
+        aviso('No se pudieron cargar los datos. Cierre la ventana e inténtelo de nuevo.');
+      });
+  }
+</script>

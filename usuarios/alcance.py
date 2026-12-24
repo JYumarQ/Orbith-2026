@@ -102,3 +102,41 @@ def tiene_alcance_acotado(usuario):
     sola rama en vez de duplicarla.
     """
     return es_moderador(usuario) or es_observador_acotado(usuario)
+
+
+def raices_asignadas(usuario):
+    """Las unidades de una cuenta con el alcance acotado, en el orden de los informes. Una
+    subunidad solo cuenta si su principal no está asignada: con ella ya va incluida."""
+    asignadas = list(usuario.unidades.select_related('municipio')
+                     .order_by('orden_informe', 'descripcion'))
+    ids = {u.pk for u in asignadas}
+    return [u for u in asignadas if u.padre_id not in ids]
+
+
+def unidades_de_portada(usuario, elegidas):
+    """Los nombres que lleva la portada de un documento exportado: los de las unidades
+    elegidas o, si no se eligió ninguna, los de las que tiene la cuenta. Vacía significa
+    que el documento es de toda la empresa."""
+    if elegidas or ve_toda_la_empresa(usuario):
+        return list(elegidas)
+    return [u.descripcion for u in raices_asignadas(usuario)] or ['Sin unidades asignadas']
+
+
+def texto_de_portada(usuario, elegidas):
+    """Lo mismo en una línea, para los documentos sin portada: «Florida, Nuevitas»."""
+    return ', '.join(unidades_de_portada(usuario, elegidas)) or 'Toda la Empresa'
+
+
+def rotulo_de_alcance(usuario, raices=None):
+    """Lo que se lee donde no se ha elegido ninguna unidad, en todas las pantallas
+    (24-12-2026). Decirle «Todas las unidades» a quien solo ve dos le haría creer que
+    está mirando la empresa. En las plantillas: `{% rotulo_alcance %}`.
+
+    `raices` es para quien ya tenga la lista de unidades que va a enseñar (los Anexos)."""
+    if ve_toda_la_empresa(usuario):
+        return 'Toda la Empresa'
+    if raices is None:
+        raices = getattr(usuario, '_orbith_raices', None)
+        if raices is None:
+            raices = usuario._orbith_raices = raices_asignadas(usuario)
+    return raices[0].descripcion if len(raices) == 1 else 'Todas mis unidades'

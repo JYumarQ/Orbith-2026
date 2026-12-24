@@ -1,0 +1,20 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="sub">{{ cierre.periodo.etiqueta }}</p><p class="titular">{{ cierre.unidad_descripcion }}</p>
+<div class="dos"><div><p class="sub">Plazas cubiertas al cierre</p><p class="cifra">{{ cierre.total_plazas_cubiertas|miles }}</p><p class="sub">de {{ cierre.total_plazas_aprobadas|miles }} plazas aprobadas</p></div>{% anillo porciento '#a5b4fc' 104 '#37327f' %}</div>{% endblock %}
+{% block papel %}{% url 'movil:cierre_cifra' cierre.pk as lista %}
+<div class="panel sin">
+<a class="campo" href="{{ lista }}?cifra=aprobadas"><span>Aprobadas</span><b>{{ cierre.total_plazas_aprobadas|miles }}</b></a>
+<a class="campo" href="{{ lista }}?cifra=cubiertas"><span>Cubiertas</span><b>{{ cierre.total_plazas_cubiertas|miles }}</b></a>
+<a class="campo" href="{{ lista }}?cifra=vacantes"><span>Vacantes</span><b>{{ cierre.plazas_vacantes|miles }}</b></a>
+<a class="campo" href="{{ lista }}?cifra=trabajadores"><span>Trabajadores</span><b>{{ cierre.personas|miles }}</b></a>
+{% if cierre.det %}<a class="campo" href="{{ lista }}?cifra=determinados"><span>Determinados</span><b>{{ cierre.det|miles }}</b></a>{% endif %}
+{% if cierre.adie %}<a class="campo" href="{{ lista }}?cifra=adiestramiento"><span>Adiestramiento</span><b>{{ cierre.adie|miles }}</b></a>{% endif %}
+</div>
+<p class="sub">{% if cierre.automatico %}Cerrado por Orbith el {{ cierre.fecha_declaracion|date:'d/m/Y' }}.{% if cierre.fecha_actualizacion %} Actualizado por {{ cierre.declarado_por_nombre|default:'—' }} el {{ cierre.fecha_actualizacion|date:'d/m/Y' }}.{% endif %}{% else %}Declarado por {{ cierre.declarado_por_nombre|default:'—' }} el {{ cierre.fecha_declaracion|date:'d/m/Y' }}, {{ cierre.estado_plazo|lower }}.{% endif %}</p>
+{% if departamentos %}<section><h3>Por departamento</h3>
+{% for d in departamentos %}<details><summary class="fila"><span class="t"><b>{{ d.nombre }}</b><span class="sub">{{ d.cubiertas }} de {{ d.aprobadas }} {{ d.aprobadas|pluralize:'plaza,plazas' }}</span></span>{% icono 'ir' 'g' %}</summary>
+{% for c in d.cargos %}<a class="campo" href="{{ lista }}?cifra=aprobadas&amp;cargo={{ c.pk }}"><span class="largo"><strong>{{ c.ncargo_descripcion }}</strong>{% if not c.en_plantilla %}<span class="sub">Fuera de la plantilla aprobada</span>{% endif %}{% if c.det or c.adie %}<span class="sub">{% if c.det %}{{ c.det }} {{ c.det|pluralize:'Determinado,Determinados' }}{% endif %}{% if c.det and c.adie %}, {% endif %}{% if c.adie %}{{ c.adie }} en Adiestramiento{% endif %}</span>{% endif %}</span><b>{{ c.cant_cubierta }} de {{ c.cant_aprobada }}</b></a>
+{% endfor %}</details>
+{% endfor %}</section>{% endif %}
+{% if cargos_fuera %}<p class="sub">Las plazas de fuera de la plantilla aprobada no suman arriba, pero su gente sí está en Trabajadores.</p>{% endif %}
+{% endblock %}

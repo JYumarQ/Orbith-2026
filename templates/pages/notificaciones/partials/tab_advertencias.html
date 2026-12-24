@@ -1,4 +1,4 @@
-{% load static %}
+{% load static %}{% load presentacion %}
 {% load estaticos %}
 
 <style>
@@ -131,7 +131,7 @@
           <div class="mb-2">
             <label class="small text-muted" for="filter_unidad_select">Unidad organizativa</label>
             <select id="filter_unidad_select" name="unidad" class="form-select form-select-sm" onchange="triggerSearchAdvertencias()">
-              <option value="">Todas</option>
+              <option value="">{% rotulo_alcance %}</option>
               {% for valor, etiqueta in opciones_filtro.unidades %}
                 <option value="{{ valor }}" {% if valor in unidades_actuales %}selected{% endif %}>{{ etiqueta }}</option>
               {% endfor %}

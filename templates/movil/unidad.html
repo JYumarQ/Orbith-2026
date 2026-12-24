@@ -1,0 +1,9 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="titular">{{ unidad.descripcion }}</p>
+<div class="dos"><div><p class="sub">Plazas cubiertas</p><p class="cifra">{{ total.cubiertas|miles }}</p><p class="sub">de {{ total.aprobadas|miles }} aprobadas</p></div>{% anillo total.porciento '#a5b4fc' 104 '#37327f' %}</div>{% endblock %}
+{% block papel %}
+{% if filas %}<section>
+{% for f in filas %}<a class="fila" href="{% url f.ruta f.pk %}">{% anillo f.porciento '#4f46e5' 56 %}<span class="t"><b>{{ f.nombre }}</b><span class="sub">{% if f.aprobadas or f.cubiertas %}{{ f.cubiertas|miles }} de {{ f.aprobadas|miles }} plazas, {{ f.vacantes|miles }} {{ f.vacantes|pluralize:'vacante,vacantes' }}{% else %}Sin plazas aprobadas{% endif %}</span></span>{% icono 'ir' %}</a>
+{% endfor %}</section>
+{% else %}{% include 'movil/partials/vacio.html' with aviso='Sin departamentos' texto='Esta unidad todavía no tiene departamentos en Orbith.' %}{% endif %}
+{% endblock %}

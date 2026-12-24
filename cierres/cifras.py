@@ -37,6 +37,15 @@ def con_det_y_adie(consulta, ruta='contratos'):
         personas=Count(ruta, distinct=True))
 
 
+def por_departamento(cierre):
+    """`([(departamento, cargos)], cuántos están fuera de plantilla)` de una fotografía."""
+    departamentos, fuera = {}, 0
+    for fila in con_det_y_adie(cierre.cargos.all()):
+        departamentos.setdefault(fila.departamento_descripcion or 'Sin departamento', []).append(fila)
+        fuera += not fila.en_plantilla
+    return sorted(departamentos.items()), fuera
+
+
 @dataclass
 class Cifra:
     """La lista detrás de una cifra. `columnas`: `[(rótulo, clave, tipo)]`, con tipo

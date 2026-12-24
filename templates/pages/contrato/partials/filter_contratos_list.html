@@ -1,9 +1,10 @@
-{% if object_list %} 
+{% load presentacion %}{% if object_list %} 
     {% for c in object_list %}
         <tr class="fila-contrato cursor-pointer {% if marcar_recontratados and c.es_recontratado %}row-recontratado{% endif %} {% if c.en_proceso_movimiento %}row-movimiento-pendiente{% endif %} {% if c.nivel_problema == 'critico' %}row-problema-critico{% endif %}" 
             onclick="seleccionarContrato(this)"
             ondblclick="abrirModalHistorico('{% url 'historico_trabajador' c.aspirante.pk %}')"
             data-id="{{ c.pk }}"
+            data-url-ver-datos="{% url 'ver_datos_persona' c.aspirante_id %}"
             data-url-editar-contrato="{% url 'updt_contrato' c.pk %}"
             {# Aquí es vital usar c.aspirante.pk #}
             data-url-editar-personal="{% url 'updt_aspir' c.aspirante.pk %}?next={% url 'list_contrato' %}"
@@ -79,7 +80,8 @@
     {% endfor %} 
 {% else %}
     <tr>
-        <td colspan="9" class="text-center">No hay registros disponibles.</td>
+        {% aviso_de_codigos request.GET.filter_contrato "E,N,CI,CA,U" "en Contratos" as aviso %}
+        <td colspan="9" class="text-center">{{ aviso|default:"No hay registros disponibles." }}</td>
     </tr>
 {% endif %}
 

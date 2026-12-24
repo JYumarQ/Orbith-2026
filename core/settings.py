@@ -41,6 +41,8 @@ INSTALLED_APPS = [
     'notificaciones', 'dashboard', 'configuracion', 'usuarios', 'auditoria',
     'solicitudes', 'informes',  'informe_inteligente', 'informes_anexo',
     'soporte', 'subsanacion', 'cierres', 'progreso', 'prenomina', 'ranking',
+    # Orbith en el teléfono: solo consulta (23-12-2026).
+    'movil',
 ]
 
 MIDDLEWARE = [
@@ -63,6 +65,8 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.auth.middleware.LoginRequiredMiddleware',
+    # La sesión abierta desde el teléfono solo abre `/movil/` (23-12-2026).
+    'movil.middleware.SesionTelefonoMiddleware',
     'auditoria.middleware.CurrentUserMiddleware',
     # Marca «con permiso especial» en Auditoría, limpia en cada petición (25-10-2026).
     'usuarios.permisos_especiales.PermisoEspecialMiddleware',

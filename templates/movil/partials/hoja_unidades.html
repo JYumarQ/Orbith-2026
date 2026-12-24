@@ -1,0 +1,20 @@
+{% load movil %}{% comment %}
+  Hoja para elegir una o varias unidades. Son casillas de verdad dentro de un formulario:
+  el JavaScript solo añade el buscador, las fichas de lo elegido y los avisos «Incluida en…».
+{% endcomment %}
+{% if filtro.filtro_uo_opciones|length > 1 %}
+<div class="capa" id="hoja-unidades" hidden>
+<div class="velo" data-cierra></div>
+<form class="hoja larga" method="post" action="{% url 'movil:unidades' %}" data-recarga role="dialog" aria-modal="true" aria-label="Elegir unidades">
+{% csrf_token %}<input type="hidden" name="volver" value="{{ request.get_full_path }}">
+<h3>Unidades</h3>
+<div class="busca">{% icono 'buscar' %}<input type="text" id="busca-unidad" autocomplete="off" aria-label="Buscar unidad" placeholder="Buscar unidad"></div>
+<div class="elegidas" id="elegidas"></div>
+<div class="lista">
+{% for u in filtro.filtro_uo_opciones %}{% with pk=u.pk|stringformat:'s' %}<label class="marca {% if u.nivel %}hija{% endif %}" data-pk="{{ pk }}" data-nombre="{{ u.descripcion }}" {% if u.nivel %}data-padre="{{ u.padre_id }}" data-nombre-padre="{{ u.padre.descripcion }}"{% endif %}><input type="checkbox" name="uo" value="{{ pk }}" {% if pk in filtro.filtro_uo_seleccionadas_txt %}checked{% endif %}><span>{{ u.descripcion }}<span class="sub"></span></span><u>{% icono 'si' %}</u></label>
+{% endwith %}{% endfor %}<p id="sin-unidad" hidden style="padding:18px 0">No hay ninguna unidad con ese nombre.</p>
+</div>
+<div class="par"><button type="button" class="btn" data-cierra>Cancelar</button><button class="btn pri" id="aplicar-unidades">Aplicar</button></div>
+</form>
+</div>
+{% endif %}

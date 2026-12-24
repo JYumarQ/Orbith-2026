@@ -1,0 +1,46 @@
+{% load static movil %}<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1e1b4b">
+<title>{{ titulo|default:"Inicio" }} | Orbith</title>
+<link rel="icon" type="image/png" href="{% static 'img/favicon/favicon.png' %}">
+<link rel="stylesheet" href="{% static 'css/movil.css' %}">
+<script src="{% static 'js/movil.js' %}" defer></script>
+</head>
+<body class="llega">
+{% comment %}
+  Variables: `titulo` (sin él sale el logo), `hija` (pantalla a la que se llega desde
+  otra: flecha de volver a la izquierda y menú a la derecha).
+{% endcomment %}
+<div id="pagina">
+{% block pagina %}
+<header class="barra">
+{% if hija %}<a class="ico" href="{% url 'movil:inicio' %}" data-atras aria-label="Atrás">{% icono 'atras' %}</a>
+{% else %}<button type="button" class="ico" data-abre="menu" aria-label="Abrir el menú">{% icono 'menu' %}</button>{% endif %}
+{% if titulo %}<h2>{{ titulo }}</h2>{% else %}<img src="{% static 'img/movil/logo-blanco.png' %}" alt="Orbith" width="81" height="30">{% endif %}
+{% if hija %}<button type="button" class="ico" data-abre="menu" aria-label="Abrir el menú">{% icono 'menu' %}</button>
+{% else %}<a class="ico yo" href="{% url 'movil:perfil' %}" aria-label="Mi perfil"><span>{{ mis_iniciales }}</span></a>{% endif %}
+</header>
+<div class="cielo">{% block cielo %}{% endblock %}</div>
+<main class="papel">{% block papel %}{% endblock %}</main>
+{% endblock %}
+</div>
+{% block capas %}
+<div class="capa" id="menu" hidden>
+<div class="velo" data-cierra></div>
+<nav class="menu" aria-label="Menú">
+<header><span class="cara">{{ mis_iniciales }}</span><span><b>{{ yo }}</b><span class="sub">{{ request.user.rol_descripcion }}</span></span></header>
+{% for ruta, texto, dibujo, tono, _ in menu %}{% url 'movil:'|add:ruta as destino %}
+{% if dibujo %}<a class="m {% if pantalla == ruta %}on{% endif %}" href="{{ destino }}"><span class="tono {{ tono }}">{% icono dibujo %}</span>{{ texto }}</a>{% else %}<a class="h {% if pantalla == ruta %}on{% endif %}" href="{{ destino }}">{{ texto }}</a>{% endif %}{% endfor %}
+<div class="fin">
+<a class="m {% if pantalla == 'perfil' %}on{% endif %}" href="{% url 'movil:perfil' %}"><span class="tono t-amb">{% icono 'perfil' %}</span>Mi perfil</a>
+<form method="post" action="{% url 'movil:salir' %}">{% csrf_token %}<button class="m"><span class="tono t-ros">{% icono 'salir' %}</span>Salir</button></form>
+</div>
+</nav>
+</div>
+{% block mas_capas %}{% endblock %}
+{% endblock %}
+</body>
+</html>

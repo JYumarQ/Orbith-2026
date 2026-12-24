@@ -8,7 +8,8 @@
  *     con un ejemplo de cada uno, y cómo se combinan.
  *   - Mientras se escribe, si aparece un prefijo que esa pantalla no entiende,
  *     muestra un aviso pequeño debajo. El servidor ya lo ignora (no filtra nada);
- *     esto solo lo explica, sin hacer ninguna petición.
+ *     esto solo lo explica, sin hacer ninguna petición. Si no hay nada más que
+ *     buscar no sale nadie y el aviso lo da la lista (`core/busqueda.py`).
  *
  * La lista y los textos son los de `core/busqueda.py::PREFIJOS`: si se añade o se
  * cambia un prefijo allí, hay que traerlo aquí también.
@@ -82,6 +83,12 @@
         return validos.indexOf(p) === -1;
       });
       if (!ajenos.length) {
+        aviso.classList.add('d-none');
+        return;
+      }
+      // Sin nada más que buscar no sale nadie, y la propia lista dice por qué.
+      const texto = input.value.trim();
+      if (ajenos.length === prefijosEscritos(texto).length && texto.search(PATRON) === 0) {
         aviso.classList.add('d-none');
         return;
       }

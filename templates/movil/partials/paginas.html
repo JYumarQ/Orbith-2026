@@ -1,0 +1,5 @@
+{% load movil %}{% if pagina.paginator.num_pages > 1 %}<nav class="paginas" aria-label="Páginas">
+{% if pagina.has_previous %}<a class="btn" href="?{% if consulta %}{{ consulta }}&amp;{% endif %}page={{ pagina.previous_page_number }}" data-pagina>Anterior</a>{% else %}<span></span>{% endif %}
+<span class="sub">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+{% if pagina.has_next %}<a class="btn" href="?{% if consulta %}{{ consulta }}&amp;{% endif %}page={{ pagina.next_page_number }}" data-pagina>Siguiente</a>{% else %}<span></span>{% endif %}
+</nav>{% endif %}

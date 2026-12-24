@@ -1,0 +1,16 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% comment %} Entrada de los tres Anexos. Solo el 17.1 trae `partes`: su dona y el desglose de cada unidad. {% endcomment %}
+{% block cielo %}<p class="sub">{{ encabezado }}</p><p class="cifra">{{ total.total|miles }}</p><p class="sub">plazas aprobadas</p>
+{% include 'movil/partials/pildora_unidades.html' %}{% endblock %}
+{% block papel %}{% url 'movil:anexo_cifra' as lista %}
+{% if partes %}<section><h3>Categoría ocupacional</h3>{% include 'movil/partials/dona_plazas.html' with todas=total.total destino=lista %}</section>{% endif %}
+{% if filas %}<section><h3>Por unidad</h3>
+{% for f in filas %}{% url ruta_unidad f.pk as destino %}{% if partes %}<details><summary class="fila"><span class="t"><b>{{ f.denominacion }}</b><span class="sub">{{ f.total|miles }} {{ f.total|pluralize:'plaza aprobada,plazas aprobadas' }}</span>{% if f.solo %}<span class="sub">{{ f.solo }}</span>{% endif %}</span>{% icono 'ir' 'g' %}</summary>
+{% for c in f.partes %}<a class="campo" href="{{ lista }}?raiz={{ f.pk }}&amp;cat={{ c.clave }}"><span>{{ c.nombre }}</span><b>{{ c.cantidad|miles }}</b></a>
+{% endfor %}<a class="campo ver" href="{{ destino }}"><span>Ver por departamento</span>{% icono 'ir' %}</a></details>
+{% else %}<a class="fila" href="{{ destino }}"><span class="t"><b>{{ f.denominacion }}</b><span class="sub">{{ f.total|miles }} {{ f.total|pluralize:'plaza aprobada,plazas aprobadas' }}</span>{% if f.solo %}<span class="sub">{{ f.solo }}</span>{% endif %}</span>{% icono 'ir' %}</a>
+{% endif %}{% endfor %}</section>
+{% else %}{% include 'movil/partials/vacio.html' with aviso='Sin unidades' texto='Con las unidades elegidas, este Anexo sale vacío.' %}{% endif %}
+{% if fuera %}<div class="panel sin"><a class="campo" href="{{ lista }}?fuera=1"><span>Fuera de la plantilla aprobada</span><b>{{ fuera|miles }}</b></a></div>{% endif %}
+{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_unidades.html' %}{% endblock %}

@@ -193,15 +193,10 @@ def detalle(request, cierre_id):
     cierre = get_object_or_404(
         filtros.historial_visible(request.user), pk=cierre_id)
 
-    por_departamento, fuera = {}, 0
-    for fila in cifras.con_det_y_adie(cierre.cargos.all()):
-        clave = fila.departamento_descripcion or 'Sin departamento'
-        por_departamento.setdefault(clave, []).append(fila)
-        fuera += not fila.en_plantilla
-
+    departamentos, fuera = cifras.por_departamento(cierre)
     return render(request, 'pages/cierres/partials/detalle_cierre.html', {
         'cierre': cierre,
-        'departamentos': sorted(por_departamento.items()),
+        'departamentos': departamentos,
         'total_contratos': cierre.contratos.count(),
         # Sus plazas no suman en las tarjetas: se marcan y se explica (22-12-2026).
         'cargos_fuera': fuera,

@@ -1,0 +1,13 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="titular">{{ unidad.descripcion }}</p>{% if unidad.solo %}<p class="sub">{{ unidad.solo }}</p>{% endif %}
+<p class="sub">{{ total.total|miles }} {{ total.total|pluralize:'plaza aprobada,plazas aprobadas' }}</p>{% endblock %}
+{% block papel %}{% url 'movil:anexo_cifra' as lista %}
+{% if partes_total %}<div class="panel sin">{% for c in partes_total %}<a class="campo" href="{{ lista }}?raiz={{ unidad.pk }}&amp;cat={{ c.clave }}"><span>{{ c.nombre }}</span><b>{{ c.cantidad|miles }}</b></a>{% endfor %}</div>{% endif %}
+{% for q in bloques %}<section><h3>{{ q.nombre|default:'Por departamento' }}</h3>
+{% for f in q.filas %}{% if f.total %}<details><summary class="fila"><span class="t"><b>{{ f.denominacion }}</b><span class="sub">{{ f.total|miles }} {{ f.total|pluralize:'plaza,plazas' }}</span></span>{% icono 'ir' 'g' %}</summary>
+{% for c in f.partes %}<a class="campo" href="{{ lista }}?raiz={{ unidad.pk }}&amp;depto={{ f.depto }}&amp;cat={{ c.clave }}"><span>{{ c.nombre }}</span><b>{{ c.cantidad|miles }}</b></a>
+{% endfor %}</details>{% else %}<div class="fila"><span class="t"><b>{{ f.denominacion }}</b><span class="sub">Sin plazas aprobadas</span></span></div>{% endif %}
+{% endfor %}{% if q.subtotal %}<div class="panel sin" style="margin-top:10px">{% if q.subtotal.total %}<a class="campo" href="{{ lista }}?raiz={{ unidad.pk }}&amp;sub={{ q.subtotal.sub }}"><span>Subtotal</span><b>{{ q.subtotal.total|miles }}</b></a>{% else %}<div class="campo"><span>Subtotal</span><b>0</b></div>{% endif %}</div>{% endif %}</section>
+{% empty %}{% include 'movil/partials/vacio.html' with aviso='Sin departamentos' texto='Esta unidad no tiene departamentos en el Anexo 17.1.' %}{% endfor %}
+{% if fuera %}<div class="panel sin"><a class="campo" href="{{ lista }}?raiz={{ unidad.pk }}&amp;fuera=1"><span>Fuera de la plantilla aprobada</span><b>{{ fuera|miles }}</b></a></div>{% endif %}
+{% endblock %}

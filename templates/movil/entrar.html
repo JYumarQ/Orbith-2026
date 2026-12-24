@@ -1,0 +1,16 @@
+{% extends 'movil/base.html' %}{% load static movil %}
+{% block pagina %}
+<form class="entrar" method="post">
+{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+<svg class="d" viewBox="0 0 372 250" role="img" aria-label="Orbith"><g fill="none" stroke="#4a45a0" stroke-width="1.5" stroke-dasharray="2 7" stroke-linecap="round"><ellipse cx="186" cy="128" rx="150" ry="64" transform="rotate(-16 186 128)"/><ellipse cx="186" cy="128" rx="190" ry="100" transform="rotate(-16 186 128)"/></g><image href="{% static 'img/movil/logo-blanco.png' %}" x="86" y="91" width="200" height="74"/><circle cx="325" cy="75" r="13" fill="#fbbf24"/><circle cx="48" cy="180" r="9" fill="#67e8f9"/><circle cx="112" cy="50" r="6" fill="#f0abfc"/><circle cx="262" cy="212" r="7" fill="#86efac"/></svg>
+<div class="caja">
+{% for mensaje in messages %}<p class="aviso" role="alert">{% icono 'aviso' %}<span>{{ mensaje }}</span></p>{% endfor %}
+{% for error in form.non_field_errors %}<p class="aviso" role="alert">{% icono 'aviso' %}<span>{{ error }}</span></p>{% endfor %}
+<label for="id_username">Usuario</label>{{ form.username }}
+<label for="id_password">Contraseña</label>
+<div class="clave-ver">{{ form.password }}<button type="button" class="ico" data-ver-clave="id_password" aria-pressed="false" aria-label="Ver la contraseña">{% icono 'ojo' %}</button></div>
+<button class="btn pri">Ingresar</button>
+</div>
+</form>
+{% endblock %}
+{% block capas %}{% endblock %}

@@ -12,11 +12,12 @@ from .tarifas import calcular_tarifas, parametros_de_tarifa, salario_de_combinac
 from .forms import CAltaForm
 from strorganizativa.jerarquia import ordenar_con_jerarquia
 from strorganizativa.models import Departamento, CargoPlantilla, UnidadOrganizativa
-from usuarios.alcance import tiene_alcance_acotado
+from usuarios.alcance import texto_de_portada, tiene_alcance_acotado
 from nomencladores.models import NSalario, NCausaAltaBaja, NRol, NProvincia, NTipoContrato, NCargo
 from django.urls import reverse_lazy, reverse
 from configuracion.models import Configuracion
 from django.template.loader import get_template
+from django.views.decorators.http import require_GET
 from django.db.models import Q, ProtectedError, Value
 from django.db.models.functions import Concat
 from django.db import transaction
@@ -41,11 +42,13 @@ from .forms import ExportarContratoWordForm
 from usuarios.mixins import RequiereEdicionMixin, requiere_edicion
 from auditoria.models import AccionAuditoria
 from auditoria import registro_automatico
-from core.busqueda import interpretar, normalizar, sin_acentos, solo_digitos_sin_ceros
+from core.busqueda import codigos_ajenos, interpretar, normalizar, sin_acentos, solo_digitos_sin_ceros
 from core.nombres_descarga import documento_de_trabajador, nombre_de_informe, nombre_de_persona
 from .filtros import (anotar_movimientos_del_periodo, aplicar_filtros, altas_que_causaron_baja,
                       anotar_recontratado, contratos_visibles, marcar_recontratados, personas_de)
 from .annos_servicio import annos_y_pago
+from .permisos import (MENSAJE_PERSONA_AJENA, exigir_editar_persona, exigir_ver_persona,
+                       puede_ver_persona)
 # Convierte el guardado en una solicitud cuando quien envía el formulario es un Moderador;
 # devuelve None para el Administrador, que sigue guardando directamente.
 from solicitudes.integracion import interceptar
@@ -381,6 +384,8 @@ PREFIJOS_CONTRATOS = ('E', 'N', 'CI', 'CA', 'U')
 def _aplicar_busqueda_contratos(qs, texto):
     """Texto libre (expediente, nombre o carnet) y prefijos, sin distinguir acentos."""
     busqueda = interpretar(texto)
+    if codigos_ajenos(busqueda, PREFIJOS_CONTRATOS):
+        return qs.none()
     qs = qs.alias(_nombre=sin_acentos(Concat(
         'aspirante__nombre', Value(' '), 'aspirante__papellido', Value(' '),
         'aspirante__sapellido')))
@@ -680,6 +685,10 @@ def _texto_fecha(fecha):
 
 
 def historico_trabajador(request, aspirante_id):
+    # Solo quien está o estuvo en sus unidades (23-12-2026): antes bastaba con cambiar
+    # el número de la dirección para abrir a cualquiera.
+    if not puede_ver_persona(request.user, aspirante_id):
+        return JsonResponse({'mensaje': MENSAJE_PERSONA_AJENA}, status=403)
 
     try:
         aspirante = Aspirante.objects.get(pk=aspirante_id)
@@ -1062,6 +1071,7 @@ class ExportarHistoricoPDFView(View):
         from xhtml2pdf import pisa
         
         aspirante = get_object_or_404(Aspirante, pk=aspirante_id)
+        exigir_ver_persona(request.user, aspirante.pk)
         config = Configuracion.objects.first()
         
         # Súper truco: Llamamos a tu propia función para reciclar los datos ordenados
@@ -1108,8 +1118,32 @@ class ExportarHistoricoPDFView(View):
         return response
 
 # --- 3. NUEVA VISTA PARA LA CÁPSULA DEL TIEMPO (SOLO LECTURA) ---
+def _persona_del_registro(registro):
+    """Número de la persona de un contrato, una baja o un movimiento (algunos
+    movimientos solo están enlazados por su contrato)."""
+    contrato = getattr(registro, 'contrato', None)
+    return registro.aspirante_id or (contrato.aspirante_id if contrato else None)
+
+
+@require_GET
+def ver_datos_persona(request, aspirante_id):
+    """Ventana «Ver datos» (23-12-2026): datos personales y del contrato en solo
+    lectura, para los tres roles. Lo que se enseña se describe en `datos_persona`."""
+    from .datos_persona import datos_de_persona
+
+    aspirante = get_object_or_404(
+        Aspirante.objects.select_related('municipio', 'provincia', 'especialidad'), pk=aspirante_id)
+    if not puede_ver_persona(request.user, aspirante.pk):
+        return render(request, 'pages/contrato/partials/ver_datos.html',
+                      {'titulo': 'Ver datos', 'mensaje': MENSAJE_PERSONA_AJENA}, status=403)
+    return render(request, 'pages/contrato/partials/ver_datos.html', {
+        'titulo': '%s %s %s' % (aspirante.nombre, aspirante.papellido, aspirante.sapellido),
+        **datos_de_persona(aspirante)})
+
+
 def movimiento_detalle_readonly(request, pk):
     movimiento = get_object_or_404(TMovimiento, pk=pk)
+    exigir_ver_persona(request.user, _persona_del_registro(movimiento))
     context = {
         'object': movimiento,
         'movimiento': movimiento,
@@ -1266,6 +1300,11 @@ class ContratoUpdateView(RequiereEdicionMixin, AdvertenciasDelRegistroMixin, Mod
     template_name = "pages/contrato/updt_contrato.html"
     template_name_pagina = "pages/contrato/updt_contrato_pagina.html"
     url_por_defecto = reverse_lazy('list_contrato')
+
+    def get_object(self, queryset=None):
+        contrato = super().get_object(queryset)
+        exigir_editar_persona(self.request.user, contrato.aspirante_id)
+        return contrato
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -1624,6 +1663,13 @@ class MovimientoUpdateView(RequiereEdicionMixin, ModalOPaginaCompletaMixin, Volv
     template_name_pagina = "pages/contrato/movimiento_nomina_pagina.html"
     url_por_defecto = reverse_lazy('list_movimientos')
 
+    def get_object(self, queryset=None):
+        contrato = super().get_object(queryset)
+        # Un contrato cedido (bandeja «Mov. Nómina») lo completa la unidad que lo recibe.
+        if not contrato.en_proceso_movimiento:
+            exigir_editar_persona(self.request.user, contrato.aspirante_id)
+        return contrato
+
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs['user'] = self.request.user
@@ -1971,6 +2017,8 @@ class ModeloMovimientoDocxView(View):
                     if not obj:
                         return HttpResponse("Error: No se encontró el registro.", status=404)
                     es_movimiento_real = True
+
+        exigir_ver_persona(request.user, _persona_del_registro(obj))
 
         # Contrato base (CAlta activo). Si es baja, esto será None porque ya se borró.
         contrato_base = obj.contrato if es_movimiento_real and hasattr(obj, 'contrato') else (obj if not es_movimiento_real else None)
@@ -2889,6 +2937,20 @@ def exportar_contratos_excel(request):
     ws.freeze_panes = 'B2'
     ws.auto_filter.ref = ws.dimensions
 
+    # De qué unidades es, en su propia hoja para no mover la tabla (24-12-2026).
+    elegidas = UnidadOrganizativa.objects.filter(
+        pk__in=[v for v in request.GET.getlist('unidad') if v.isdigit()],
+    ).order_by('orden_informe', 'descripcion').values_list('descripcion', flat=True)
+    informacion = wb.create_sheet('Información')
+    for rotulo, valor in (
+            ('Unidades', texto_de_portada(request.user, elegidas)),
+            ('Exportado por', getattr(request.user, 'nombre_completo', None) or request.user.username),
+            ('Generado', date.today().strftime('%d/%m/%Y'))):
+        informacion.append([rotulo, valor])
+        informacion.cell(row=informacion.max_row, column=1).font = Font(bold=True)
+    informacion.column_dimensions['A'].width = 18
+    informacion.column_dimensions['B'].width = 70
+
     hay_filtros = any(v for k, v in request.GET.items() if k not in ('sort', 'order'))
     nombre = nombre_de_informe('Sabana_Contratos', 'filtrado' if hay_filtros else '',
                                extension='xlsx')
@@ -2914,6 +2976,11 @@ class ExportarContratoWordView(FormView):
         'creacion': 'CONTRATO DE TRABAJO 2026.docx',
         'modificacion': 'MODIFICACIÓN AL CONTRATO DE TRABAJO.docx',
     }
+
+    def dispatch(self, request, *args, **kwargs):
+        contrato = get_object_or_404(CAlta, pk=self.kwargs['pk'])
+        exigir_ver_persona(request.user, contrato.aspirante_id)
+        return super().dispatch(request, *args, **kwargs)
 
     def _get_contrato_optimizado(self, pk):
         """ Consulta unificada para evitar N+1 en las relaciones del contrato """

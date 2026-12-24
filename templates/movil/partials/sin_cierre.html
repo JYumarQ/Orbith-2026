@@ -1,0 +1,2 @@
+{% load movil %}{% comment %} Aviso de las unidades que no cerraron ese mes: `faltan` (nombres) y `mes`. {% endcomment %}
+{% if faltan %}<div class="aviso">{% icono 'aviso' %}<details><summary><b>{{ faltan|length }} {{ faltan|length|pluralize:'unidad sin cierre,unidades sin cierre' }} de {{ mes }}.</b> No {{ faltan|length|pluralize:'está,están' }} en estas cifras. Toca para ver {{ faltan|length|pluralize:'cuál,cuáles' }}.</summary><p>{{ faltan|join:', ' }}</p></details></div>{% endif %}

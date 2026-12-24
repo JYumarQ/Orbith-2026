@@ -138,3 +138,17 @@ def etiqueta_dato(clave):
         return _ETIQUETAS_DATO[clave]
     texto = clave.replace('_', ' ').strip()
     return texto[:1].upper() + texto[1:]
+
+
+@register.simple_tag(takes_context=True)
+def rotulo_alcance(context):
+    """El texto de un filtro de unidad sin nada elegido (`usuarios.alcance`)."""
+    from usuarios.alcance import rotulo_de_alcance
+    return rotulo_de_alcance(context['request'].user)
+
+
+@register.simple_tag
+def aviso_de_codigos(texto, validos, donde):
+    """Por qué no sale nadie al buscar solo «COD:CTR» (`core.busqueda`)."""
+    from core import busqueda
+    return busqueda.aviso_de_codigos(texto, validos.split(','), donde)

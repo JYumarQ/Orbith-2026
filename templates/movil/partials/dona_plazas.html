@@ -1,0 +1,5 @@
+{% load movil %}{% comment %} Dona de plazas aprobadas por categoría: `partes`, `todas` (la suma) y `destino` (la lista de cada una). {% endcomment %}
+<div class="panel dona">
+<svg viewBox="0 0 120 120" role="img" aria-label="Plazas aprobadas por categoría ocupacional"><g fill="none" stroke-width="17"><circle cx="60" cy="60" r="46" stroke="#e6e3f8"/>{% for c in partes %}{% if c.cantidad %}<circle cx="60" cy="60" r="46" stroke="{{ c.color }}" stroke-dasharray="{{ c.tramo }}" stroke-dashoffset="{{ c.desde }}" transform="rotate(-90 60 60)"/>{% endif %}{% endfor %}</g><text x="60" y="68" text-anchor="middle" fill="#1e1b4b" style="font-size:24px;font-weight:700">{{ todas|miles }}</text></svg>
+<div class="leyenda">{% for c in partes %}<a href="{{ destino }}?cat={{ c.clave }}"><span><i class="p" style="background:{{ c.color }}"></i>{{ c.nombre }}</span><b>{{ c.cantidad|miles }}</b></a>{% endfor %}</div>
+</div>

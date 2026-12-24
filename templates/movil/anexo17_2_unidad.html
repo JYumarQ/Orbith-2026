@@ -1,0 +1,9 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="titular">{{ unidad.descripcion }}</p>{% if unidad.solo %}<p class="sub">{{ unidad.solo }}</p>{% endif %}
+<p class="sub">{{ plazas|miles }} {{ plazas|pluralize:'plaza,plazas' }}, {{ vacantes|miles }} {{ vacantes|pluralize:'vacante,vacantes' }}</p>{% endblock %}
+{% block papel %}
+{% if hojas %}<section>
+{% for h in hojas %}<a class="fila" href="{% url 'movil:anexo17_2_hoja' unidad.pk h.clave %}"><span class="t"><b>{{ h.nombre }}</b>{% if h.subunidad %}<span class="sub">{{ h.subunidad }}</span>{% endif %}<span class="sub">{% if h.departamento %}{{ h.filas|length }} {{ h.filas|pluralize:'plaza,plazas' }}{% else %}{{ h.filas|length }} {{ h.filas|pluralize:'persona,personas' }} sin plaza aprobada{% endif %}</span></span>{% if h.vacantes %}<span class="et t-nar">{{ h.vacantes }} vac.</span>{% endif %}{% icono 'ir' %}</a>
+{% endfor %}</section>
+{% else %}{% include 'movil/partials/vacio.html' with aviso='Sin plazas' texto='Esta unidad no tiene plazas registradas.' %}{% endif %}
+{% endblock %}

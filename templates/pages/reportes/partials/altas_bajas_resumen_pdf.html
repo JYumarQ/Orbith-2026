@@ -9,6 +9,10 @@
 
   Se recorre `desglose_par`, con las dos listas —clave y no clave— ya
   emparejadas fila a fila desde `altas_bajas.resumen()`.
+
+  El municipio y los totales van solo en la primera fila, y no en una celda unida de
+  arriba abajo como en pantalla: una celda así no se puede partir entre dos páginas y
+  con muchos cargos el PDF daba error 500 (24-12-2026).
 {% endcomment %}
 <table class="data-table" repeat="2">
     <tr>
@@ -28,14 +32,18 @@
     {% for par in resumen.desglose_par %}
         <tr>
             {% if forloop.first %}
-                <td rowspan="{{ resumen.desglose_par|length }}" class="bold">{{ municipio_resumen }}</td>
-                <td rowspan="{{ resumen.desglose_par|length }}" class="bold" style="font-size: 14pt;">{{ resumen.total }}</td>
-                <td rowspan="{{ resumen.desglose_par|length }}" class="bold" style="font-size: 14pt; color: #ea580c;">{{ resumen.total_claves }}</td>
+                <td class="bold">{{ municipio_resumen }}</td>
+                <td class="bold" style="font-size: 14pt;">{{ resumen.total }}</td>
+                <td class="bold" style="font-size: 14pt; color: #ea580c;">{{ resumen.total_claves }}</td>
+            {% else %}
+                <td></td><td></td><td></td>
             {% endif %}
             <td class="td-izq">{{ par.cargo_clave }}</td>
             <td class="bold">{{ par.cantidad_clave }}</td>
             {% if forloop.first %}
-                <td rowspan="{{ resumen.desglose_par|length }}" class="bold" style="font-size: 14pt; color: #1e3a8a;">{{ resumen.total_no_claves }}</td>
+                <td class="bold" style="font-size: 14pt; color: #1e3a8a;">{{ resumen.total_no_claves }}</td>
+            {% else %}
+                <td></td>
             {% endif %}
             <td class="td-izq">{{ par.cargo_no_clave }}</td>
             <td class="bold">{{ par.cantidad_no_clave }}</td>

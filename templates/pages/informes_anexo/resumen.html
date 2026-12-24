@@ -32,7 +32,7 @@
 
     <div class="res-panel p-3 mb-3 res-panel--desbordable">
         <label class="res-rotulo d-block mb-1"><i class="bx bx-sitemap me-1"></i>Unidades Organizativas</label>
-        {% include 'base/partials/selector_unidades.html' with id_caja='filtro_unidades_resumen' campo='ueb' unidades=unidades seleccionadas=ueb_actual marcador='Todas las unidades' clase_extra='chip-multiselect--ancho' %}
+        {% include 'base/partials/selector_unidades.html' with id_caja='filtro_unidades_resumen' campo='ueb' unidades=unidades seleccionadas=ueb_actual clase_extra='chip-multiselect--ancho' %}
     </div>
 
     {% if es_historico and unidades_sin_cierre %}

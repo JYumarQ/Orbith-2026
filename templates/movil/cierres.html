@@ -1,0 +1,10 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="titular">Meses cerrados</p><p class="sub">Cómo estaba la plantilla al cerrar cada mes.</p>
+{% include 'movil/partials/pildora_unidades.html' %}{% endblock %}
+{% block papel %}
+{% if meses %}<section>
+{% for m in meses %}<a class="fila" href="{% url 'movil:cierre_mes' m.periodo.clave %}"><span class="tono t-amb">{% icono 'cierres' %}</span><span class="t"><b>{{ m.periodo.etiqueta }}</b><span class="sub">{{ m.cubiertas|miles }} de {{ m.aprobadas|miles }} plazas cubiertas</span><span class="sub">{{ m.unidades }} {{ m.unidades|pluralize:'unidad cerrada,unidades cerradas' }}</span></span>{% icono 'ir' %}</a>
+{% endfor %}</section>
+{% else %}{% include 'movil/partials/vacio.html' with aviso='Todavía no hay meses cerrados' texto='Aparecerán aquí cuando se declare el primer cierre de tus unidades.' %}{% endif %}
+{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_unidades.html' %}{% endblock %}

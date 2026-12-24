@@ -1,0 +1,10 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="titular">{{ unidad.descripcion }}</p>{% if unidad.solo %}<p class="sub">{{ unidad.solo }}</p>{% endif %}
+<p class="sub">{{ total|miles }} {{ total|pluralize:'plaza aprobada,plazas aprobadas' }}</p>{% endblock %}
+{% block papel %}
+{% for s in secciones %}{% if s.departamentos %}<section>{% if s.unidad.pk != unidad.pk %}<h3>{{ s.unidad.descripcion }}</h3>{% endif %}
+{% for d in s.departamentos %}{% include 'movil/partials/departamento_anexo17.html' %}{% endfor %}</section>{% endif %}
+{% if s.departamentos_fuera %}<section><h3>Fuera de la plantilla aprobada{% if s.unidad.pk != unidad.pk %}, {{ s.unidad.descripcion }}{% endif %}</h3>
+{% for d in s.departamentos_fuera %}{% include 'movil/partials/departamento_anexo17.html' %}{% endfor %}</section>{% endif %}
+{% empty %}{% include 'movil/partials/vacio.html' with aviso='Sin plazas' texto='Esta unidad no tiene cargos en el Anexo 17.' %}{% endfor %}
+{% endblock %}

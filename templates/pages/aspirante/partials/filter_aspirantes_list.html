@@ -1,4 +1,4 @@
-{% for aspirante in aspirantes %}
+{% load presentacion %}{% for aspirante in aspirantes %}
 <tr id="row-{{ aspirante.pk }}"
     class="cursor-pointer fila-aspirante{% if es_baja_view and aspirante.ultima_baja_fecha_alta == None and aspirante.ultima_baja_cargo_id == None %} fila-baja-sin-datos{% endif %}"
     onclick="seleccionarAspirante(this)"
@@ -7,6 +7,7 @@
     title="Esta baja no tiene datos reales: se eliminó todo el histórico de nómina de este trabajador desde el Admin de Django. Solo certifica que el expediente existió."
     {% endif %}
     data-id="{{ aspirante.pk }}"
+    data-url-ver-datos="{% url 'ver_datos_persona' aspirante.pk %}"
     data-url-editar="{% url 'updt_aspir' aspirante.pk %}?next={% url 'list_aspir' %}"
     
     {# --- LÓGICA DE WIZARD PARA BAJAS --- #}
@@ -43,7 +44,8 @@
 {% empty %}
 <tr>
     <td colspan="5" class="text-center p-4">
-        <span class="text-muted">No se encontraron {% if es_baja_view %}bajas{% else %}aspirantes{% endif %}.</span>
+        {% if es_baja_view %}{% aviso_de_codigos request.GET.filter_aspirante "E,N,CI,CA,U" "en Bajas" as aviso %}{% else %}{% aviso_de_codigos request.GET.filter_aspirante "N,CI" "en Aspirantes" as aviso %}{% endif %}
+        <span class="text-muted">{% if aviso %}{{ aviso }}{% else %}No se encontraron {% if es_baja_view %}bajas{% else %}aspirantes{% endif %}.{% endif %}</span>
     </td>
 </tr>
 {% endfor %}

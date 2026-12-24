@@ -1,0 +1,12 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="titular">{{ periodo.etiqueta }}</p>
+<div class="dos"><div><p class="sub">Plazas cubiertas al cierre</p><p class="cifra">{{ cubiertas|miles }}</p><p class="sub">de {{ aprobadas|miles }} plazas aprobadas</p></div>{% anillo porciento '#a5b4fc' 104 '#37327f' %}</div>
+{% include 'movil/partials/pildora_unidades.html' %}{% endblock %}
+{% block papel %}
+{% include 'movil/partials/sin_cierre.html' with mes=periodo.etiqueta %}
+{% if cierres %}<section><h3>Por unidad</h3>
+{% for c in cierres %}<a class="fila" href="{% url 'movil:cierre' c.pk %}">{% anillo c.porciento '#4f46e5' 56 %}<span class="t"><b>{{ c.unidad_descripcion }}</b><span class="sub">{{ c.total_plazas_cubiertas|miles }} de {{ c.total_plazas_aprobadas|miles }} plazas</span><span class="sub">{{ c.estado_plazo }}</span></span>{% icono 'ir' %}</a>
+{% endfor %}</section>
+{% else %}{% include 'movil/partials/vacio.html' with aviso='Sin cierre ese mes' texto='Las unidades elegidas no cerraron ese mes.' %}{% endif %}
+{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_unidades.html' %}{% endblock %}

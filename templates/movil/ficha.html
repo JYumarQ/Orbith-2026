@@ -1,0 +1,25 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<div style="text-align:center;padding-bottom:4px">
+<svg viewBox="0 0 200 128" width="210" aria-hidden="true"><circle cx="100" cy="64" r="56" fill="none" stroke="#4a45a0" stroke-width="1.5" stroke-dasharray="2 7" stroke-linecap="round"/><circle cx="100" cy="64" r="42" fill="{% if es_baja %}#fda4af{% else %}#a5b4fc{% endif %}"/><text x="100" y="74" text-anchor="middle" fill="#1e1b4b" style="font-size:30px;font-weight:700">{{ nombre|iniciales }}</text><circle cx="147" cy="33" r="8" fill="#fbbf24"/><circle cx="54" cy="96" r="5" fill="#67e8f9"/></svg>
+<p style="font-size:23px;font-weight:700;line-height:1.2">{{ nombre }}</p>
+{% if cargo %}<p class="sub" style="margin:2px 0 6px;font-size:16px">{{ cargo }}</p>{% endif %}
+{% if es_baja %}<span class="et t-ros">{% if fecha_baja %}Baja{% if unidad and unidad != '—' %} en {{ unidad }}{% endif %} desde el {{ fecha_baja|date:'d/m/Y' }}{% else %}Baja sin fecha{% endif %}</span>{% elif contrato %}<span class="et t-ver">Activo</span>{% else %}<span class="et t-amb">Todavía no tiene contrato</span>{% endif %}
+</div>{% endblock %}
+{% block papel %}
+{% if contrato %}<section><h3>Trabajo</h3><div class="panel">
+<div class="dato"><span class="tono t-ind">{% icono 'edificio' %}</span><span><span class="sub">Unidad</span><b>{{ unidad }}</b></span></div>
+<div class="dato"><span class="tono t-cel">{% icono 'plantilla' %}</span><span><span class="sub">Departamento</span><b>{{ departamento }}</b></span></div>
+<div class="dato"><span class="tono t-ver">{% icono 'contrato' %}</span><span><span class="sub">Contrato</span><b>{{ tipo_contrato }}</b></span></div>
+<div class="dato"><span class="tono t-amb">{% icono 'reloj' %}</span><span>{% if es_baja %}<span class="sub">Fecha de alta</span><b>{{ fecha_alta|default:'Sin fecha' }}</b>{% else %}<span class="sub">Años de servicio</span><b>{{ annos_servicio }}</b><span class="sub">{% if fecha_alta %}Contrato desde el {{ fecha_alta }}{% else %}Contrato: Sin fecha{% endif %}</span>{% endif %}</span></div>
+</div></section>{% endif %}
+<section><h3>Identificación</h3><div class="panel par">{% if expediente %}<div><span class="sub">Expediente</span><b>{{ expediente }}</b></div>{% endif %}<div><span class="sub">Carné</span><b>{{ carne }}</b></div></div></section>
+{% if salario %}<section><h3>Salario</h3><div class="panel">
+{% for rotulo, importe in salario %}<div class="dato"><span class="tono t-nar">{% icono 'dinero' %}</span><span><span class="sub">{{ rotulo }}</span><b>{{ importe }}</b></span></div>
+{% endfor %}</div></section>{% endif %}
+{% include 'movil/partials/bloques.html' with titulo_grupo='Datos personales' bloques=personales dibujo='perfil' tono='t-fuc' %}
+{% if contrato %}{% include 'movil/partials/bloques.html' with titulo_grupo='Datos del contrato' bloques=contrato dibujo='contrato' tono='t-ver' %}{% endif %}
+{% if historico %}<section><h3>Histórico laboral</h3><div class="panel"><ul class="tiempo">
+{% for e in historico %}<li style="--c:{{ e.color }}"><details><summary><b>{{ e.evento }}</b><span class="sub">{{ e.periodo }}</span>{% icono 'ir' 'g' %}</summary>
+{% for rotulo, valor in e.datos %}<div class="campo"><span>{{ rotulo }}</span><b>{{ valor }}</b></div>{% empty %}<p class="sub">Sin más datos.</p>{% endfor %}</details></li>
+{% endfor %}</ul></div></section>{% endif %}
+{% endblock %}

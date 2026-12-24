@@ -20,6 +20,7 @@ from django.views.generic import TemplateView
 from datetime import datetime
 import json
 
+from . import cifras
 from .filtros import _filtrar_por_uo, resolver_filtros
 from informe_inteligente.motor import EdadExacta
 from notificaciones.filtros import filtrar_advertencias, filtrar_recordatorios
@@ -356,9 +357,10 @@ def datos_mes(request):
     try:
         anno, mes = int(request.GET.get('anno')), int(request.GET.get('mes'))
         inicio = date(anno, mes, 1)
-    except (TypeError, ValueError):
+        # Dentro del `try`: después de diciembre de 9999 no hay más fechas.
+        fin = date(anno + 1, 1, 1) if mes == 12 else date(anno, mes + 1, 1)
+    except (TypeError, ValueError, OverflowError):
         return None
-    fin = date(anno + 1, 1, 1) if mes == 12 else date(anno, mes + 1, 1)
     relaciones = ('aspirante', 'cargo__ncargo', 'cargo__departamento__unidad_organizativa')
 
     def filas(qs, campo_fecha, tipo):
@@ -590,9 +592,6 @@ class DashboardView(TemplateView):
         )
         activos = _filtrar(activos, 'cargo__departamento')
 
-        todos_altas = CAlta.objects.all().select_related('aspirante', 'tipo')
-        todos_altas = _filtrar(todos_altas, 'cargo__departamento')
-
         todas_bajas = CBaja.objects.all().select_related('causa_baja')
         todas_bajas = _filtrar(todas_bajas, 'cargo__departamento')
 
@@ -600,22 +599,9 @@ class DashboardView(TemplateView):
         context['contratos_count'] = activos.count()
         context['plazas'] = self.get_plazas(uo_ids)
 
-        # Nuevas Altas / Nuevas Bajas (ventana móvil de 30 días, distinta del
-        # histórico mensual de más abajo). Las altas se combinan con CBaja.fecha_alta
-        # porque CAlta se borra al causar baja (histórico inmutable): sin esto, quien
-        # fue contratado y ya se fue dentro de la ventana desaparecería del conteo.
-        hace_30 = hoy - timedelta(days=30)
-        # Se cuentan PERSONAS (decisión de RRHH del 13-10-2026): quien entró, se fue
-        # y volvió en la ventana es una persona dada de alta, no dos. Así la cifra
-        # coincide con la lista a la que lleva más su aviso.
-        personas_alta = set(_filtrar(CAlta.objects.filter(fecha_alta__range=(hace_30, hoy)),
-                                     'cargo__departamento').values_list('aspirante_id', flat=True))
-        personas_alta |= set(_filtrar(CBaja.objects.filter(fecha_alta__range=(hace_30, hoy)),
-                                      'cargo__departamento').values_list('aspirante_id', flat=True))
-        context['altas_30d'] = len(personas_alta)
-        context['bajas_30d'] = _filtrar(
-            CBaja.objects.filter(fecha_baja__range=(hace_30, hoy)), 'cargo__departamento'
-        ).values('aspirante_id').distinct().count()
+        # Nuevas Altas / Nuevas Bajas: ventana móvil de 30 días, distinta del histórico
+        # mensual de más abajo.
+        context['altas_30d'], context['bajas_30d'] = cifras.altas_y_bajas_30_dias(uo_ids, hoy)
 
         # 2. Diccionarios y contadores inicializados en 0 (Evita que el JS falle si no hay datos)
         cumpleaneros = []
@@ -904,44 +890,11 @@ class DashboardView(TemplateView):
         context['causas_baja_data'] = [item[1] for item in causas_baja_ordenada]
 
         # --- 4. GRÁFICO HISTÓRICO ---
-        # Un solo recorrido de `todos_altas` y `todas_bajas` (ya materializados en
-        # memoria por el bucle maestro / el conteo de causas de baja de arriba),
-        # agrupando por (año, mes) en un diccionario. Antes se recorrían las dos
-        # listas completas una vez POR CADA uno de los 6 meses (O(6·N)); el bucle
-        # de abajo ahora solo hace lookups O(1) en los diccionarios ya agrupados.
-        altas_por_mes = {}
-        for c in todos_altas:
-            if c.fecha_alta:
-                clave = (c.fecha_alta.year, c.fecha_alta.month)
-                altas_por_mes[clave] = altas_por_mes.get(clave, 0) + 1
-        for b in todas_bajas:
-            if b.fecha_alta:
-                clave = (b.fecha_alta.year, b.fecha_alta.month)
-                altas_por_mes[clave] = altas_por_mes.get(clave, 0) + 1
-
-        bajas_por_mes = {}
-        for b in todas_bajas:
-            if b.fecha_baja:
-                clave = (b.fecha_baja.year, b.fecha_baja.month)
-                bajas_por_mes[clave] = bajas_por_mes.get(clave, 0) + 1
-
-        datos_meses = []; datos_altas = []; datos_bajas = []; claves_meses = []
-        for i in range(5, -1, -1):
-            mes_target = hoy.month - i
-            anno_target = hoy.year
-            if mes_target <= 0: mes_target += 12; anno_target -= 1
-            datos_meses.append(meses[mes_target - 1])
-            claves_meses.append([anno_target, mes_target])
-
-            # Altas: CAlta.fecha_alta (activos actuales) + CBaja.fecha_alta (quienes ya
-            # se fueron). Necesario porque CAlta se borra al causar baja (histórico
-            # inmutable, ver contratos/models.py) — sin CBaja.fecha_alta se subestiman
-            # las altas de meses donde alguien fue contratado y ya no está activo hoy.
-            # No hay doble conteo: cada contrato vive en una sola de las dos tablas.
-            datos_altas.append(altas_por_mes.get((anno_target, mes_target), 0))
-
-            # Bajas busca en CBaja
-            datos_bajas.append(bajas_por_mes.get((anno_target, mes_target), 0))
+        evolucion = cifras.evolucion_seis_meses(uo_ids, hoy)
+        datos_meses = [m['etiqueta'] for m in evolucion]
+        claves_meses = [[m['anno'], m['mes']] for m in evolucion]
+        datos_altas = [m['altas'] for m in evolucion]
+        datos_bajas = [m['bajas'] for m in evolucion]
 
         context['graficos'] = {
             'meses': json.dumps(datos_meses),   # Etiquetas van con JSON
@@ -962,24 +915,4 @@ class DashboardView(TemplateView):
         return context
 
     def get_plazas(self, uo_ids=None):
-        # `en_plantilla=True`: las plazas fuera de la plantilla aprobada existen
-        # y tienen gente, pero no son plantilla y no deben inflar las tarjetas.
-        cargos = CargoPlantilla.objects.filter(activo=True, en_plantilla=True)
-        if uo_ids:
-            cargos = cargos.filter(departamento__unidad_organizativa_id__in=uo_ids)
-        t_cubiertas = sum(c.cant_cubierta or 0 for c in cargos)
-        t_aprobadas = sum(c.cant_aprobada or 0 for c in cargos)
-        t_vacantes = max(t_aprobadas - t_cubiertas, 0)
-        # "totales" es la plantilla APROBADA (el template la muestra como "Aprob"),
-        # no cubiertas+vacantes: con sobrecupo (cant_cubierta > cant_aprobada) esa
-        # suma se colaba silenciosamente igual a cubiertas, inflando el badge
-        # "Aprob" y forzando porc_cubiertas a un 100% falso que escondía el
-        # sobrecupo. Con totales=aprobadas, porc_cubiertas puede superar el 100%
-        # cuando hay sobrecupo, que es la cifra matemáticamente correcta.
-        totales = t_aprobadas
-
-        return {
-            'totales': totales, 'cubiertas': t_cubiertas, 'vacantes': t_vacantes,
-            'porc_cubiertas': round((t_cubiertas / totales) * 100, 2) if totales else 0,
-            'porc_vacantes': round((t_vacantes / totales) * 100, 2) if totales else 0
-        }
+        return cifras.plazas(uo_ids)

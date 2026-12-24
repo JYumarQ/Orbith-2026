@@ -8,6 +8,8 @@ from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
+from movil.sesion import es_sesion_de_telefono
+
 from . import mantenimiento
 from .models import CustomUser
 
@@ -172,10 +174,12 @@ class ControlAccesoMiddleware:
             request.headers.get('x-requested-with') == 'XMLHttpRequest'
             or bool(getattr(request, 'htmx', False))
         )
+        # Antes de `logout()`, que vacía la sesión y con ella la marca del teléfono.
+        entrada = 'movil:entrar' if es_sesion_de_telefono(request) else 'login'
         logout(request)
 
         if es_ajax:
             return JsonResponse({'sesion_invalidada': True, 'mensaje': mensaje}, status=401)
 
         messages.error(request, mensaje)
-        return redirect('login')
+        return redirect(entrada)

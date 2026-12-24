@@ -64,6 +64,7 @@ MESES_ABREVIADOS = {
 
 from strorganizativa.jerarquia import ordenar_con_jerarquia
 from strorganizativa.models import UnidadOrganizativa
+from usuarios.alcance import unidades_de_portada
 
 
 def _contexto_index(request):
@@ -446,7 +447,7 @@ def _contexto_de_exportacion(request, datos):
     for columna, peso in zip(columnas, pesos):
         columna["ancho"] = round(peso * 100, 2)
 
-    unidades = _unidades_del_informe(request, datos)
+    unidades = unidades_de_portada(request.user, _unidades_del_informe(request, datos))
 
     return {
         "titulo_informe": definicion["label"],

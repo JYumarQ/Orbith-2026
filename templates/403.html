@@ -1,0 +1,4 @@
+{% extends 'base/error.html' %}
+{% block titulo %}Sin permiso{% endblock %}
+{% block encabezado %}No puedes abrir esta página{% endblock %}
+{% block texto %}{{ exception|default:'Tu cuenta no tiene permiso para verla.' }}{% endblock %}

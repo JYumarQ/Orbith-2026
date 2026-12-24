@@ -1,0 +1,4 @@
+{% load movil %}{% comment %} Un departamento del Anexo 17 con sus cargos, plegado. {% endcomment %}
+<details><summary class="fila"><span class="t"><b>{{ d.descripcion }}</b><span class="sub">{{ d.plazas|miles }} {{ d.plazas|pluralize:'plaza,plazas' }}</span></span>{% icono 'ir' 'g' %}</summary>
+{% for c in d.cargos_filtrados %}<a class="campo" href="{% url 'movil:anexo_cifra' %}?cargo={{ c.pk }}"><span class="largo"><strong>{{ c.ncargo.descripcion }}</strong>{% if c.datos %}<span class="sub">{{ c.datos }}</span>{% endif %}</span><b>{{ c.cant_aprobada }}</b></a>
+{% endfor %}</details>

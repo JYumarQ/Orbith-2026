@@ -23,6 +23,11 @@ from strorganizativa.jerarquia import expandir, ordenar_con_jerarquia
 from strorganizativa.models import Departamento, UnidadOrganizativa
 from usuarios.alcance import tiene_alcance_acotado, ve_toda_la_empresa
 
+#: Lo que devuelve `resolver_filtros` para quien no puede ver ninguna unidad. Una lista
+#: vacía significa «sin filtrar» en todo el Dashboard, y le enseñaba la empresa entera
+#: (23-12-2026). Ninguna unidad tiene el número 0, así que con esto no sale nada.
+NINGUNA_UNIDAD = frozenset({0})
+
 
 def unidades_visibles(usuario):
     """Unidades Organizativas que el usuario puede ver/filtrar en el Dashboard."""
@@ -61,6 +66,8 @@ def resolver_filtros(request):
       seleccionada (no pidió ninguna, o solo pidió ids ajenos/inválidos), el
       alcance por defecto es TODAS sus UO asignadas — nunca el universo
       completo ni un conjunto vacío.
+    - Quien no ve toda la empresa y no tiene ninguna unidad recibe `NINGUNA_UNIDAD`:
+      no ve nada, y el Dashboard se lo explica (`filtro_sin_unidades`).
     - `uo_count`/`depto_count` reflejan el alcance EFECTIVO (con o sin
       selección explícita): sin selección, la cantidad total permitida para el
       usuario; con selección, la cantidad de UO elegidas y la de Departamentos
@@ -105,7 +112,11 @@ def resolver_filtros(request):
             v for v in uo_pedidos if v.isdigit() and int(v) in unidades_ids_visibles],
         'uo_count': len(uo_ids_efectivas),
         'depto_count': depto_count,
+        'filtro_sin_unidades': False,
     }
+    if not uo_ids and not ve_toda_la_empresa(usuario):
+        uo_ids = NINGUNA_UNIDAD
+        contexto['filtro_sin_unidades'] = True
     return uo_ids, contexto
 
 

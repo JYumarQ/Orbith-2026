@@ -622,7 +622,7 @@
                         <i class="bi bi-building me-1" style="color: var(--ii-indigo);"></i>Unidad Organizativa
                         {% include 'pages/informe_inteligente/partials/ayuda.html' with titulo="Unidad Organizativa" contenido="Acota el informe a una o varias unidades. Al elegir una Unidad Principal se incluyen también sus subunidades, porque una principal no tiene cargos propios: todo cuelga de sus hijas. También puedes elegir una subunidad concreta para verla sola. Sin nada elegido se informa de todo lo que tu rol te permite ver." %}
                     </label>
-                    {% include 'base/partials/selector_unidades.html' with id_caja='filtro_unidades_ii' campo='unidad_organizativa' id_select='selectUnidadesII' unidades=unidades_organizativas seleccionadas=unidades_seleccionadas marcador='Todas las unidades' clase_extra='chip-multiselect--sm' %}
+                    {% include 'base/partials/selector_unidades.html' with id_caja='filtro_unidades_ii' campo='unidad_organizativa' id_select='selectUnidadesII' unidades=unidades_organizativas seleccionadas=unidades_seleccionadas clase_extra='chip-multiselect--sm' %}
                 </div>
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold mb-1" style="color: var(--ii-muted);">

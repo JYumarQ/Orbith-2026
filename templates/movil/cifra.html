@@ -1,0 +1,10 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}{% if subtitulo %}<p class="sub">{{ subtitulo }}</p>{% endif %}<p class="titular">{{ encabezado }}</p>
+<p class="sub">{{ total|miles }} {% if tipo == 'cargos' %}{{ total|pluralize:'cargo,cargos' }}{% else %}{{ total|pluralize:'persona,personas' }}{% endif %}{% if periodo %}, {{ periodo }}{% endif %}</p>{% endblock %}
+{% block papel %}
+{% if total %}{% if nota %}<p class="sub">{{ nota }}</p>{% endif %}
+<section>{% for f in pagina %}{% if tipo == 'cargos' %}{% include 'movil/partials/fila_cargo.html' %}{% else %}{% include 'movil/partials/persona.html' with p=f %}{% endif %}{% endfor %}</section>
+{% include 'movil/partials/paginas.html' %}
+{% elif tipo == 'cargos' %}{% include 'movil/partials/vacio.html' with aviso='No hay cargos' texto='Con las unidades elegidas, esta cifra es cero.' %}
+{% else %}{% include 'movil/partials/vacio.html' with aviso='No hay nadie' texto=nota|default:'Con las unidades elegidas, esta lista está vacía.' %}{% endif %}
+{% endblock %}

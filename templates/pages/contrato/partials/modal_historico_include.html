@@ -238,6 +238,10 @@
 
         fetch(url)
             .then(response => {
+                // Persona de otra unidad (23-12-2026): el servidor dice por qué.
+                if (response.status === 403) {
+                    return response.json().then(datos => { throw new Error(datos.mensaje); });
+                }
                 if (!response.ok) throw new Error("Error en la red");
                 return response.json();
             })
@@ -395,7 +399,13 @@
             })
             .catch(error => {
                 console.error('Error:', error);
-                if(tbody) tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger">Error: ${error.message}</td></tr>`;
+                ['histNombre', 'histCI', 'histExp'].forEach(id => {
+                    if (document.getElementById(id)) document.getElementById(id).innerText = '---';
+                });
+                aspiranteActualId = null;
+                const btnEditar = document.getElementById('btnEditarHistorico');
+                if (btnEditar) btnEditar.classList.add('d-none');
+                if(tbody) tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${error.message}</td></tr>`;
             });
     }
 

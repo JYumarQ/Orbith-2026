@@ -1,0 +1,10 @@
+{% extends 'movil/base.html' %}{% load movil presentacion %}
+{% block cielo %}<div style="display:flex;gap:14px;align-items:center;padding-bottom:6px"><span class="cara grande">{{ mis_iniciales }}</span><div><p style="font-size:21px;font-weight:700">{{ yo }}</p><p class="sub">{{ request.user.rol_descripcion }}</p></div></div>{% endblock %}
+{% block papel %}
+<div class="panel sin">
+<div class="campo"><span>Usuario</span><b>{{ request.user.username }}</b></div>
+<div class="campo"><span>Unidades</span><b>{% if ve_todo %}{% rotulo_alcance %}{% else %}{% for u in mis_unidades %}{{ u.descripcion }}{% if not forloop.last %}, {% endif %}{% empty %}Tu cuenta no tiene unidades asignadas{% endfor %}{% endif %}</b></div>
+<div class="campo"><span>Versión de Orbith</span><b>{{ orbith_version }}</b></div>
+</div>
+<form method="post" action="{% url 'movil:salir' %}">{% csrf_token %}<button class="btn">{% icono 'salir' %}Salir</button></form>
+{% endblock %}

@@ -1,0 +1,27 @@
+{# Páginas de error (24-12-2026). Sin {% static %}, sin sesión y sin menú: la del 500 se pinta cuando algo ya ha fallado y no puede depender de nada. #}
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}{% endblock %} | Orbith</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f5f5f9;color:#566a7f;font-family:"Public Sans","Segoe UI",system-ui,sans-serif;line-height:1.5}
+main{box-sizing:border-box;width:100%;max-width:460px;margin:16px;padding:32px 28px;background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(67,89,113,.14);text-align:center}
+.marca{margin:0 0 20px;font-weight:700;color:#696cff}
+h1{margin:0 0 10px;font-size:1.4rem;color:#384551}
+p{margin:0 0 24px;overflow-wrap:break-word}
+a{display:inline-block;padding:10px 22px;border-radius:8px;background:#5f61e6;color:#fff;font-weight:600;text-decoration:none}
+a:hover{background:#4f51d3}
+a:focus-visible{outline:3px solid #b9baff;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<div class="marca">Orbith</div>
+<h1>{% block encabezado %}{% endblock %}</h1>
+<p>{% block texto %}{% endblock %}</p>
+<a href="/">Volver al Inicio</a>
+</main>
+</body>
+</html>

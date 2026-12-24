@@ -1,0 +1,11 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="sub" style="padding-bottom:6px">Da igual escribir con mayúsculas, minúsculas o tildes.</p>{% endblock %}
+{% block papel %}
+{% include 'movil/partials/buscador.html' %}
+{% if pagina is None %}{% include 'movil/partials/vacio.html' with aviso='¿A quién buscas?' texto='Escribe al menos dos letras o números: nombre, carné o expediente.' %}
+{% elif aviso_codigos %}{% include 'movil/partials/vacio.html' with aviso='No se ha buscado a nadie' texto=aviso_codigos %}
+{% elif pagina.paginator.count %}<section><h3>{{ pagina.paginator.count|miles }} {{ pagina.paginator.count|pluralize:'resultado,resultados' }}</h3>
+{% for p in pagina %}{% include 'movil/partials/persona.html' %}{% endfor %}</section>
+{% include 'movil/partials/paginas.html' %}
+{% else %}{% include 'movil/partials/vacio.html' with aviso='No hay nadie con ese dato' texto='Revisa cómo está escrito o busca por carné o expediente. Solo aparecen personas de tus unidades.' %}{% endif %}
+{% endblock %}

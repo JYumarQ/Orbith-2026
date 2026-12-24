@@ -22,7 +22,8 @@
                   y ordenadas jerárquicamente: cada padre seguido de sus hijas.
                   Lo prepara `informes.views._combo_unidades`.
     seleccionadas Ids ya marcados, en TEXTO, para poder compararlos con `in`.
-    marcador      Texto de la caja vacía. Por defecto «Todas las unidades».
+    marcador      Texto de la caja vacía. Por defecto, el alcance de la cuenta:
+                  «Toda la Empresa», «Todas mis unidades» o el nombre de la única.
     clase_extra   Clases sueltas para el contenedor. Hoy solo se usa
                   `chip-multiselect--sm`, la variante compacta para las
                   pantallas donde el control acompaña a `form-select-sm`.
@@ -40,7 +41,8 @@
                   dejar siempre una opción marcada y entonces no habría forma
                   de volver al estado «ninguna».
 {% endcomment %}
-<div class="chip-multiselect {{ clase_extra }}" id="{{ id_caja }}" data-marcador="{{ marcador|default:'Todas las unidades' }}"
+{% load presentacion %}{% if not marcador %}{% rotulo_alcance as marcador %}{% endif %}
+<div class="chip-multiselect {{ clase_extra }}" id="{{ id_caja }}" data-marcador="{{ marcador }}"
      {% if unica %}data-unica="1"{% endif %}>
     <select class="chip-multiselect-native" name="{{ campo|default:'ueb' }}"
             {% if id_select %}id="{{ id_select }}"{% endif %} multiple hidden>
@@ -56,7 +58,7 @@
        atiende Enter, Espacio y Escape. {% endcomment %}
     <div class="chip-multiselect-box" tabindex="0" role="button"
          aria-haspopup="listbox" aria-label="Elegir {{ titulo|default:'unidad' }}">
-        <div class="chip-multiselect-chips" data-vacio="{{ marcador|default:'Todas las unidades' }}"></div>
+        <div class="chip-multiselect-chips" data-vacio="{{ marcador }}"></div>
         <span class="chip-multiselect-badge">0</span>
         <i class="bx bx-chevron-down chip-multiselect-arrow"></i>
     </div>

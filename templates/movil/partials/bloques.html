@@ -1,0 +1,5 @@
+{% load movil %}{% comment %} Bloques de `contratos.datos_persona`, plegados. {% endcomment %}
+<section><h3>{{ titulo_grupo }}</h3>
+{% for titulo_bloque, filas in bloques %}<details><summary class="fila"><span class="tono {{ tono }}">{% icono dibujo %}</span><span class="t"><b>{{ titulo_bloque }}</b></span>{% icono 'ir' 'g' %}</summary>
+{% for rotulo, valor in filas %}<div class="campo"><span>{{ rotulo }}</span><b>{{ valor }}</b></div>{% endfor %}</details>
+{% endfor %}</section>

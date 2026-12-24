@@ -529,7 +529,7 @@ select.chip-multiselect-native { display: none !important; }
                           min-width: 0; }
 /* El texto de la caja vacía lo pone cada pantalla con `data-marcador`. */
 .chip-multiselect-chips:empty::before {
-    content: attr(data-vacio); color: var(--orb-tenue); font-size: 0.85rem;
+    content: attr(data-vacio); color: var(--orb-texto); font-size: 0.85rem;
 }
 .chip-multiselect-chip {
     display: inline-flex; align-items: center; gap: 0.3rem;

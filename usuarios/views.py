@@ -174,8 +174,8 @@ class CambiarPasswordView(LoginRequiredMixin, FormView):
         objetivo = self.get_user()
         es_propia_cuenta = objetivo.pk == request.user.pk
         if not es_propia_cuenta and not getattr(request.user, 'es_admin', False):
-            from django.http import HttpResponseForbidden
-            return HttpResponseForbidden("No tienes permiso para cambiar la contraseña de otro usuario.")
+            from .decorators import rechazar
+            return rechazar(request, "No tienes permiso para cambiar la contraseña de otro usuario.")
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):

@@ -1,0 +1,11 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}
+<div class="dos"><div><p class="sub">Plazas cubiertas</p><p class="cifra">{{ cubiertas|miles }}</p><p class="sub">de {{ aprobadas|miles }} plazas aprobadas</p></div>{% anillo porciento '#a5b4fc' 104 '#37327f' %}</div>
+{% include 'movil/partials/pildora_unidades.html' %}
+{% endblock %}
+{% block papel %}
+<section><h3>Unidades</h3><div class="rejilla">
+{% for u in unidades %}<a class="tarjeta c" href="{% url 'movil:unidad' u.pk %}">{% anillo u.porciento u.color 92 %}<b>{{ u.nombre }}</b><span class="sub">{{ u.cubiertas|miles }} de {{ u.aprobadas|miles }} plazas</span><span class="sub">{{ u.vacantes|miles }} {{ u.vacantes|pluralize:'vacante,vacantes' }}</span></a>
+{% endfor %}</div></section>
+{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_unidades.html' %}{% endblock %}

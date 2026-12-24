@@ -31,6 +31,7 @@ from nomencladores.models import (NTipoFamilia, NFamiliaCargo, NCargo,
                                   color_de_categoria, color_legible)
 from strorganizativa.jerarquia import ordenar_con_jerarquia
 from strorganizativa.models import UnidadOrganizativa
+from usuarios.alcance import rotulo_de_alcance, unidades_de_portada
 from usuarios.mixins import RequiereEdicionMixin, puede_editar
 from . import altas_bajas
 from . import misiones
@@ -125,7 +126,8 @@ def _cabecera_documento(request):
                     .filter(pk__in=ids)
                     .select_related('municipio')
                     .order_by('orden_informe', 'descripcion'))
-    nombres = [u.descripcion for u in unidades]
+    elegidas = [u.descripcion for u in unidades]
+    nombres = unidades_de_portada(request.user, elegidas)
 
     if len(nombres) <= UNIDADES_EN_CABECERA:
         resumen = ', '.join(nombres)
@@ -155,6 +157,8 @@ def _cabecera_documento(request):
         'cab_municipio': (unidades[0].municipio.nombre
                           if len(unidades) == 1 and unidades[0].municipio_id else ''),
         'cab_unidades': nombres,
+        # Solo las elegidas a mano: son las que lleva el nombre del archivo.
+        'cab_unidades_elegidas': elegidas,
         'cab_unidades_resumen': resumen or 'Todas las unidades',
         # `True` cuando hay mas unidades de las que caben arriba: la plantilla
         # imprime entonces la lista entera al principio del documento.
@@ -493,6 +497,12 @@ class InformeTrabajadoresUEBView(GuiaInformeRRHHMixin, TemplateView):
         raices = sorted(
             (u for u in fuente.unidades.values() if not u.padre_id),
             key=lambda u: u.orden)
+        # Solo las unidades de la cuenta: con un 0 en las ajenas parecía que allí no
+        # trabaja nadie. `None` es quien ve toda la empresa.
+        visibles = fuentes.unidades_visibles(self.request.user)
+        if visibles is not None:
+            grupos = self.unidades_de_cada_raiz(fuente)
+            raices = [u for u in raices if grupos[u.id] & set(visibles)]
 
         datos_uebs = []
         total_general = 0; total_mujeres = 0
@@ -571,7 +581,7 @@ class TrabajadoresUEBDetalleView(InformeTrabajadoresUEBView):
         unidad = request.GET.get('unidad') or 'TOTAL'
         if unidad == 'TOTAL':
             ids = set().union(*grupos.values()) if grupos else set()
-            nombre = 'Todas las unidades'
+            nombre = rotulo_de_alcance(request.user)
         else:
             ids = grupos.get(int(unidad) if unidad.isdigit() else None, set())
             nombre = fuente.nombre_unidad(int(unidad)) if ids else ''
@@ -601,7 +611,8 @@ class ExportarResumenUEBWordView(InformeTrabajadoresUEBView):
             'total_general': total_general,
             'total_mujeres': total_mujeres,
             'mes': mes,
-            'anno': anno
+            'anno': anno,
+            'unidades': ', '.join(_cabecera_documento(request)['cab_unidades']) or 'Toda la Empresa',
         }
         doc.render(context)
         _aviso_sin_cierre_word(doc, context)
@@ -1070,7 +1081,7 @@ def _nombre_de_fichero(context, extension, informe='Puestos_Clave'):
     """
     partes = [informe]
 
-    unidades = context.get('cab_unidades') or []
+    unidades = context.get('cab_unidades_elegidas') or []
     if len(unidades) == 1:
         partes.append(unidades[0])
     elif unidades:
@@ -2120,6 +2131,8 @@ class ExportarResumenUEBExcelView(InformeTrabajadoresUEBView):
 
     def get(self, request, *args, **kwargs):
         context = self.get_context_data(**kwargs)
+        # Sin ningún trabajador no hay unidad mayor.
+        mayor = context['unidad_mayor'] or {'total': 0, 'nombre': '—'}
 
         cifras = [
             ('Total de trabajadores', context['total_general'], 'Trabajadores activos'),
@@ -2127,8 +2140,7 @@ class ExportarResumenUEBExcelView(InformeTrabajadoresUEBView):
              '%s %% del total' % context['porciento_mujeres']),
             ('Unidades con personal', context['unidades_con_personal'],
              'de %d unidades' % len(context['datos_uebs'])),
-            ('Mayor plantilla', context['unidad_mayor']['total'],
-             context['unidad_mayor']['nombre']),
+            ('Mayor plantilla', mayor['total'], mayor['nombre']),
         ]
 
         libro = excel.LibroDeInforme(context, 'Trabajadores por UEB')

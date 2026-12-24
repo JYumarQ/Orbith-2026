@@ -21,7 +21,8 @@ from .models import Aspirante
 from .carnet import carne_comprobado, leer_carnet, texto_edad_rara, texto_siglo_no_cuadra
 from .forms import AspiranteForm
 from usuarios.decorators import write_required
-from core.busqueda import interpretar, normalizar, sin_acentos, solo_digitos_sin_ceros
+from core.busqueda import codigos_ajenos, interpretar, normalizar, sin_acentos, solo_digitos_sin_ceros
+from core.errores import numero_de
 from core.mixins import (AdvertenciasDelRegistroMixin, ModalOPaginaCompletaMixin,
                          MotivoDeCambioMixin, VolverAlOrigenMixin)
 # Convierte la eliminación en una solicitud cuando la pide un Moderador; devuelve None
@@ -113,6 +114,8 @@ def _aplicar_busqueda(qs, texto, con_baja=False):
     from contratos.models import CBaja
 
     busqueda = interpretar(texto)
+    if codigos_ajenos(busqueda, PREFIJOS_BAJAS if con_baja else PREFIJOS_ASPIRANTES):
+        return qs.none()
     qs = qs.alias(_nombre=sin_acentos(
         Concat('nombre', Value(' '), 'papellido', Value(' '), 'sapellido')))
 
@@ -154,10 +157,10 @@ def _filtrar_datos_personales(request, qs):
     """Filtros del panel comunes a Aspirantes y Bajas (ubicación, datos personales
     y formación). Antes solo los aplicaba Aspirantes: en Bajas el panel existía pero
     no filtraba nada."""
-    provincia_id = request.GET.get('provincia')
-    municipio_id = request.GET.get('municipio')
+    provincia_id = numero_de(request.GET, 'provincia')
+    municipio_id = numero_de(request.GET, 'municipio')
     nivel_educ = request.GET.get('nivel_educ')
-    especialidad_id = request.GET.get('especialidad')
+    especialidad_id = numero_de(request.GET, 'especialidad')
 
     sexo = request.GET.get('sexo')
     raza = request.GET.get('raza')
@@ -513,6 +516,12 @@ class AspiranteUpdateView(MotivoDeCambioMixin, AdvertenciasDelRegistroMixin, Mod
     template_name = "pages/aspirante/updt_aspir.html"
     template_name_pagina = "pages/aspirante/updt_aspir_pagina.html"
     url_por_defecto = reverse_lazy('list_aspir')
+
+    def get_object(self, queryset=None):
+        from contratos.permisos import exigir_editar_persona
+        aspirante = super().get_object(queryset)
+        exigir_editar_persona(self.request.user, aspirante.pk)
+        return aspirante
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()

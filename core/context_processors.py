@@ -15,6 +15,12 @@ def orbith(request):
     ejecuta en cada petición (incluidas las de solo lectura) y no debe escribir
     en base de datos. La fila se crea cuando el usuario guarda una preferencia.
     """
+    if getattr(request, 'es_movil', False):
+        # El teléfono no tiene barra lateral ni campana: sin contadores que calcular.
+        return {'orbith_version': ORBITH_VERSION,
+                'colores_categoria': COLORES_CAT_OCUPACIONAL,
+                'colores_sexo': COLORES_SEXO}
+
     contexto = {
         # `puede_editar`: Administrador y Moderador sí, Observador no. Es la MISMA
         # función que usan `RequiereEdicionMixin`/`requiere_edicion` en el backend

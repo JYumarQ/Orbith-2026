@@ -3,7 +3,7 @@
 {% block title %}Solicitudes{% endblock %}
 
 {% block content %}
-{% load static %}
+{% load static %}{% load presentacion %}
 {% load estaticos %}
 
 <style>
@@ -181,7 +181,7 @@
                             <div class="mb-2">
                                 <label class="small text-muted" for="filter_unidad">Unidad Organizativa</label>
                                 <select id="filter_unidad" name="unidad" class="form-select form-select-sm" onchange="triggerSearch()">
-                                    <option value="">Todas</option>
+                                    <option value="">{% rotulo_alcance %}</option>
                                     {% for pk, nombre in opciones_filtro.unidades %}
                                         <option value="{{ pk }}" {% if pk in unidades_actuales %}selected{% endif %}>{{ nombre }}</option>
                                     {% endfor %}

@@ -1,7 +1,17 @@
 from functools import wraps
 from django.contrib.auth.decorators import user_passes_test, login_required
+from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseForbidden
 from django.contrib.auth.views import redirect_to_login
+
+
+def rechazar(request, motivo):
+    """403 con su motivo: la página `templates/403.html` a quien abre una dirección, y solo
+    el texto a lo que se pide por detrás (HTMX o AJAX), que lo enseña donde le toca."""
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.headers.get('HX-Request'):
+        return HttpResponseForbidden(motivo)
+    raise PermissionDenied(motivo)
+
 
 def admin_required(view):
     @wraps(view)
@@ -9,7 +19,7 @@ def admin_required(view):
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
         if not getattr(request.user, 'es_admin', False):
-            return HttpResponseForbidden("Acceso solo para Administradores.")
+            return rechazar(request, "Acceso solo para Administradores.")
         return view(request, *args, **kwargs)
     return _wrapped
 
@@ -30,7 +40,7 @@ def write_required(view):
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
         if not _es_gestor(request.user):
-            return HttpResponseForbidden("Solo lectura. No tienes permisos para modificar.")
+            return rechazar(request, "Solo lectura. No tienes permisos para modificar.")
         return view(request, *args, **kwargs)
     return _wrapped
 
@@ -52,8 +62,8 @@ def gestion_required(view):
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
         if not _es_gestor(request.user):
-            return HttpResponseForbidden(
-                "Esta sección no está disponible para su rol.")
+            return rechazar(
+                request, "Esta sección no está disponible para su rol.")
         return view(request, *args, **kwargs)
     return _wrapped
 
@@ -63,7 +73,7 @@ def observador_required(view):
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
         if not getattr(request.user, 'es_observador', False):
-            return HttpResponseForbidden("Acceso solo para Observadores.")
+            return rechazar(request, "Acceso solo para Observadores.")
         return view(request, *args, **kwargs)
     return _wrapped
 

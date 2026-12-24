@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maqueta de Orbith en el teléfono</title>
+<style>
+:root{--noche:#1e1b4b;--noche2:#2f2b6e;--lila:#a5b4fc;--indigo:#4f46e5;--fondo:#f5f4ff;--papel:#fff;--tinta:#1e1b4b;--gris:#5b5f86;--linea:#e6e3f8;--verde:#047857;--naranja:#c2410c;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:16px/1.4 "Segoe UI",Roboto,system-ui,sans-serif;color:var(--tinta);background:#dcdaf0}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;text-align:left;cursor:pointer}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:3px solid #818cf8;outline-offset:2px}
+.mesa{display:flex;gap:48px;justify-content:center;align-items:center;min-height:100%;padding:24px}
+.nota{width:290px}
+.nota h1{font-size:24px;line-height:1.2;margin-bottom:8px}
+.nota p{color:var(--gris);margin-bottom:16px}
+.nota label{display:block;font-weight:600;margin:14px 0 4px}
+.nota select{width:100%;min-height:44px;border:1px solid #b9b5dd;border-radius:10px;background:#fff;padding:0 10px}
+.tel{width:390px;height:min(830px,calc(100vh - 48px));border:9px solid #0f0d2b;border-radius:42px;overflow:hidden;background:var(--fondo);position:relative;display:flex;flex-direction:column;flex:none}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Cabecera y hoja */
+.barra{background:var(--noche);color:#fff;display:flex;align-items:center;gap:4px;min-height:56px;padding:0 8px;flex:none}
+.barra h2{font-size:18px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barra img{height:30px;filter:brightness(0) invert(1);margin:0 auto}
+.ico{width:44px;height:44px;display:grid;place-items:center;border-radius:14px;flex:none}
+.yo span{width:34px;height:34px;border-radius:50%;background:var(--lila);color:var(--noche);font-weight:700;font-size:14px;display:grid;place-items:center}
+.cuerpo{scrollbar-width:none;flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:linear-gradient(var(--noche) 0 220px,var(--fondo) 220px)}
+.cielo{background:var(--noche);color:#fff;padding:4px 16px 46px;position:relative;overflow:hidden}
+.papel{background:var(--fondo);border-radius:28px 28px 0 0;margin-top:-28px;padding:20px 16px 32px;position:relative;min-height:60%}
+.llega .papel{animation:sube .22s ease-out}
+.papel>*+*{margin-top:22px}
+.papel h3{font-size:18px;font-weight:700;margin-bottom:12px}
+.sub{font-size:14px;color:var(--gris);display:block}
+.cielo .sub{color:#c7d2fe}
+.cielo .cifra{font-size:42px;font-weight:700;line-height:1.05;letter-spacing:-.02em}
+.dos{display:flex;align-items:center;justify-content:space-between;gap:12px}
+
+/* Órbita del Inicio */
+.orbita{display:block;width:100%;max-width:340px;margin:-6px auto 0}
+.orbita .giro{transform-origin:170px 118px}
+.llega .orbita .giro{animation:giro 1s cubic-bezier(.2,.8,.2,1)}
+.orbita .arco{transition:stroke-dasharray .5s cubic-bezier(.2,.8,.2,1),stroke .3s}
+.planeta{cursor:pointer;outline:none}
+.planeta .luz{opacity:0;transition:opacity .2s}
+.planeta.on .luz,.planeta:focus-visible .luz{opacity:1}
+.guia{display:flex;justify-content:center;min-height:44px;align-items:center;text-align:center}
+.guia button{min-height:44px;padding:0 16px;border-radius:22px;background:var(--noche2);display:flex;align-items:center;gap:6px;font-weight:600}
+.guia button .i{width:18px;height:18px}
+
+/* Fichas de filtro */
+.pildoras{display:flex;gap:8px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.pildoras button{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 10px 0 14px;border-radius:22px;background:var(--noche2);font-size:14px;white-space:nowrap;max-width:100%}
+.pildoras .i{width:18px;height:18px;color:var(--lila)}
+
+.busca{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #d3cff2;border-radius:26px;padding:0 4px 0 16px;color:var(--gris)}
+.busca input{flex:1;min-width:0;border:0;outline:0;height:50px;background:none;color:var(--tinta)}
+.busca:focus-within{border-color:var(--indigo);outline:2px solid #c7d2fe}
+.busca button{width:44px;height:44px;flex:none;border-radius:50%;background:var(--indigo);color:#fff;display:grid;place-items:center}
+.busca .i{width:20px;height:20px}
+.accesos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.accesos button{text-align:center;font-size:14px;font-weight:600}
+.accesos button:active .tono,.tarjeta:active,.fila:active{transform:scale(.97)}
+.tono{width:44px;height:44px;border-radius:16px;display:grid;place-items:center;flex:none;transition:transform .12s}
+.accesos .tono{width:60px;height:60px;border-radius:22px;margin:0 auto 6px}
+.accesos .i{width:28px;height:28px}
+.t-ind{background:#e0e7ff;color:#4338ca}.t-cia{background:#cffafe;color:#0e7490}.t-fuc{background:#fae8ff;color:#a21caf}.t-amb{background:#fef3c7;color:#b45309}.t-ver{background:#d1fae5;color:#047857}.t-cel{background:#e0f2fe;color:#0369a1}.t-nar{background:#ffedd5;color:#c2410c}.t-ros{background:#ffe4e6;color:#be123c}
+
+.panel{background:var(--papel);border-radius:22px;padding:16px;border:1px solid var(--linea)}
+.panel.sin{padding:0;overflow:hidden}
+.cuatro{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cuatro button{display:flex;gap:10px;align-items:center;background:var(--papel);border:1px solid var(--linea);border-radius:20px;padding:12px;font-size:14px;color:var(--gris)}
+.cuatro b{display:block;font-size:22px;color:var(--tinta);line-height:1.15}
+
+/* Pista: la ocupación como un planeta que avanza por su órbita */
+.pista{display:block;height:6px;border-radius:3px;background:#e3e0f7;margin:12px 8px 4px 0}
+.pista i{display:block;height:6px;border-radius:3px;background:currentColor;position:relative}
+.pista i::after{content:"";position:absolute;right:-8px;top:-5px;width:16px;height:16px;border-radius:50%;background:currentColor;border:3px solid #fff}
+.pistas{display:grid;gap:16px}
+.pistas button,.pistas>div{width:100%;min-height:44px}
+.pistas .dos{font-size:15px;align-items:baseline}
+.pistas b{font-weight:600}
+.pistas .dos span{color:var(--gris);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+.meses{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.meses button{text-align:center;font-size:14px;color:var(--gris);display:flex;flex-direction:column;align-items:center}
+.meses .a,.meses .b{height:74px;display:flex;flex-direction:column;align-items:center;font-weight:600;color:var(--tinta)}
+.meses .a{justify-content:flex-end}
+.meses i{width:22px;display:block}
+.meses .a i{background:#10b981;border-radius:11px 11px 3px 3px}
+.meses .b i{background:#fb923c;border-radius:3px 3px 11px 11px}
+.meses em{font-style:normal;padding:4px 0}
+.clave{display:flex;gap:18px;font-size:14px;color:var(--gris);margin-top:8px}
+.p{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.dona{display:flex;align-items:center;gap:16px}
+.dona svg{width:128px;flex:none}
+.dona ul{list-style:none;margin:0;padding:0;flex:1;min-width:0;font-size:15px}
+.dona li{display:flex;justify-content:space-between;padding:5px 0}
+.dona li b{font-variant-numeric:tabular-nums}
+
+/* Tarjetas */
+.rejilla{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tarjeta{background:var(--papel);border:1px solid var(--linea);border-radius:24px;padding:14px;display:flex;flex-direction:column;gap:8px;transition:transform .12s;min-width:0}
+.tarjeta b{font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.tarjeta.c{align-items:center;text-align:center}
+.tarjeta .sub{margin-top:auto}
+.tarjeta.ancha{grid-column:1/-1;flex-direction:row;align-items:center}
+.fila{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;min-height:66px;background:var(--papel);border:1px solid var(--linea);border-radius:20px;transition:transform .12s}
+.fila+.fila,.fila+details,details+details,details+.fila,.fila+.panel{margin-top:10px}
+.fila .t{flex:1;min-width:0}
+.fila b{font-weight:600;display:block;line-height:1.25}
+.fila>.i{width:20px;height:20px;color:#8d89b8}
+.cara{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}
+.et{display:inline-flex;align-items:center;font-size:14px;font-weight:600;padding:2px 10px;border-radius:12px;white-space:nowrap}
+.puntos{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.puntos i{width:13px;height:13px;border-radius:50%;border:2px solid #a9a3e0}
+.puntos i.s{background:var(--indigo);border-color:var(--indigo)}
+
+details{background:var(--papel);border:1px solid var(--linea);border-radius:20px;overflow:hidden}
+summary{list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+details .fila{border:0;margin:0}
+details .g{transition:transform .15s}
+details[open] .g{transform:rotate(90deg)}
+.campo{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;min-height:46px;padding:8px 16px;font-size:15px}
+.campo+.campo{border-top:1px solid var(--linea)}
+details .campo{border-top:1px solid var(--linea)}
+.campo span{color:var(--gris)}
+.campo b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+button.campo b{background:#eef2ff;color:#4338ca;border-radius:12px;padding:3px 12px}
+.dato{display:flex;align-items:center;gap:12px;padding:8px 0}
+.dato .tono{width:40px;height:40px;border-radius:14px}
+.dato .tono .i{width:21px;height:21px}
+.dato b{display:block;font-weight:600;line-height:1.3}
+.tiempo{list-style:none;margin:0;padding:0}
+.tiempo li{position:relative;padding:0 0 20px 32px}
+.tiempo li::before{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 2px var(--c)}
+.tiempo li::after{content:"";position:absolute;left:11px;top:26px;bottom:2px;border-left:2px dashed #cdc8f0}
+.tiempo li:last-child{padding-bottom:0}
+.tiempo li:last-child::after{display:none}
+.tiempo b{font-weight:600}
+
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 16px;border-radius:25px;font-weight:600;border:1px solid #c4bff0;background:#fff;width:100%;color:#4338ca}
+.btn.pri{background:var(--indigo);border-color:var(--indigo);color:#fff}
+.btn.claro{background:#fff;border-color:#fff;color:#4338ca}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.trio button{text-align:center;font-size:14px;font-weight:600;display:grid;justify-items:center;gap:4px}
+
+/* Asistente */
+.pasos{display:flex;align-items:center;margin:8px 6px 4px}
+.pasos i{width:14px;height:14px;border-radius:50%;border:2px solid #6d67b8;flex:none}
+.pasos i.h{background:var(--lila);border-color:var(--lila)}
+.pasos i.y{width:24px;height:24px;background:#fbbf24;border:5px solid #6b5521}
+.pasos u{flex:1;border-top:2px dashed #6d67b8;text-decoration:none}
+.pasos u.h{border-top:2px solid var(--lila)}
+.op{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 14px;background:#fff;border:2px solid var(--linea);border-radius:20px}
+.op+.op{margin-top:10px}
+.op.on{border-color:var(--indigo);background:#eef2ff}
+.op b{flex:1;font-weight:600}
+.fichas{display:flex;flex-wrap:wrap;gap:8px}
+.fichas button{min-height:44px;padding:0 16px;border-radius:22px;background:#fff;border:1.5px solid #cfcaf0;font-size:15px;display:flex;align-items:center;gap:6px}
+.fichas button.on{background:var(--indigo);border-color:var(--indigo);color:#fff;font-weight:600}
+.fichas .i{width:18px;height:18px}
+.pie{background:#fff;border-top:1px solid var(--linea);padding:10px 16px 14px;display:grid;grid-template-columns:auto 1fr;gap:10px;flex:none}
+.pie .btn:first-child{min-width:104px}
+
+/* Capas */
+.velo{position:absolute;inset:0;background:rgba(15,13,43,.6);z-index:5}
+.menu{position:absolute;inset:0 48px 0 0;background:var(--noche);color:#fff;z-index:6;display:flex;flex-direction:column;overflow-y:auto;border-radius:0 32px 32px 0;padding:20px 12px 12px;animation:entra .2s ease-out}
+.menu header{display:flex;gap:12px;align-items:center;padding:0 8px 16px}
+.menu header b{display:block;font-size:18px;line-height:1.2}
+.menu header .cara{background:var(--lila);color:var(--noche)}
+.menu .m{display:flex;align-items:center;gap:12px;min-height:54px;padding:4px 8px;width:100%;border-radius:18px;flex:none;font-weight:600}
+.menu .m .tono{width:40px;height:40px;border-radius:14px}
+.menu .m .i{width:22px;height:22px}
+.menu .h{min-height:44px;padding-left:60px;width:100%;border-radius:16px;color:#d6dbff;flex:none}
+.menu .on{background:var(--noche2);color:#fff}
+.menu .fin{margin-top:auto;padding-top:8px}
+.menu .sub{color:#c7d2fe}
+@keyframes entra{from{transform:translateX(-40px);opacity:.3}}
+@keyframes sube{from{transform:translateY(26px);opacity:.3}}
+@keyframes giro{from{transform:rotate(-80deg);opacity:0}}
+.hoja{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:12px 16px 24px;z-index:6;max-height:86%;overflow:auto;animation:sube .2s ease-out}
+.hoja::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:#d3cff2;margin:0 auto 14px}
+.hoja h3{font-size:20px;margin-bottom:6px}
+.hoja p{color:var(--gris)}
+.hoja label.l{display:block;font-weight:600;margin:14px 0 4px}
+.hoja select,.hoja input[type=text]{width:100%;height:50px;border:1px solid #c4bff0;border-radius:16px;background:#fff;padding:0 14px}
+.hoja .par,.hoja .trio,.hoja>.btn{margin-top:18px}
+.hoja .busca input[type=text]{border:0;background:none;padding:0;height:48px}
+.check{display:flex;align-items:center;gap:12px;min-height:52px}
+.check input{width:22px;height:22px;accent-color:var(--indigo);margin-left:auto}
+.hoja.larga{display:flex;flex-direction:column;height:86%;padding-bottom:14px}
+.hoja .lista{flex:1;overflow-y:auto;margin:10px -16px 0;padding:0 16px;border-top:1px solid var(--linea)}
+.marca{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 0;border-bottom:1px solid var(--linea)}
+.marca.hija{padding-left:28px}
+.marca span{flex:1;min-width:0;line-height:1.25}
+.marca .sub{font-size:14px}
+.marca u{width:26px;height:26px;border-radius:9px;border:2px solid #a9a3e0;display:grid;place-items:center;flex:none;color:#fff;text-decoration:none}
+.marca u .i{width:18px;height:18px;opacity:0}
+.marca.on u{background:var(--indigo);border-color:var(--indigo)}
+.marca.on u .i,.marca.dentro u .i{opacity:1}
+.marca.dentro u{background:#c7d2fe;border-color:#c7d2fe;color:#4338ca}
+.marca.redondo u{border-radius:50%}
+.marca[hidden]{display:none}
+.elegidas{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-top:10px;min-height:44px;align-items:center;color:var(--gris)}
+.elegidas button{display:flex;align-items:center;gap:4px;min-height:44px;padding:0 10px 0 14px;border-radius:22px;background:#e0e7ff;color:#3730a3;font-size:14px;font-weight:600;white-space:nowrap}
+.elegidas .i{width:16px;height:16px}
+.vermas{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:44px;margin-top:10px;border-top:1px solid var(--linea);color:#4338ca;font-weight:600}
+.vermas .i{width:18px;height:18px}
+.falta{color:#b91c1c!important;font-size:15px;margin-top:6px}
+.aviso{display:flex;gap:10px;align-items:flex-start;background:#fff7ed;color:#7c2d12;border-radius:18px;padding:12px 14px;font-size:15px;margin-top:12px}
+.toast{position:absolute;left:16px;right:16px;bottom:20px;background:#0f0d2b;color:#fff;border-radius:20px;padding:14px 18px;z-index:7;font-size:15px;animation:sube .2s ease-out}
+
+.entrar{flex:1;background:var(--noche);display:flex;flex-direction:column;overflow:auto;color:#fff}
+.entrar svg.d{width:100%;flex:none;display:block}
+.entrar .caja{background:#fff;color:var(--tinta);border-radius:32px 32px 0 0;padding:26px 22px 28px;flex:1}
+.entrar label{display:block;font-weight:600;margin:12px 0 4px}
+.entrar input{width:100%;height:52px;border:1px solid #c4bff0;border-radius:18px;padding:0 16px}
+.entrar .btn{margin-top:22px}
+.vacio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px 12px}
+.vacio svg{width:190px}
+.vacio h2{font-size:22px;line-height:1.25}
+.vacio p{color:var(--gris);max-width:290px}
+.sola{flex:1;background:var(--noche);color:#fff}
+.sola p{color:#c7d2fe}
+.sola .btn{max-width:260px;margin-top:12px}
+@media(max-width:760px){
+ .mesa{display:block;padding:0;height:100%}
+ .tel{width:100%;height:calc(100% - 52px);border:0;border-radius:0}
+ .nota{width:auto;height:52px;display:flex;gap:8px;padding:4px 8px}
+ .nota h1,.nota p,.nota label{display:none}
+ .nota select{flex:1;min-width:0;font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="mesa">
+ <aside class="nota">
+  <h1>Maqueta de Orbith en el teléfono</h1>
+  <p>Segunda versión, estilo Órbita. Todos los nombres y cifras son inventados.</p>
+  <label for="rol">Rol de la cuenta</label>
+  <select id="rol" aria-label="Rol"><option>Administrador</option><option>Observador</option><option>Moderador</option></select>
+  <label for="ver">Situación</label>
+  <select id="ver" aria-label="Situación"><option value="inicio">Sesión iniciada</option><option value="entrar">Al abrir la app</option><option value="sinred">Sin conexión</option></select>
+ </aside>
+ <main class="tel" id="tel"></main>
+</div>
+<script>
+const LOGO='data:image/png;base64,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';
+const P={menu:'M4 7h16M4 12h10M4 17h16',atras:'M15 5l-7 7 7 7',ir:'M9 5l7 7-7 7',abajo:'M6 9l6 6 6-6',buscar:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',inicio:'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z',plantilla:'M9.5 3h5v5h-5zM3 16h5v5H3zM16 16h5v5h-5zM12 8v4M5.5 16v-4h13v4',informes:'M6 3h8l5 5v13H6zM14 3v5h5M9 13h6M9 17h6',int:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16v5M16.5 18.5h5',cierres:'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4',perfil:'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1-6 15-6 16 0',salir:'M14 4H5v16h9M10 12h11M17 8l4 4-4 4',bajar:'M12 4v11M7 11l5 5 5-5M4 20h16',mas:'M12 5v14M5 12h14',menos:'M5 12h14',si:'M5 13l4 4L19 7',no:'M6 6l12 12M18 6L6 18',gente:'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 20c.6-5 12.400-5 13 0M16 5.500a3.500 3.500 0 0 1 0 6.500M18.500 15.200c1.700.8 2.800 2.300 3 4.800',mujer:'M12 3a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 13v8M9 18h6',entra:'M9 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM2.500 20c.6-5 12.400-5 13 0M19 7v6M16 10h6',sale:'M9 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM2.500 20c.6-5 12.400-5 13 0M16 10h6',edificio:'M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3',maletin:'M4 8h16v11H4zM9 8V5h6v3M4 13h16',carne:'M3 6h18v13H3zM8 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM13 11h5M13 15h5',contrato:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3',reloj:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',dinero:'M3 6h18v12H3zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',ojo:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',llave:'M8 8a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zM12 12.500h9M18 12.500v4',mundo:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',cambio:'M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7',resumen:'M12 3v9h9M12 3a9 9 0 1 0 9 9',tabla:'M4 5h16v14H4zM4 10h16M10 10v9',filtro:'M4 5h16l-6 8v6l-4-2v-4z',favorito:'M12 4l2.500 5.200 5.500.800-4 4 1 5.600-5-2.700-5 2.700 1-5.600-4-4 5.500-.800z',compartir:'M6 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8.600 10.600l6.800-3.200M8.600 13.400l6.800 3.200',aviso:'M12 4l9 16H3zM12 10v4M12 17v.1',mapa:'M12 21c5-6 7-9 7-12a7 7 0 0 0-14 0c0 3 2 6 7 12zM12 6.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z'};
+const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+const f=n=>String(n).replace(/\B(?=(\d{3})+$)/g,' ');
+const limpio=t=>String(t||'').replace(/[<>&"'\\]/g,'');
+const norma=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const $=document.getElementById('tel'),D$=id=>document.getElementById(id);
+
+/* Datos inventados */
+const PC=['#fbbf24','#67e8f9','#f0abfc','#86efac','#fda4af','#93c5fd','#fdba74','#c4b5fd','#5eead4','#fde68a'];
+const PF=['#b45309','#0891b2','#c026d3','#059669','#e11d48','#2563eb','#ea580c','#7c3aed','#0d9488','#a16207'];
+const U=[['UEB Norte',100,70,7],['UEB Sur',80,59,5],['UEB Costa',110,69,9],['UEB Valle',64,59,4],['UEB Sierra',48,26,2],['Dirección de Ejemplo con un Nombre Muy Largo',82,71,6],['UEB Talleres',40,31,3],['UEB Llano',36,25,3],['UEB Bosque',24,18,2],['UEB Lago',16,12,1]];
+/* Unidades principales y sus subunidades, como en Orbith */
+const Z=[['Zona Este',[0,1,2,6]],['Zona Oeste',[3,4,7,8,9]]];
+const g=(n,c,u,d,e,x)=>({n,c,u,d,e,...x});
+const G=[
+ g('María Pérez Ejemplo','Especialista en RRHH','UEB Sur','Recursos Humanos','0101',{s:'Femenino',ed:41,mu:'Municipio A',k:'Técnicos',ct:'Indeterminado',al:'03/02/2015',an:'11.88',sa:'4 500.00'}),
+ g('José Gómez Ejemplo','Liniero','UEB Norte','Redes','0102',{s:'Masculino',ed:35,mu:'Municipio B',k:'Obreros',ct:'Indeterminado',al:'12/09/2018',an:'8.28',sa:'3 900.00'}),
+ g('Ana Ruiz Ejemplo','Técnica en operación','UEB Norte','Redes','0103',{s:'Femenino',ed:29,mu:'Municipio A',k:'Técnicos',ct:'Determinado',al:'01/06/2024',an:'2.56',sa:'3 700.00'}),
+ g('Luis Mora Ejemplo','Chofer','UEB Costa','Transporte','0104',{s:'Masculino',ed:62,mu:'Municipio C',k:'Obreros',ct:'Indeterminado',al:'20/01/1994',an:'32.92',sa:'3 600.00'}),
+ g('Elena Núñez Ejemplo','Directora','UEB Valle','Dirección','0105',{s:'Femenino',ed:50,mu:'Municipio B',k:'Cuadros',ct:'Indeterminado',al:'15/03/2003',an:'23.78',sa:'6 800.00'}),
+ g('Raúl Ibáñez Ejemplo','Agente de seguridad','UEB Sierra','Servicios','0106',{s:'Masculino',ed:47,mu:'Municipio C',k:'Servicios',ct:'Indeterminado',al:'08/11/2011',an:'15.12',sa:'3 200.00'}),
+ g('Marta Pérez Muestra','Contadora','UEB Sur','Economía','0088',{s:'Femenino',ed:55,mu:'Municipio A',k:'Administrativos',ct:'Indeterminado',al:'03/02/2015',an:'11.61',sa:'4 100.00',b:'14/09/2026'})];
+const act=G.filter(x=>!x.b);
+const DP=[['Redes',42,30],['Transporte',18,12],['Economía',14,13],['Comercial',28,19],['Dirección',18,10]];
+const CG=[['Liniero',12,9],['Técnico en operación',8,7],['Jefe de brigada',4,4],['Ayudante',18,10]];
+/* nombre, color, aprobadas, cubiertas, hombres, determinado, adiestramiento */
+const CAT=[['Obreros','#0ea5e9',212,150,131,24,4],['Técnicos','#14b8a6',246,186,92,10,9],['Administrativos','#6366f1',38,27,7,2,1],['Servicios','#a855f7',72,49,27,6,0],['Cuadros','#0369a1',32,28,17,0,0]];
+const MES=[['jul',8,5],['ago',6,9],['sep',12,7],['oct',9,6],['nov',5,8],['dic',11,7]];
+const INF=[['Consolidado F. Trabajo','tabla','t-ind'],['Trabajadores x UEB','gente','t-cel'],['Resumen Puestos Clave','llave','t-amb'],['Misiones Internacionales','mundo','t-ver'],['Registro Diario por Trabajadores','reloj','t-cia'],['Contratos Determinados (Motivos)','contrato','t-fuc'],['Altas y Bajas del Mes','cambio','t-nar']];
+const FUE=[['Contratos / Trabajadores Activos','gente','t-ind'],['Bajas','sale','t-ros'],['Estructura y Plantilla Aprobada','plantilla','t-ver'],['Aspirantes (Bolsa de Empleo)','carne','t-amb'],['Movimientos de Nómina','cambio','t-cel']];
+/* columna -> cómo se saca de la persona */
+const COL={'Nombre y Apellidos':x=>x.n,'Carné de Identidad':x=>'0000000'+x.e,'Sexo':x=>x.s,'Edad':x=>x.ed,'Municipio':x=>x.mu,'Cargo':x=>x.c,'Categoría Ocupacional':x=>x.k,'Unidad Organizativa':x=>x.u,'Departamento':x=>x.d,'No. Expediente':x=>x.e,'Tipo de Contrato':x=>x.ct,'Fecha de Alta':x=>x.al,'Años de Servicio':x=>x.an,'Salario':x=>x.sa};
+const GRU=[['Datos del Trabajador','perfil','t-fuc',['Nombre y Apellidos','Carné de Identidad','Sexo','Edad','Municipio']],['Datos del Cargo','maletin','t-ind',['Cargo','Categoría Ocupacional','Unidad Organizativa','Departamento']],['Datos del Contrato','contrato','t-ver',['No. Expediente','Tipo de Contrato','Fecha de Alta','Años de Servicio']],['Datos Salariales','dinero','t-nar',['Salario']]];
+const USADAS=['Nombre y Apellidos','Cargo','Unidad Organizativa','Edad','Tipo de Contrato'];
+const FIL=['Sexo','Municipio','Categoría Ocupacional','Unidad Organizativa','Tipo de Contrato'];
+/* Lo que ve la cuenta, y lo elegido en el filtro (una principal trae a sus subunidades) */
+const alcance=()=>rol==='Moderador'?[0,1]:U.map((_,i)=>i);
+const expande=l=>[...new Set(l.flatMap(n=>{const z=Z.find(z=>z[0]===n);return z?z[1]:[U.findIndex(u=>u[0]===n)]}))].filter(i=>alcance().includes(i));
+const vistas=()=>filtro.u.length?expande(filtro.u):alcance();
+const mayores=()=>[...vistas()].sort((a,b)=>U[b][1]-U[a][1]).slice(0,8);
+const suma=i=>vistas().reduce((s,k)=>s+U[k][i],0),tA=()=>suma(1),tC=()=>suma(2);
+const parte=n=>Math.max(1,Math.round(n*tC()/440));
+const cats=()=>{const l=CAT.map(c=>c.map((v,i)=>i<2?v:i===2?Math.round(v*tA()/600):Math.round(v*tC()/440)));l[1][2]+=tA()-l.reduce((s,c)=>s+c[2],0);l[1][3]+=tC()-l.reduce((s,c)=>s+c[3],0);return l};
+const gen=()=>act.filter(x=>vistas().includes(U.findIndex(u=>u[0]===x.u)));
+const rotulo=()=>!filtro.u.length?'Todas las unidades':filtro.u.length===1?filtro.u[0]:filtro.u.length+' unidades';
+const nuevo=()=>({paso:1,src:0,cols:USADAS.slice(0,3),fil:[],des:['Unidad Organizativa'],tar:['Total de trabajadores','Edad promedio'],q:'',nombre:''});
+
+let rol='Administrador',pila=[['inicio']],filtro={u:[],m:'Información actual'},sel=null,W=nuevo(),FAV=['Personal por municipio','Cuadros con maestría'];
+
+/* Piezas */
+const tono=(i,t)=>`<span class="tono ${t}">${ic(i)}</span>`;
+const sec=(t,h)=>`<section>${t?`<h3>${t}</h3>`:''}${h}</section>`;
+const anillo=(p,color,tam=84,fondo='#e6e3f8',txt)=>{const c=2*Math.PI*36;return`<svg viewBox="0 0 88 88" width="${tam}" height="${tam}" role="img" aria-label="${p} % de ocupación" style="flex:none"><g fill="none" stroke-width="9"><circle cx="44" cy="44" r="36" stroke="${fondo}"/><circle cx="44" cy="44" r="36" stroke="${color}" stroke-linecap="round" stroke-dasharray="${c*p/100} ${c}" transform="rotate(-90 44 44)"/></g><text x="44" y="51" text-anchor="middle" fill="currentColor" style="font-size:20px;font-weight:700">${txt||p+' %'}</text></svg>`};
+const pct=(a,c)=>Math.round(c/a*100);
+const pista=(p,color)=>`<span class="pista" style="color:${color}"><i style="width:${p}%"></i></span>`;
+const inic=n=>n.split(' ').slice(0,2).map(x=>x[0]).join('');
+const TC=['t-ind','t-cia','t-fuc','t-amb','t-ver','t-nar','t-ros'];
+const cara=x=>`<span class="cara ${TC[G.indexOf(x)%7]}" aria-hidden="true">${inic(x.n)}</span>`;
+const persona=x=>`<button class="fila" onclick="ir('ficha',${G.indexOf(x)})">${cara(x)}<span class="t"><b>${x.n}</b><span class="sub">${x.c}, ${x.u}</span>${x.b?`<span class="et t-ros" style="margin-top:4px">Baja desde el ${x.b}</span>`:''}</span>${ic('ir')}</button>`;
+const gente=l=>l.map(persona).join('');
+const pildoras=()=>`<div class="pildoras"><button onclick="hojaUnidades()">${rotulo().length>24?rotulo().slice(0,22)+'…':rotulo()}${ic('abajo')}</button><button onclick="hojaMes()">${filtro.m}${ic('abajo')}</button></div>`;
+const campo=(a,b)=>`<div class="campo"><span>${a}</span><b>${b}</b></div>`;
+const campoP=(a,b)=>`<button class="campo" onclick="ir('lista','${a}')"><span>${a}</span><b>${b}</b></button>`;
+const abre=(izq,t,s,h,op)=>`<details ${op?'open':''}><summary class="fila">${izq}<span class="t"><b>${t}</b><span class="sub">${s}</span></span>${ic('ir','g')}</summary>${h}</details>`;
+const botonBajar=(q,fs,p=1)=>`<button class="btn" onclick="bajar('${q}','${fs}',${p})">${ic('bajar')}Descargar</button>`;
+const buscador=v=>`<form class="busca" role="search" onsubmit="event.preventDefault();buscar(this.q.value)">${ic('buscar')}<input name="q" type="text" enterkeyhint="search" autocomplete="off" aria-label="Buscar trabajador" placeholder="Nombre, carné o expediente" value="${limpio(v)}"><button aria-label="Buscar">${ic('ir')}</button></form>`;
+const vacio=(t,s,b='')=>`<div class="vacio"><svg viewBox="0 0 200 150" aria-hidden="true"><g fill="none" stroke="#a5b4fc"><ellipse cx="100" cy="78" rx="88" ry="30" stroke-dasharray="3 7" stroke-width="2" transform="rotate(-14 100 78)"/></g><circle cx="100" cy="76" r="34" fill="#6366f1"/><circle cx="88" cy="66" r="6" fill="#818cf8"/><circle cx="112" cy="88" r="9" fill="#818cf8"/><circle cx="183" cy="50" r="9" fill="#fbbf24"/><circle cx="24" cy="110" r="6" fill="#67e8f9"/><circle cx="40" cy="26" r="2.500" fill="#a5b4fc"/><circle cx="150" cy="18" r="2" fill="#a5b4fc"/></svg><h2>${t}</h2><p>${s}</p>${b}</div>`;
+const porUnidad=()=>vistas().map(i=>[U[i],i]).map(([u,i])=>abre(anillo(pct(u[1],u[2]),PF[i],56),u[0],`${u[2]} de ${u[1]} plazas`,campoP('Vacantes',u[1]-u[2])+campoP('Determinado',u[3])+campoP('Trabajadores',u[2]+u[3]))).join('');
+const total=(t)=>`<div class="dos"><div><p class="sub">${t}</p><p class="cifra">${f(tC())}</p><p class="sub">de ${f(tA())} plazas aprobadas</p></div><span style="color:#fff">${anillo(pct(tA(),tC()),'#a5b4fc',104,'#37327f')}</span></div>`;
+const mesesG=()=>`<div class="panel"><div class="meses">${MES.map(m=>[m[0],parte(m[1]),parte(m[2])]).map(m=>`<button aria-label="${m[0]}: ${m[1]} altas y ${m[2]} bajas" onclick="ir('lista','Altas y bajas de ${m[0]}')"><span class="a">${m[1]}<i style="height:${m[1]*4}px"></i></span><em>${m[0]}</em><span class="b"><i style="height:${m[2]*4}px"></i>${m[2]}</span></button>`).join('')}</div><div class="clave"><span><i class="p" style="background:#10b981"></i>Altas</span><span><i class="p" style="background:#fb923c"></i>Bajas</span></div></div>`;
+const dona=()=>{const c=2*Math.PI*46;let a=0;return`<div class="panel dona"><svg viewBox="0 0 120 120" role="img" aria-label="Plazas cubiertas por categoría"><g fill="none" stroke-width="17">${cats().map(k=>{const l=k[3]/tC()*c,s=`<circle cx="60" cy="60" r="46" stroke="${k[1]}" stroke-dasharray="${Math.max(l-3,1)} ${c}" stroke-dashoffset="${-a}" transform="rotate(-90 60 60)"/>`;a+=l;return s}).join('')}</g><text x="60" y="66" text-anchor="middle" fill="#1e1b4b" style="font-size:24px;font-weight:700">${tC()}</text></svg><ul>${cats().map(k=>`<li><span><i class="p" style="background:${k[1]}"></i>${k[0]}</span><b>${k[3]}</b></li>`).join('')}</ul></div>`};
+
+function orbita(){
+ const c=2*Math.PI*72;
+ return`<svg class="orbita" viewBox="0 0 340 236" role="group" aria-label="Ocupación de la plantilla"><circle cx="170" cy="118" r="104" fill="none" stroke="#4a45a0" stroke-width="1.500" stroke-dasharray="2 7" stroke-linecap="round"/><circle cx="170" cy="118" r="72" fill="none" stroke="#37327f" stroke-width="15"/><circle id="arco" class="arco" cx="170" cy="118" r="72" fill="none" stroke="#a5b4fc" stroke-width="15" stroke-linecap="round" stroke-dasharray="0 ${c}" transform="rotate(-90 170 118)"/><text id="oP" x="170" y="117" text-anchor="middle" fill="#fff" style="font-size:38px;font-weight:700;letter-spacing:-1px"></text><text id="oS" x="170" y="139" text-anchor="middle" fill="#fff" style="font-size:15px;font-weight:600"></text><text x="170" y="156" text-anchor="middle" fill="#c7d2fe" style="font-size:13px">plazas</text><g fill="#6d67b8"><circle cx="24" cy="40" r="1.800"/><circle cx="318" cy="70" r="1.500"/><circle cx="40" cy="190" r="1.500"/><circle cx="306" cy="206" r="2"/></g><g class="giro">${mayores().map((i,n,l)=>{const u=U[i],a=(-125+n*360/l.length)*Math.PI/180,x=(170+104*Math.cos(a)).toFixed(1),y=(118+104*Math.sin(a)).toFixed(1),r=6+u[1]/20;return`<g class="planeta" data-i="${i}" tabindex="0" role="button" aria-label="${u[0]}: ${pct(u[1],u[2])} % de ocupación" onclick="planeta(${i})" onkeydown="if(event.key==='Enter')planeta(${i})"><circle cx="${x}" cy="${y}" r="22" fill="transparent"/><circle class="luz" cx="${x}" cy="${y}" r="${r+5}" fill="none" stroke="#fff" stroke-width="2"/><circle cx="${x}" cy="${y}" r="${r}" fill="${PC[i]}"/></g>`}).join('')}</g></svg><div class="guia" id="oG"></div>`;
+}
+function planeta(i){sel=sel===i?null:i;ponOrbita()}
+function ponOrbita(){
+ if(!D$('arco'))return;
+ const u=sel===null?null:U[sel],a=u?u[1]:tA(),k=u?u[2]:tC(),c=2*Math.PI*72;
+ D$('arco').setAttribute('stroke-dasharray',`${c*k/a} ${c}`);D$('arco').setAttribute('stroke',u?PC[sel]:'#a5b4fc');
+ D$('oP').textContent=pct(a,k)+' %';D$('oS').textContent=`${f(k)} de ${f(a)}`;
+ $.querySelectorAll('.planeta').forEach(p=>p.classList.toggle('on',+p.dataset.i===sel));
+ D$('oG').innerHTML=u?`<button onclick="ir('dptos',${sel})">${u[0]}${ic('ir')}</button>`:vistas().length>8?`<button onclick="raiz('plantilla')">Las 8 mayores. Ver todas${ic('ir')}</button>`:'<p class="sub">Cada planeta es una unidad. Toca uno.</p>';
+}
+
+/* Pantallas: {t: título, c: cabecera oscura, h: contenido, pie} */
+const V={
+ inicio:()=>({c:orbita()+pildoras(),h:buscador('')
+  +`<div class="accesos">${[['plantilla','plantilla','t-ind','Plantilla'],['informes','informes','t-cia','Informes'],['int','int','t-fuc','Inteligente'],rol==='Observador'?['resumen','resumen','t-ver','Resumen']:['cierres','cierres','t-amb','Cierres']].map(x=>`<button onclick="raiz('${x[0]}')">${tono(x[1],x[2])}${x[3]}</button>`).join('')}</div>`
+  +`<div class="cuatro">${[['Trabajadores',tC()+suma(3),'gente','t-ind'],['Mujeres',parte(171),'mujer','t-fuc'],['Altas, 30 días',parte(11),'entra','t-ver'],['Bajas, 30 días',parte(7),'sale','t-nar']].map(x=>`<button onclick="ir('lista','${x[0]}')">${tono(x[2],x[3])}<span><b>${x[1]}</b>${x[0]}</span></button>`).join('')}</div>`
+  +sec('Plazas por unidad',`<div class="panel pistas">${mayores().map(i=>[U[i],i]).map(([u,i])=>`<button onclick="ir('dptos',${i})"><span class="dos"><b>${u[0]}</b><span>${u[2]} de ${u[1]}</span></span>${pista(pct(u[1],u[2]),PF[i])}</button>`).join('')}${vistas().length>8?`<button class="vermas" style="margin:0" onclick="raiz('plantilla')">Ver todas (${vistas().length})${ic('ir')}</button>`:''}</div>`)
+  +sec('Altas y bajas por mes',mesesG())+sec('Categoría ocupacional',dona())}),
+ buscar:q=>{const t=norma(q),mias=G.filter(x=>alcance().includes(U.findIndex(u=>u[0]===x.u))),r=t?mias.filter(x=>norma(x.n+' '+x.e+' 0000000'+x.e).includes(t)):mias;
+  return{t:'Buscar',c:'<p class="sub" style="padding-bottom:6px">Da igual escribir con mayúsculas, minúsculas o tildes.</p>',h:buscador(q)+(r.length?sec(`${r.length} ${r.length===1?'resultado':'resultados'}`,gente(r)):vacio('No hay nadie con ese dato',`Revisa «${limpio(q)}» o busca por carné o expediente. Solo aparecen personas de tus unidades.`))}},
+ ficha:i=>{const x=G[i];return{t:'Ficha',c:`<div style="text-align:center;padding-bottom:4px"><svg viewBox="0 0 200 128" width="210" aria-hidden="true"><circle cx="100" cy="64" r="56" fill="none" stroke="#4a45a0" stroke-width="1.500" stroke-dasharray="2 7" stroke-linecap="round"/><circle cx="100" cy="64" r="42" fill="${x.b?'#fda4af':'#a5b4fc'}"/><text x="100" y="74" text-anchor="middle" fill="#1e1b4b" style="font-size:30px;font-weight:700">${inic(x.n)}</text><circle cx="147" cy="33" r="8" fill="#fbbf24"/><circle cx="54" cy="96" r="5" fill="#67e8f9"/></svg><p style="font-size:23px;font-weight:700;line-height:1.2">${x.n}</p><p class="sub" style="margin:2px 0 10px;font-size:16px">${x.c}</p><span class="et ${x.b?'t-ros':'t-ver'}">${x.b?'Baja desde el '+x.b:'Activo'}</span></div>`,
+  h:sec('Trabajo',`<div class="panel">${[['Unidad',x.u,'edificio','t-ind'],['Departamento',x.d,'plantilla','t-cel'],['Contrato',x.ct,'contrato','t-ver'],['Años de servicio',x.an+', desde el '+x.al,'reloj','t-amb']].map(d=>`<div class="dato">${tono(d[2],d[3])}<span><span class="sub">${d[0]}</span><b>${d[1]}</b></span></div>`).join('')}</div>`)
+  +sec('Identificación',`<div class="panel par">${[['Expediente',x.e],['Carné','0000000'+x.e]].map(d=>`<div><span class="sub">${d[0]}</span><b>${d[1]}</b></div>`).join('')}</div>`)
+  +sec('Salario',`<button class="fila" onclick="this.classList.toggle('v');this.querySelector('b').textContent=this.classList.contains('v')?'${x.sa}':'Toca para verlo'">${tono('dinero','t-nar')}<span class="t"><span class="sub">Salario total</span><b>Toca para verlo</b></span>${ic('ojo')}</button>`)
+  +sec('Histórico laboral',`<div class="panel"><ul class="tiempo">${[...(x.b?[[x.b,'Baja','#e11d48']]:[]),['01/03/2023','Cambio de cargo','#4f46e5'],['10/06/2019','Cambio de unidad','#0891b2'],[x.al,'Alta inicial','#059669']].map(e=>`<li style="--c:${e[2]}"><b>${e[1]}</b><span class="sub">${e[0]}</span></li>`).join('')}</ul></div>`)
+  +botonBajar('Histórico de '+x.n,'PDF')}},
+ plantilla:()=>({t:'Plantilla',c:total('Plazas cubiertas')+pildoras(),h:sec('Unidades',`<div class="rejilla">${vistas().map(i=>[U[i],i]).map(([u,i])=>`<button class="tarjeta c" onclick="ir('dptos',${i})">${anillo(pct(u[1],u[2]),PF[i],92)}<b>${u[0]}</b><span class="sub">${u[1]-u[2]} vacantes</span></button>`).join('')}</div>`)}),
+ dptos:i=>{const u=U[i];return{t:'Departamentos',c:`<div class="dos"><div><p style="font-size:22px;font-weight:700;line-height:1.2">${u[0]}</p><p class="sub" style="margin-top:4px">${u[2]} de ${u[1]} plazas cubiertas</p></div><span style="color:#fff">${anillo(pct(u[1],u[2]),PC[i],96,'#37327f')}</span></div>`,h:sec('',DP.map((d,j)=>`<button class="fila" onclick="ir('cargos',${i},${j})">${anillo(pct(d[1],d[2]),PF[i],56)}<span class="t"><b>${d[0]}</b><span class="sub">${d[2]} de ${d[1]} plazas, ${d[1]-d[2]} vacantes</span></span>${ic('ir')}</button>`).join(''))}},
+ cargos:(i,j)=>({t:'Cargos',c:`<p class="sub">${U[i][0]}</p><p style="font-size:22px;font-weight:700">${DP[j][0]}</p>`,h:sec('',CG.map((c,k)=>`<button class="fila" onclick="ir('ocup',${i},${j},${k})"><span class="t"><b>${c[0]}</b><span class="puntos" role="img" aria-label="${c[2]} de ${c[1]} plazas cubiertas">${Array.from({length:c[1]},(_,n)=>`<i class="${n<c[2]?'s':''}"></i>`).join('')}</span></span><span class="et ${c[1]>c[2]?'t-nar':'t-ver'}">${c[1]>c[2]?c[1]-c[2]+' vac.':'Completo'}</span>${ic('ir')}</button>`).join('')+'<div class="clave"><span><i class="p" style="background:var(--indigo)"></i>Cubierta</span><span><i class="p" style="border:2px solid #a9a3e0"></i>Vacante</span></div>')}),
+ ocup:(i,j,k)=>({t:'Ocupantes',c:`<p class="sub">${U[i][0]}, ${DP[j][0]}</p><p style="font-size:22px;font-weight:700">${CG[k][0]}</p>`,h:sec('',gente(gen())||vacio('Sin ejemplos aquí','En la maqueta hay pocas personas inventadas.'))}),
+ resumen:()=>({t:'Resumen',c:total('Plazas cubiertas')+pildoras(),h:sec('Categoría ocupacional',dona())+sec('Por unidad',porUnidad())+botonBajar('Resumen de la plantilla','Excel',0)}),
+ anexo:n=>({t:'Anexo '+n,c:total(n==='17'?'Estructura y plantilla aprobada':n==='17.1'?'Plantilla cubierta':'Ocupantes de la plantilla')+pildoras(),h:sec('Por unidad',porUnidad())+botonBajar('Anexo '+n,'Excel',n==='17.2'?1:0)}),
+ cierres:()=>({t:'Cierres',c:'<p style="font-size:22px;font-weight:700">Meses cerrados</p><p class="sub">Cómo estaba la plantilla al cerrar cada mes.</p>',h:sec('',[['Noviembre','nov',439],['Octubre','oct',442],['Septiembre','sep',439]].map(m=>`<button class="fila" onclick="ir('cierre','${m[0]} 2026')"><span class="tono t-amb" style="width:54px;height:54px;line-height:1;text-align:center;font-weight:700"><span>${m[1]}<br><small style="font-weight:400;font-size:13px">2026</small></span></span><span class="t"><b>${m[2]} plazas cubiertas</b><span class="sub">Todas las unidades cerradas</span></span>${ic('ir')}</button>`).join(''))}),
+ cierre:m=>({t:'Cierre',c:`<p style="font-size:22px;font-weight:700">${m}</p>`+total('Plazas cubiertas al cierre'),h:sec('Por unidad',porUnidad())+botonBajar('Cierre de '+m,'Excel')}),
+ informes:()=>({t:'Informes RRHH',c:pildoras(),h:`<div class="rejilla">${INF.map((n,i)=>`<button class="tarjeta ${i===6?'ancha':''}" onclick="ir('informe',${i})">${tono(n[1],n[2])}<b>${n[0]}</b></button>`).join('')}</div>`}),
+ informe:i=>{const n=INF[i],cab=`<div style="display:flex;gap:12px;align-items:center">${tono(n[1],n[2])}<p style="font-size:20px;font-weight:700;line-height:1.2">${n[0]}</p></div>`+pildoras();
+  const cuerpo=i===0?sec('Cubiertas de cada categoría',`<div class="panel pistas">${cats().map(c=>`<div><span class="dos"><b>${c[0]}</b><span>${c[3]} de ${c[2]}</span></span>${pista(pct(c[2],c[3]),c[1])}</div>`).join('')}</div>`)+sec('Detalle',cats().map((c,k)=>abre(`<span class="cara" style="background:${c[1]}22;color:${c[1]}"><i class="p" style="background:${c[1]};margin:0;width:16px;height:16px"></i></span>`,c[0],`${c[2]} aprobadas, ${c[3]} cubiertas`,campoP('Vacantes',c[2]-c[3])+campoP('Hombres',c[4])+campoP('Mujeres',c[3]-c[4])+campoP('Determinado',c[5])+campoP('Adiestramiento',c[6]),k===0)).join(''))
+   :i===1?sec('Trabajadores de cada unidad',`<div class="panel pistas">${vistas().map(k=>[U[k],k]).map(([u,k])=>`<button onclick="ir('lista','Trabajadores')"><span class="dos"><b>${u[0]}</b><span>${u[2]+u[3]}</span></span>${pista((u[2]+u[3])/Math.max(...vistas().map(j=>U[j][2]+U[j][3]))*96,PF[k])}</button>`).join('')}</div>`)
+   :i===6?sec('Últimos seis meses',mesesG())+sec('Diciembre',gente(gen().slice(0,2)))
+   :sec('',vacio('Este no está en la maqueta','Llevará el mismo diseño: un gráfico arriba y las filas que se abren debajo.'));
+  return{t:'Informe',c:cab,h:cuerpo+botonBajar(n[0],'PDF,Word,Excel',i>1?1:0)}},
+ int:()=>({t:'Informe Inteligente',c:`<p style="font-size:22px;font-weight:700;line-height:1.25">Crea el informe que necesitas</p><p class="sub" style="margin:4px 0 14px">Cuatro pasos y lo tienes con tus datos.</p><button class="btn claro" onclick="W=nuevo();ir('crear')">${ic('int')}Crear informe</button>`,
+  h:sec('Mis favoritos',FAV.map((n,i)=>`<button class="fila" onclick="abrirHecho('${n}')">${tono('favorito','t-amb')}<span class="t"><b>${n}</b></span>${ic('ir')}</button>`).join(''))
+  +sec('Compartidos conmigo',`<button class="fila" onclick="abrirHecho('Choferes de todas las unidades')">${tono('compartir','t-cel')}<span class="t"><b>Choferes de todas las unidades</b><span class="sub">Lo envió un usuario de ejemplo</span></span>${ic('ir')}</button>`)
+  +sec('Plantillas rápidas',`<div class="rejilla">${[['Listado General','gente','t-ind'],['Cuadros','maletin','t-cel'],['Personal de 60 años o más','reloj','t-nar'],['Últimas Altas','entra','t-ver'],['Escala Salarial','dinero','t-amb'],['Composición de la Plantilla','resumen','t-fuc']].map(x=>`<button class="tarjeta" onclick="abrirHecho('${x[0]}')">${tono(x[1],x[2])}<b>${x[0]}</b></button>`).join('')}</div>`)}),
+ crear:()=>asistente(),
+ resultado:()=>resultado(),
+ lista:t=>({t:'Lista',c:`<p style="font-size:22px;font-weight:700;line-height:1.2">${t}</p><p class="sub">Lista de ejemplo. Toca una persona para abrir su ficha.</p>`,h:sec('',gente(gen())||vacio('Sin ejemplos aquí','En la maqueta hay pocas personas inventadas.'))+botonBajar(t,'Excel')}),
+ perfil:()=>({t:'Mi perfil',c:`<div style="display:flex;gap:14px;align-items:center;padding-bottom:6px"><span class="cara" style="width:64px;height:64px;font-size:22px;background:var(--lila);color:var(--noche)">UE</span><div><p style="font-size:21px;font-weight:700">Usuario de ejemplo</p><p class="sub">${rol}</p></div></div>`,h:`<div class="panel sin">${campo('Unidades',rol==='Moderador'?'UEB Norte, UEB Sur':'Todas')}${campo('Versión de Orbith','3.14.0')}</div><button class="btn" onclick="ver('entrar')">${ic('salir')}Salir</button>`})
+};
+
+/* Asistente del Informe Inteligente */
+const PASOS=['¿Sobre qué quieres informar?','¿Qué datos quieres ver?','¿A quién incluimos?','¿Cómo lo resumimos?'];
+function asistente(){
+ const n=W.paso,ficha=(c,al)=>`<button class="${W.cols.includes(c)?'on':''}" aria-pressed="${W.cols.includes(c)}" onclick="${al}">${W.cols.includes(c)?ic('si'):''}${c}</button>`;
+ const todas=GRU.flatMap(x=>x[3]),marca=c=>`marcar(${todas.indexOf(c)})`;let h='';
+ if(n===1)h=sec('',FUE.map((x,i)=>`<button class="op ${W.src===i?'on':''}" aria-pressed="${W.src===i}" onclick="fuente(${i})">${tono(x[1],x[2])}<b>${x[0]}</b>${W.src===i?ic('si'):''}</button>`).join(''))+sec('Unidades y mes',`<button class="fila" onclick="hojaUnidades()">${tono('edificio','t-ind')}<span class="t"><span class="sub">Unidades</span><b>${filtro.u.length?filtro.u.join(', '):'Todas las unidades'}</b></span>${ic('abajo')}</button><button class="fila" onclick="hojaMes()">${tono('cierres','t-amb')}<span class="t"><span class="sub">Mes</span><b>${filtro.m}</b></span>${ic('abajo')}</button>`);
+ if(n===2){const q=norma(W.q),enc=todas.filter(c=>norma(c).includes(q));
+  h=`<form class="busca" onsubmit="event.preventDefault();W.q=this.q.value;pinta(1)">${ic('buscar')}<input name="q" type="text" enterkeyhint="search" autocomplete="off" aria-label="Buscar un dato" placeholder="Buscar un dato, por ejemplo edad" value="${limpio(W.q)}"><button aria-label="Buscar">${ic('ir')}</button></form>`
+  +(W.q?sec(`${enc.length} ${enc.length===1?'dato':'datos'} con «${limpio(W.q)}»`,`<div class="fichas">${enc.map(c=>ficha(c,marca(c))).join('')}<button onclick="W.q='';pinta(1)">${ic('no')}Quitar búsqueda</button></div>`)
+   :sec('Los más usados',`<div class="fichas">${USADAS.map(c=>ficha(c,marca(c))).join('')}</div>`)+sec('Todos los datos',GRU.map(x=>abre(tono(x[1],x[2]),x[0],`${x[3].filter(c=>W.cols.includes(c)).length} de ${x[3].length} elegidos`,`<div class="fichas" style="padding:4px 14px 16px">${x[3].map(c=>ficha(c,marca(c))).join('')}</div>`)).join('')))}
+ if(n===3)h=(W.fil.length?sec('Solo quienes cumplan todo esto',W.fil.map((x,i)=>`<div class="fila">${tono('filtro','t-fuc')}<span class="t"><span class="sub">${x[0]} ${x[1]}</span><b>${x[2].join(', ')}</b></span><button class="ico" aria-label="Quitar filtro" onclick="W.fil.splice(${i},1);pinta(1)">${ic('no')}</button></div>`).join('')):vacio('Entran todos','Si no añades filtros, el informe incluye a todos los de la unidad elegida.'))+`<button class="btn" onclick="hojaFiltro()">${ic('mas')}Añadir filtro</button>`;
+ if(n===4)h=sec('Agrupar el resumen por',`<p class="sub" style="margin:-8px 0 10px">Puedes elegir varios. Cada uno sale en su propio gráfico.</p><div class="fichas">${DES.map((c,i)=>`<button class="${W.des.includes(c)?'on':''}" aria-pressed="${W.des.includes(c)}" onclick="alterna(W.des,DES[${i}])">${W.des.includes(c)?ic('si'):''}${c}</button>`).join('')}</div>`)
+  +sec('Cifras del resumen',`<div class="fichas">${TAR.map((c,i)=>`<button class="${W.tar.includes(c[0])?'on':''}" aria-pressed="${W.tar.includes(c[0])}" onclick="alterna(W.tar,TAR[${i}][0])">${W.tar.includes(c[0])?ic('si'):''}${c[0]}</button>`).join('')}</div>`)
+  +sec('Tu informe',`<div class="panel">${[['Sobre',FUE[W.src][0],'gente','t-ind'],['Datos',W.cols.join(', '),'tabla','t-cia'],['Filtros',W.fil.length?W.fil.map(x=>`${x[0]} ${x[1]} ${x[2].join(', ')}`).join('; '):'Ninguno','filtro','t-fuc'],['Unidades',filtro.u.length?filtro.u.join(', '):'Todas','edificio','t-amb'],['Mes',filtro.m,'cierres','t-ver']].map(d=>`<div class="dato">${tono(d[2],d[3])}<span style="min-width:0"><span class="sub">${d[0]}</span><b>${d[1]}</b></span></div>`).join('')}</div>`);
+ return{t:'Crear informe',c:`<div class="pasos" role="img" aria-label="Paso ${n} de 4">${[1,2,3,4].map(k=>`${k>1?`<u class="${k<=n?'h':''}"></u>`:''}<i class="${k<n?'h':k===n?'y':''}"></i>`).join('')}</div><p style="font-size:22px;font-weight:700;line-height:1.25;margin-top:12px">${PASOS[n-1]}</p>${n===2?`<p class="sub">${W.cols.length} elegidos</p>`:''}`,h,
+  pie:`<button class="btn" onclick="${n>1?'W.paso--;pinta()':'atras()'}">${n>1?'Anterior':'Cancelar'}</button><button class="btn pri" onclick="${n<4?'siguiente()':"W.nombre='';ir('resultado')"}">${n<4?'Siguiente':'Ver informe'}</button>`};
+}
+const DES=['Unidad Organizativa','Categoría Ocupacional','Sexo','Municipio','Tipo de Contrato'];
+const media=(l,v)=>l.length?(l.reduce((s,x)=>s+v(x),0)/l.length).toFixed(1):'0';
+const TAR=[['Total de trabajadores',l=>l.length],['Mujeres',l=>l.filter(x=>x.s==='Femenino').length],['Hombres',l=>l.filter(x=>x.s==='Masculino').length],['Edad promedio',l=>media(l,x=>x.ed)],['Años de servicio promedio',l=>media(l,x=>+x.an)]];
+function alterna(l,v){const k=l.indexOf(v);k<0?l.push(v):l.splice(k,1);pinta(1)}
+function fuente(i){if(i)return dice('En la maqueta solo funciona «Contratos». En la app irán las cinco.');W.src=0;pinta(1)}
+function marcar(i){const c=GRU.flatMap(x=>x[3])[i],k=W.cols.indexOf(c),ab=[...$.querySelectorAll('details')].map(d=>d.open);k<0?W.cols.push(c):W.cols.splice(k,1);pinta(1);$.querySelectorAll('details').forEach((d,n)=>d.open=ab[n])}
+function siguiente(){if(W.paso===2&&!W.cols.length)return dice('Elige al menos un dato para seguir.');W.paso++;W.q='';pinta()}
+let VAL=[];
+function hojaFiltro(){
+ capa(`<div class="hoja" role="dialog" aria-label="Añadir filtro"><h3>Añadir filtro</h3><label class="l" for="ff">Dato</label><select id="ff" onchange="valores()">${FIL.map(x=>`<option>${x}</option>`).join('')}</select><label class="l" for="fo">Condición</label><select id="fo"><option>es alguno de</option><option>no es ninguno de</option></select><p style="font-weight:600;color:var(--tinta);margin:14px 0 8px">Valores (uno o varios)</p><div class="fichas" id="fv"></div><p class="falta" id="fe" role="alert"></p><div class="par"><button class="btn" onclick="cierra()">Cancelar</button><button class="btn pri" onclick="ponFiltro()">Añadir</button></div></div>`);valores()}
+function valores(){VAL=[...new Set(act.map(COL[D$('ff').value]))].sort().map(v=>[v,false]);pintaValores()}
+function pintaValores(){D$('fv').innerHTML=VAL.map((v,i)=>`<button class="${v[1]?'on':''}" aria-pressed="${v[1]}" onclick="VAL[${i}][1]=!VAL[${i}][1];pintaValores()">${v[1]?ic('si'):''}${v[0]}</button>`).join('')}
+function ponFiltro(){const l=VAL.filter(v=>v[1]).map(v=>v[0]);if(!l.length){D$('fe').textContent='Marca al menos un valor.';return}W.fil.push([D$('ff').value,D$('fo').value,l]);cierra();pinta(1)}
+function abrirHecho(n){W=nuevo();W.nombre=n;W.cols=['Nombre y Apellidos','Cargo','Unidad Organizativa','Edad'];if(n.startsWith('Cuadros'))W.fil=[['Categoría Ocupacional','es alguno de',['Cuadros']]];if(n.includes('municipio'))W.des=['Municipio'];if(n==='Escala Salarial')W.cols.push('Salario');ir('resultado')}
+function resultado(){
+ const l=gen().filter(x=>W.fil.every(k=>k[2].includes(COL[k[0]](x))===(k[1]==='es alguno de')));
+ const grafico=d=>{const gr={};l.forEach(x=>{const v=COL[d](x);gr[v]=(gr[v]||0)+1});const ks=Object.entries(gr).sort((a,b)=>b[1]-a[1]),max=Math.max(1,...ks.map(k=>k[1]));return sec('Por '+d.toLowerCase(),`<div class="panel pistas">${ks.map((k,i)=>`<div><span class="dos"><b>${k[0]}</b><span>${k[1]}</span></span>${pista(k[1]/max*96,PF[(i+5)%8])}</div>`).join('')}</div>`)};
+ const tit=W.cols.includes('Nombre y Apellidos')?'Nombre y Apellidos':W.cols[0],otras=W.cols.filter(c=>c!==tit);
+ return{t:W.nombre?'Informe':'Informe nuevo',c:`<p class="sub">${W.nombre||'Sin guardar todavía'}</p><p class="cifra">${l.length}</p><p class="sub">${l.length===1?'trabajador':'trabajadores'}</p>`+pildoras(),
+  h:`<div class="trio">${[['favorito','t-amb','Guardar','hojaGuardar()'],['compartir','t-cel','Compartir','hojaCompartir()'],['bajar','t-ver','Descargar',`bajar('${W.nombre||'Informe nuevo'}','PDF,Word,Excel',1)`]].map(b=>`<button onclick="${b[3]}">${tono(b[0],b[1])}${b[2]}</button>`).join('')}</div>`
+  +(l.length?(W.tar.length?`<div class="panel par">${TAR.filter(t=>W.tar.includes(t[0])).map(t=>`<div><b style="font-size:22px">${t[1](l)}</b><span class="sub">${t[0]}</span></div>`).join('')}</div>`:'')+W.des.map(grafico).join('')
+   +sec('Detalle',l.map(x=>abre(cara(x),COL[tit](x),otras[0]?`${otras[0]}: ${COL[otras[0]](x)}`:'',otras.map(c=>campo(c,COL[c](x))).join(''))).join('')):vacio('Nadie cumple los filtros','Vuelve atrás y quita alguno.'))
+  +`<button class="btn" onclick="W.paso=2;ir('crear')">Cambiar datos o filtros</button>`};
+}
+function hojaGuardar(){capa(`<div class="hoja" role="dialog" aria-label="Guardar informe"><h3>Guardar en mis favoritos</h3><p>Lo tendrás también en el PC.</p><label class="l" for="gn">Nombre del informe</label><input type="text" id="gn" maxlength="150" value="${W.nombre}"><p class="falta" id="gf" role="alert"></p><div class="par"><button class="btn" onclick="cierra()">Cancelar</button><button class="btn pri" onclick="guardar()">Guardar</button></div></div>`)}
+function guardar(){const n=limpio(D$('gn').value).trim();if(!n){D$('gf').textContent='Escribe un nombre.';return}W.nombre=n;if(!FAV.includes(n))FAV.unshift(n);cierra();pinta(1);dice(`Guardado: ${n}`)}
+function hojaCompartir(){if(!W.nombre)return dice('Guárdalo primero para poder compartirlo.');capa(`<div class="hoja" role="dialog" aria-label="Compartir informe"><h3>Compartir «${W.nombre}»</h3><p>Cada persona verá solo los datos de sus unidades.</p>${['Usuario Uno','Usuario Dos','Usuario Tres'].map((u,i)=>`<label class="check"><span class="cara ${TC[i]}">${inic(u)}</span>${u}<input type="checkbox"></label>`).join('')}<p class="falta" id="cf" role="alert"></p><div class="par"><button class="btn" onclick="cierra()">Cancelar</button><button class="btn pri" onclick="compartir()">Compartir</button></div></div>`)}
+function compartir(){const n=$.querySelectorAll('.check input:checked').length;if(!n){D$('cf').textContent='Elige al menos una persona.';return}cierra();dice(`Compartido con ${n} ${n===1?'persona':'personas'}. En la maqueta no se envía nada.`)}
+
+/* Navegación */
+function pinta(mantener){
+ const [v,...a]=pila[pila.length-1],s=V[v](...a),viejo=$.querySelector('.cuerpo'),y=mantener&&viejo?viejo.scrollTop:0,hija=pila.length>1;
+ const bM=`<button class="ico" aria-label="Abrir el menú" onclick="menu()">${ic('menu')}</button>`;
+ $.innerHTML=`<div class="barra">${hija?`<button class="ico" aria-label="Atrás" onclick="atras()">${ic('atras')}</button>`:bM}${s.t?`<h2>${s.t}</h2>`:`<img src="${LOGO}" alt="Orbith">`}${hija?bM:`<button class="ico yo" aria-label="Mi perfil" onclick="ir('perfil')"><span>UE</span></button>`}</div><div class="cuerpo ${mantener?'':'llega'}"><div class="cielo">${s.c||''}</div><div class="papel">${s.h}</div></div>${s.pie?`<div class="pie">${s.pie}</div>`:''}`;
+ $.querySelector('.cuerpo').scrollTop=y;
+ if(v==='inicio')requestAnimationFrame(()=>requestAnimationFrame(ponOrbita));
+}
+function apunta(){try{history.pushState(1,'')}catch(e){}}
+function ir(...x){pila.push(x);apunta();pinta()}
+function buscar(q){const u=pila[pila.length-1];if(u[0]==='buscar'){u[1]=q;pinta()}else ir('buscar',q)}
+function atras(){if(pila.length>1){pila.pop();pinta()}}
+function raiz(v,a){pila=v==='inicio'?[['inicio']]:[['inicio'],a?[v,a]:[v]];apunta();pinta()}
+function cierra(){const q=$.querySelectorAll('.velo,.menu,.hoja');q.forEach(e=>e.remove());return q.length>0}
+addEventListener('popstate',()=>{if(!cierra())atras()});
+addEventListener('keydown',e=>{if(e.key==='Escape')cierra()});
+function capa(h){cierra();$.insertAdjacentHTML('beforeend','<div class="velo" onclick="cierra()"></div>'+h)}
+function menu(){
+ const u=pila[pila.length-1],ac=u[0]+(u[1]===undefined?'':u[1]);
+ const m=(v,t,i,k)=>`<button class="m ${ac===v?'on':''}" onclick="raiz('${v}')">${tono(i,k)}${t}</button>`,h=(v,t,a)=>`<button class="h ${ac===v+(a||'')?'on':''}" onclick="raiz('${v}'${a?`,'${a}'`:''})">${t}</button>`;
+ capa(`<nav class="menu" aria-label="Menú"><header><span class="cara">UE</span><span><b>Usuario de ejemplo</b><span class="sub">${rol}</span></span></header>${m('inicio','Inicio','inicio','t-ver')}${m('plantilla','Plantilla','plantilla','t-ind')}${rol!=='Moderador'?h('resumen','Resumen'):''}${['17','17.1','17.2'].map(n=>h('anexo','Anexo '+n,n)).join('')}${rol!=='Observador'?h('cierres','Cierres'):''}${m('informes','Informes RRHH','informes','t-cia')}${m('int','Informe Inteligente','int','t-fuc')}<div class="fin">${m('perfil','Mi perfil','perfil','t-amb')}<button class="m" onclick="ver('entrar')">${tono('salir','t-ros')}Salir</button></div></nav>`);
+}
+let ELE=[];
+const opciones=()=>[...Z.flatMap(z=>{const h=z[1].filter(i=>alcance().includes(i));return h.length?[[z[0],'',h.length],...h.map(i=>[U[i][0],z[0],0])]:[]}),...alcance().filter(i=>!Z.some(z=>z[1].includes(i))).map(i=>[U[i][0],'',0])];
+function hojaUnidades(){
+ ELE=[...filtro.u];
+ capa(`<div class="hoja larga" role="dialog" aria-label="Elegir unidades"><h3>Unidades</h3><div class="busca" style="margin-top:6px">${ic('buscar')}<input type="text" autocomplete="off" aria-label="Buscar unidad" placeholder="Buscar unidad" oninput="buscaUnidad(this.value)"></div><div class="elegidas" id="ue"></div><div class="lista" id="ul">${opciones().map((o,i)=>`<button class="marca ${o[1]?'hija':''}" data-i="${i}" role="checkbox" onclick="marcaUnidad(${i})"><span>${o[0]}<span class="sub"></span></span><u>${ic('si')}</u></button>`).join('')}<p id="un" hidden style="padding:18px 0">No hay ninguna unidad con ese nombre.</p></div><div class="par" style="margin-top:12px"><button class="btn" onclick="cierra()">Cancelar</button><button class="btn pri" id="ub" onclick="filtro.u=ELE;sel=null;cierra();pinta(1)"></button></div></div>`);
+ pintaUnidades();
+}
+function marcaUnidad(i){const n=opciones()[i][0],k=ELE.indexOf(n);k<0?ELE.push(n):ELE.splice(k,1);pintaUnidades()}
+function pintaUnidades(){
+ const op=opciones();
+ $.querySelectorAll('.marca').forEach((b,i)=>{const o=op[i],on=ELE.includes(o[0]),de=!on&&o[1]&&ELE.includes(o[1]);b.classList.toggle('on',on);b.classList.toggle('dentro',!!de);b.setAttribute('aria-checked',on||!!de);b.querySelector('.sub').textContent=de?'Incluida en '+o[1]:o[2]?`Incluye sus ${o[2]} subunidades`:''});
+ D$('ue').innerHTML=ELE.length?ELE.map((n,i)=>`<button aria-label="Quitar ${n}" onclick="ELE.splice(${i},1);pintaUnidades()">${n.length>22?n.slice(0,20)+'…':n}${ic('no')}</button>`).join('')+(ELE.length>1?`<button style="background:none" onclick="ELE=[];pintaUnidades()">Quitar todas</button>`:''):'Sin marcar ninguna, se ven todas.';
+ D$('ub').textContent=ELE.length?`Aplicar (${ELE.length})`:'Ver todas';
+}
+function buscaUnidad(q){const t=norma(q),op=opciones();let n=0;$.querySelectorAll('.marca').forEach((b,i)=>{b.hidden=!(norma(op[i][0]).includes(t)||norma(op[i][1]).includes(t));n+=!b.hidden});D$('un').hidden=n>0}
+function hojaMes(){
+ capa(`<div class="hoja" role="dialog" aria-label="Elegir mes"><h3>Mes</h3><p>La información de hoy o la de un mes cerrado.</p>${['Información actual','Noviembre 2026','Octubre 2026','Septiembre 2026'].map(m=>`<button class="marca redondo ${m===filtro.m?'on':''}" onclick="filtro.m='${m}';cierra();pinta(1)"><span>${m}</span><u>${ic('si')}</u></button>`).join('')}<button class="btn" onclick="cierra()">Cancelar</button></div>`);
+}
+function bajar(q,fs,p){
+ const l=fs.split(',');
+ capa(`<div class="hoja" role="dialog" aria-label="Descargar"><h3>Descargar</h3><p>${q}</p>${p?`<div class="aviso">${ic('aviso')}<span>Lleva datos personales y se quedará en tu teléfono. En Auditoría se registrará que lo descargaste.</span></div>`:''}<div class="${l.length>1?'trio':''}">${l.map(x=>`<button class="btn pri" onclick="cierra();dice('Descargado en ${x}: ${q}')">${x}</button>`).join('')}</div><button class="btn" style="margin-top:10px" onclick="cierra()">Cancelar</button></div>`);
+}
+let reloj;
+function dice(t){$.querySelector('.toast')?.remove();clearTimeout(reloj);$.insertAdjacentHTML('beforeend',`<div class="toast" role="status">${t}</div>`);reloj=setTimeout(()=>$.querySelector('.toast')?.remove(),3500)}
+function ver(v){
+ D$('ver').value=v;cierra();
+ if(v==='inicio'){pila=[['inicio']];sel=null;pinta();return}
+ $.innerHTML=v==='entrar'?`<form class="entrar" onsubmit="event.preventDefault();ver('inicio')"><svg class="d" viewBox="0 0 372 250" role="img" aria-label="Orbith"><g fill="none" stroke="#4a45a0" stroke-width="1.500" stroke-dasharray="2 7" stroke-linecap="round"><ellipse cx="186" cy="128" rx="150" ry="64" transform="rotate(-16 186 128)"/><ellipse cx="186" cy="128" rx="190" ry="100" transform="rotate(-16 186 128)"/></g><image href="${LOGO}" x="86" y="91" width="200" height="74" style="filter:brightness(0) invert(1)"/><circle cx="325" cy="75" r="13" fill="#fbbf24"/><circle cx="48" cy="180" r="9" fill="#67e8f9"/><circle cx="112" cy="50" r="6" fill="#f0abfc"/><circle cx="262" cy="212" r="7" fill="#86efac"/></svg><div class="caja"><label for="us" style="margin-top:0">Usuario</label><input id="us" autocomplete="off"><label for="cl">Contraseña</label><input id="cl" type="password" autocomplete="off"><button class="btn pri">Ingresar</button><p class="sub" style="margin-top:14px;text-align:center">En la maqueta no hace falta escribir nada.</p></div></form>`
+ :vacio('No se pudo conectar con Orbith','Revisa que tengas datos o wifi y acceso a la red de la empresa.',`<button class="btn claro" onclick="ver('inicio')">Reintentar</button>`).replace('class="vacio"','class="vacio sola"');
+}
+D$('rol').onchange=e=>{rol=e.target.value;filtro={u:[],m:'Información actual'};ver('inicio')};
+D$('ver').onchange=e=>ver(e.target.value);
+pinta();
+</script></body></html>

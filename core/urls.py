@@ -43,6 +43,7 @@ urlpatterns = [
     path('cierres/', include('cierres.urls')),
     path('contrato/', include('contratos.urls')),
     path('estructuras/', include('strorganizativa.urls')),
+    path('movil/', include('movil.urls')),
     path('config/', include('configuracion.urls')),
     path('nomencladores/', include('nomencladores.urls')),
     path('notificaciones/', include('notificaciones.urls')),

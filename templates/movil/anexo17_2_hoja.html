@@ -1,0 +1,24 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="sub">{{ hoja.subunidad|default:unidad.descripcion }}</p><p class="titular">{{ hoja.nombre }}</p>
+<p class="sub">{% if hoja.departamento %}{{ total|miles }} {{ total|pluralize:'plaza,plazas' }}, {{ hoja.vacantes }} {{ hoja.vacantes|pluralize:'vacante,vacantes' }}{% else %}{{ total|miles }} {{ total|pluralize:'persona,personas' }} sin plaza aprobada{% endif %}</p>{% endblock %}
+{% block papel %}<section>
+{% for f in pagina %}{% if f.aspirante_id %}<details><summary class="fila"><span class="cara {{ f.aspirante_id|tono_de }}" aria-hidden="true">{{ f.nombre|iniciales }}</span><span class="t"><b>{{ f.nombre }}</b><span class="sub">{{ f.cargo }}</span></span>{% icono 'ir' 'g' %}</summary>
+<div class="campo"><span>Expediente</span><b>{{ f.expediente|default:'—' }}</b></div>
+<div class="campo"><span>Carné</span><b>{{ f.carne }}</b></div>
+<div class="campo"><span>Preparación</span><b>{{ f.formacion|default:'—' }}</b></div>
+<div class="campo"><span>Categoría</span><b>{{ f.categoria }}</b></div>
+<div class="campo"><span>Grupo de escala</span><b>{{ f.grupo_escala|default:'—' }}</b></div>
+<div class="campo"><span>Rol</span><b>{{ f.rol|default:'—' }}</b></div>
+<div class="campo"><span>Tridente</span><b>{{ f.tridente|default:'—' }}</b></div>
+<div class="campo"><span>Total</span><b>{{ f.total|floatformat:'2g' }}</b></div>
+<div class="campo"><span>Escala</span><b>{{ f.escala|floatformat:'2g' }}</b></div>
+<div class="campo"><span>Maestría o doctorado</span><b>{{ f.maestria_doctorado|floatformat:'2g' }}</b></div>
+<div class="campo"><span>Años de servicio</span><b>{{ f.annos_servicio|floatformat:'2g' }}</b></div>
+<div class="campo"><span>Otros</span><b>{{ f.otros|floatformat:'2g' }}</b></div>
+<div class="campo"><span>CLA, por hora</span><b>{{ f.cla|default:'—' }}</b></div>
+<div class="campo"><span>Nocturnidad, por hora</span><b>{{ f.nocturnos|default:'—' }}</b></div>
+<a class="campo ver" href="{% url 'movil:ficha' f.aspirante_id %}"><span>Ver la ficha</span>{% icono 'ir' %}</a></details>
+{% else %}<div class="fila"><span class="cara hueco" aria-hidden="true"></span><span class="t"><b>{{ f.cargo }}</b><span class="sub">Grupo {{ f.grupo_escala|default:'—' }}{% if f.rol %}, rol {{ f.rol }}{% endif %}</span></span><span class="et t-nar">Vacante</span></div>{% endif %}
+{% endfor %}</section>
+{% include 'movil/partials/paginas.html' %}
+{% endblock %}

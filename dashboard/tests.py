@@ -915,3 +915,55 @@ class DesglosePorSexoTests(DashboardInteractivaTests):
         respuesta = self.client.get(reverse('dashboard'))
         self.assertContains(respuesta, "abrirVentanaDe('dps', 'campo=raza')")
         self.assertContains(respuesta, "abrirVentanaDe('dpe')")
+
+
+class CuentaSinUnidadesTests(DashboardInteractivaTests):
+    """Quien tiene el alcance limitado y ninguna unidad asignada no ve a nadie en el
+    Dashboard (23-12-2026). Antes la lista vacía se tomaba por «sin filtrar» y veía
+    toda la empresa."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.cuentas = [
+            CustomUser.objects.create_user(username='mod_sin_nada', password='x', es_moderador=True),
+            CustomUser.objects.create_user(username='obs_sin_nada', password='x', es_observador=True)]
+
+    def test_las_tarjetas_salen_a_cero(self):
+        for cuenta in self.cuentas:
+            self.client.force_login(cuenta)
+            for consulta in ({}, {'uo': self.unidad.pk}, {'uo': 0}):
+                with self.subTest(cuenta=cuenta.username, consulta=consulta):
+                    c = self.client.get(reverse('dashboard'), consulta).context
+                    self.assertEqual(
+                        (c['contratos_count'], c['plazas']['totales'], c['altas_30d'], c['bajas_30d'],
+                         c['uo_count'], c['depto_count'], c['graficos']['altas_periodo'],
+                         c['graficos']['bajas_periodo'], c['advertencias_total'], c['recordatorios_total']),
+                        (0,) * 10)
+                    self.assertFalse(c['cumpleannos'])
+
+    def test_ninguna_ventana_ensena_a_nadie(self):
+        from dashboard.ventanas import VENTANAS
+        rutas = [reverse('dashboard_ventana', args=[clave]) for clave in VENTANAS]
+        rutas += [reverse('dashboard_altas_bajas_mes'), reverse('dashboard_salario'),
+                  reverse('dashboard_cumpleanos'), reverse('dashboard_plazas'),
+                  reverse('dashboard_antiguedad_html')]
+        datos = {'anno': 2026, 'mes': 6, 'desde': '2026-01-01', 'hasta': '2026-12-31'}
+        for cuenta in self.cuentas:
+            self.client.force_login(cuenta)
+            for ruta in rutas:
+                with self.subTest(cuenta=cuenta.username, ruta=ruta):
+                    html = self.client.get(ruta, datos).content.decode()
+                    self.assertNotRegex(html, r'Persona(?!s)')  # «Personas» es un título
+                    self.assertNotIn('Contabilidad', html)
+
+    def test_el_dashboard_explica_por_que_sale_a_cero(self):
+        aviso = 'Tu cuenta no tiene unidades asignadas'
+        for cuenta in self.cuentas:
+            self.client.force_login(cuenta)
+            self.assertContains(self.client.get(reverse('dashboard')), aviso)
+        self.client.force_login(self.admin)
+        self.assertNotContains(self.client.get(reverse('dashboard')), aviso)
+        self.cuentas[0].unidades.set([self.unidad])
+        self.client.force_login(self.cuentas[0])
+        self.assertNotContains(self.client.get(reverse('dashboard')), aviso)

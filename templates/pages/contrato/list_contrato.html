@@ -167,6 +167,10 @@
                 
                 
                 <div id="contrato-toolbar" class="d-flex gap-2 toolbar-disabled">
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="btn-ver-datos"
+                        onclick="abrirVerDatos(this.dataset.url)" title="Ver datos personales y del contrato">
+                        <i class="fas fa-eye"></i>
+                    </button>
                     <button type="button" class="btn btn-sm btn-outline-primary" id="btn-edit-contrato" 
                         onclick="abrir_modal_edicion(this.dataset.url)"
                         {% if puede_editar %}title="Editar Contrato"{% else %}disabled title="Editar Contrato (su usuario es de solo consulta)"{% endif %}>
@@ -251,7 +255,7 @@
                             </div>
                             <div class="mb-2">
                                 <label class="small text-muted">Unidad Organizativa</label>
-                                {% include 'base/partials/selector_unidades.html' with id_caja='filtro_unidad_contratos' campo='unidad' id_select='filter_unidad' unidades=unidades_filtro seleccionadas=filtro_unidad marcador='Todas' clase_extra='chip-multiselect--sm' %}
+                                {% include 'base/partials/selector_unidades.html' with id_caja='filtro_unidad_contratos' campo='unidad' id_select='filter_unidad' unidades=unidades_filtro seleccionadas=filtro_unidad clase_extra='chip-multiselect--sm' %}
                             </div>
                             <div class="mb-2">
                                 <label class="small text-muted">Departamento</label>
@@ -665,6 +669,7 @@
         toolbar.classList.remove('toolbar-disabled');
         toolbar.classList.add('toolbar-active');
 
+        document.getElementById('btn-ver-datos').setAttribute('data-url', fila.dataset.urlVerDatos);
         document.getElementById('btn-edit-contrato').setAttribute('data-url', fila.dataset.urlEditarContrato);
         document.getElementById('btn-edit-personal').setAttribute('data-url', fila.dataset.urlEditarPersonal);
         const btnMov = document.getElementById('btn-movimiento');
@@ -715,7 +720,7 @@
     
 
     document.addEventListener('click', function(e) {
-        if (!e.target.closest('.fila-contrato') && !e.target.closest('#contrato-toolbar')) {
+        if (!e.target.closest('.fila-contrato') && !e.target.closest('#contrato-toolbar, #modalVerDatos')) {
             deseleccionarTodo();
         }
     });
@@ -854,6 +859,7 @@ document.addEventListener('keydown', function(e) {
 
 </script>
 {% include 'pages/contrato/partials/modal_historico_include.html' %}
+{% include 'pages/contrato/partials/modal_ver_datos.html' %}
 {% include 'pages/contrato/partials/modal_nuevo_contrato.html' %}
 {% include 'base/partials/modal_problemas.html' %}
 {% endblock %}

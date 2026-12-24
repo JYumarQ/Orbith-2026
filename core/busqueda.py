@@ -21,7 +21,8 @@ Reglas de escritura (son las que explica la ayuda «?» de cada buscador):
 
 Cada pantalla decide qué prefijos entiende. Los que no entiende NO filtran nada
 (la búsqueda sigue con el resto) y el navegador avisa en pequeño debajo del
-buscador (`static/js/busqueda_prefijos.js`).
+buscador (`static/js/busqueda_prefijos.js`). Si no hay ningún resto no se encuentra
+a nadie, y la lista dice por qué (`codigos_ajenos()`, 24-12-2026).
 
 Sin acentos sin tocar el servidor: en vez de la extensión `unaccent` de
 PostgreSQL —que habría que instalar en el servidor de la empresa— se usa
@@ -87,6 +88,28 @@ def interpretar(texto):
         if valor:
             prefijos.setdefault(coincidencia.group(1).upper(), []).append(valor)
     return Busqueda(libre=libre, prefijos=prefijos)
+
+
+def codigos_ajenos(busqueda, validos):
+    """Los códigos escritos, si TODO lo escrito son códigos que la pantalla no entiende
+    («COD:CTR» en Contratos). Entonces no hay nada que buscar, y lo correcto es no
+    encontrar a nadie; con algo válido al lado se ignoran y se busca lo demás."""
+    if busqueda.libre or any(p in validos for p in busqueda.prefijos):
+        return []
+    return [p for p in PREFIJOS if p in busqueda.prefijos]
+
+
+def aviso_de_codigos(texto, validos, donde):
+    """«El código COD: no se usa en Contratos. Prueba con…», o '' si no hace falta."""
+    ajenos = ['%s:' % p for p in codigos_ajenos(interpretar(texto), validos)]
+    if not ajenos:
+        return ''
+    pista = 'un nombre, un carné o E: y el expediente' if 'E' in validos else 'un nombre o un carné'
+    if len(ajenos) == 1:
+        cuales = 'El código %s no se usa' % ajenos[0]
+    else:
+        cuales = 'Los códigos %s y %s no se usan' % (', '.join(ajenos[:-1]), ajenos[-1])
+    return '%s %s. Prueba con %s.' % (cuales, donde, pista)
 
 
 def normalizar(texto):

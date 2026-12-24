@@ -18,6 +18,8 @@ from django.http import HttpResponse
 from django.template.loader import get_template
 from django.utils import timezone
 
+from usuarios.alcance import texto_de_portada
+
 from .constantes import ETIQUETA_MODULO
 from .filtros import filtrar_hallazgos
 
@@ -72,6 +74,12 @@ def _nombre_archivo(extension):
     return nombre_de_informe('Subsanacion_Hallazgos', extension=extension)
 
 
+def _linea_del_titulo(request, filtros):
+    """Los filtros aplicados y de qué unidades son los hallazgos (24-12-2026)."""
+    elegida = [filtros['unidad_nombre']] if filtros.get('unidad_nombre') else []
+    return '%s · Unidades: %s' % (_resumen_filtros(filtros), texto_de_portada(request.user, elegida))
+
+
 def _resumen_filtros(filtros):
     """Describe en una frase los filtros aplicados, para que el archivo se explique solo.
 
@@ -113,7 +121,7 @@ def exportar_a_excel(request):
     hoja['A1'] = 'Subsanación · Hallazgos de integridad de datos'
     hoja['A1'].font = Font(size=14, bold=True, color='1E293B')
     hoja['A2'] = (f'Generado el {timezone.localtime():%d/%m/%Y a las %H:%M} · '
-                  f'{_resumen_filtros(filtros)}')
+                  f'{_linea_del_titulo(request, filtros)}')
     hoja['A2'].font = Font(size=9, italic=True, color='64748B')
 
     fila_cabecera = 4
@@ -180,7 +188,7 @@ def exportar_a_pdf(request):
     html = plantilla.render({
         'filas': filas,
         'total': len(filas),
-        'resumen_filtros': _resumen_filtros(filtros),
+        'resumen_filtros': _linea_del_titulo(request, filtros),
         'generado': timezone.localtime(),
     })
 

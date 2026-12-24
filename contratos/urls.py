@@ -47,6 +47,7 @@ urlpatterns = [
 
     path('ajax/cargar_roles/', login_required(views.cargar_roles), name='cargar_roles'),
 
+    path('ver-datos/<int:aspirante_id>/', login_required(views.ver_datos_persona), name='ver_datos_persona'),
     path('ajax/historico/detalle/<int:pk>/', login_required(views.movimiento_detalle_readonly), name='movimiento_detalle_readonly'),
     path('exportar/historico/pdf/<int:aspirante_id>/', login_required(views.ExportarHistoricoPDFView.as_view()), name='exportar_historico_pdf'),
 

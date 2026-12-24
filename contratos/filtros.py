@@ -17,6 +17,8 @@ from strorganizativa.jerarquia import expandir
 
 from usuarios.alcance import tiene_alcance_acotado
 
+from core.errores import numero_de
+
 from .permisos import es_administrador  # noqa: F401  (lo usan otras vistas del módulo)
 
 
@@ -133,10 +135,10 @@ def aplicar_filtros(request, qs, solo_comunes=False):
     """Aplica sobre `qs` (queryset de `CAlta`) los filtros presentes en
     `request.GET`. Cualquier parámetro ausente o vacío se ignora — un enlace
     sin filtros sigue mostrando el listado completo."""
-    provincia_id = request.GET.get('provincia')
-    municipio_id = request.GET.get('municipio')
+    provincia_id = numero_de(request.GET, 'provincia')
+    municipio_id = numero_de(request.GET, 'municipio')
     nivel_educ = request.GET.get('nivel_educ')
-    especialidad_id = request.GET.get('especialidad')
+    especialidad_id = numero_de(request.GET, 'especialidad')
     sexo = request.GET.get('sexo')
     raza = request.GET.get('raza')
     grado_cientifico = request.GET.get('grado_cientifico')

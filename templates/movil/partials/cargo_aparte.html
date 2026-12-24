@@ -1,0 +1,1 @@
+{% load movil %}<a class="fila" href="{% url 'movil:cargo' c.pk %}"><span class="t"><b>{{ c.ncargo.descripcion }}</b><span class="sub">{{ c.cant_aprobada }} {{ c.cant_aprobada|pluralize:'plaza,plazas' }}, {{ c.gente }} {{ c.gente|pluralize:'trabajador,trabajadores' }}</span></span>{% icono 'ir' %}</a>
