@@ -196,8 +196,14 @@ class CadaInformeTest(BaseInformes):
 
     def test_puestos_clave_por_familia_y_por_unidad(self):
         self.entrar(self.admin)
+        def botones(r):
+            return [o['texto'] for o in r.context['opciones'][0]]
+
         r = self.ver('informe', 'puestos-clave')
-        self.assertContains(r, 'Familia tipo')
+        self.assertEqual(botones(r), ['Lista de cargos', 'Por familias'])
+        NTipoFamilia.objects.create(nombre='Otro tipo')
+        self.assertEqual(botones(self.ver('informe', 'puestos-clave')),
+                         ['Lista de cargos', 'Por familias: Familia tipo', 'Por familias: Otro tipo'])
         self.assertContains(self.ver('informe', 'puestos-clave', tipo_familia=self.tipo_familia.pk), 'Linieros')
         r = self.ver('informe', 'puestos-clave', agrupar='desglosado')
         self.assertContains(r, 'Brigada P1')

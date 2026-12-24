@@ -226,6 +226,9 @@ def _puestos_clave(request, datos):
         pistas.append(_pista(nombre, total['cub'], total['aprob'], color, a(columna='cub', familia=familia['clave']),
                              'de %s' % dibujo.miles(total['aprob'])))
     total, tipo = datos['stats'], datos['tipo_actual']
+    # Un tipo de familia puede llamarse casi igual que el informe («Puestos Claves»): el
+    # botón dice cómo se ven los cargos y solo lleva el nombre del tipo si hay varios.
+    tipos = list(datos['tipos_familia'])
 
     def opcion(texto, puesta, **cambio):
         elegido = {'tipo_familia': '' if tipo == 'puestos_clave' else tipo, 'agrupar': datos['agrupacion'], **cambio}
@@ -237,8 +240,9 @@ def _puestos_clave(request, datos):
         'pie': 'de %s aprobadas' % dibujo.miles(total['aprobada']),
         'anillo': porciento(total['cubierta'], total['aprobada']), 'vacio': not secciones,
         'opciones': [
-            [opcion('Puestos Clave', tipo == 'puestos_clave', tipo_familia='')]
-            + [opcion(t.nombre, str(t.pk) == tipo, tipo_familia=t.pk) for t in datos['tipos_familia']],
+            [opcion('Lista de cargos', tipo == 'puestos_clave', tipo_familia='')]
+            + [opcion('Por familias' if len(tipos) == 1 else 'Por familias: %s' % t.nombre,
+                      str(t.pk) == tipo, tipo_familia=t.pk) for t in tipos],
             [opcion('Todo junto', not desglosado, agrupar='consolidado'),
              opcion('Por unidad', desglosado, agrupar='desglosado')]],
         'titulo_pistas': 'Plazas cubiertas', 'pistas': pistas, 'secciones': secciones,
