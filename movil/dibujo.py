@@ -13,6 +13,7 @@ OSCUROS = ('#b45309', '#0891b2', '#c026d3', '#059669', '#e11d48',
            '#2563eb', '#ea580c', '#7c3aed', '#0d9488', '#a16207')
 
 CENTRO_X, CENTRO_Y, ORBITA = 170, 118, 104
+RADIO_MINIMO = 11
 ALTO_BARRA = 50
 
 
@@ -33,13 +34,16 @@ def recorrido(porciento, radio):
 
 
 def planetas(unidades):
-    """Añade a cada unidad su sitio en la órbita y su tamaño (el área va con sus plazas)."""
+    """Añade a cada unidad su sitio en la órbita, su número y su tamaño, que crece con sus
+    plazas sin bajar del que necesita el número para leerse."""
     mayor = max((u['aprobadas'] for u in unidades), default=0) or 1
     for puesto, unidad in enumerate(unidades):
         angulo = (-125 + puesto * 360 / len(unidades)) * pi / 180
-        radio = 6 + 8 * sqrt(unidad['aprobadas'] / mayor)
+        radio = max(RADIO_MINIMO, 6 + 8 * sqrt(unidad['aprobadas'] / mayor))
+        alto = CENTRO_Y + ORBITA * sin(angulo)
         unidad.update(
-            x=numero(CENTRO_X + ORBITA * cos(angulo)), y=numero(CENTRO_Y + ORBITA * sin(angulo)),
+            numero=puesto + 1, y_numero=numero(alto + 5),
+            x=numero(CENTRO_X + ORBITA * cos(angulo)), y=numero(alto),
             r=numero(radio), r_luz=numero(radio + 5),
             claro=CLAROS[unidad['color']], arco=recorrido(unidad['porciento'], 72))
     return unidades

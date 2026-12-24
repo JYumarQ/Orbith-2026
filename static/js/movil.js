@@ -166,11 +166,11 @@
       antes.indexOf('/movil/entrar/') < 0;
   }
 
-  /* Órbita del Inicio: tocar un planeta pone su unidad en el centro, y volver a tocarlo
-     devuelve el total. Los datos ya vienen en la página. */
+  /* Órbita del Inicio: tocar un planeta pone su unidad en el centro y la señala en la lista;
+     volver a tocarlo devuelve el total. Los datos ya vienen en la página. */
   function ponPlaneta(planeta) {
     var dato = {};
-    ['arco', 'orbita-porciento', 'orbita-plazas', 'orbita-nombre', 'orbita-guia'].forEach(function (id) {
+    ['arco', 'orbita-porciento', 'orbita-plazas'].forEach(function (id) {
       dato[id] = document.getElementById(id);
     });
     var arco = dato.arco;
@@ -179,9 +179,11 @@
         dato['orbita-porciento'].textContent, dato['orbita-plazas'].textContent]);
     }
     var elegido = planeta.classList.contains('on') ? null : planeta;
-    document.querySelectorAll('.planeta').forEach(function (p) {
+    var claves = document.querySelectorAll('.claves a');  // en el mismo orden que los planetas
+    document.querySelectorAll('.planeta').forEach(function (p, i) {
       p.classList.toggle('on', p === elegido);
       p.setAttribute('aria-pressed', p === elegido);
+      claves[i].classList.toggle('on', p === elegido);
     });
     var total = JSON.parse(arco.dataset.total);
     var ver = elegido ? [elegido.dataset.arco, elegido.dataset.porciento, elegido.dataset.plazas] : total;
@@ -190,12 +192,6 @@
     arco.setAttribute('opacity', ver[1] === '0 %' ? 0 : 1);
     dato['orbita-porciento'].textContent = ver[1];
     dato['orbita-plazas'].textContent = ver[2];
-    if (elegido) {
-      dato['orbita-nombre'].firstElementChild.textContent = elegido.dataset.nombre;
-      dato['orbita-nombre'].href = elegido.dataset.enlace;
-    }
-    dato['orbita-nombre'].hidden = !elegido;
-    dato['orbita-guia'].hidden = !!elegido;
   }
   document.addEventListener('click', function (e) {
     var planeta = e.target.closest('.planeta');

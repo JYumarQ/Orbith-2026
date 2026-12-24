@@ -1,5 +1,6 @@
 """Orbith en el teléfono (`/movil/`): solo consulta y con una sesión que no sale de ahí."""
 
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import PropertyMock, patch
@@ -11,6 +12,7 @@ from django.utils import timezone
 
 from contratos.models import CAlta
 from contratos.tests_ver_persona import BaseDePersonas
+from movil import dibujo
 from movil.inicio import porciento
 from movil.sesion import CLAVE_TELEFONO, CLAVE_UNIDADES
 from usuarios.middleware import CLAVE_ACTIVIDAD, MENSAJE_EXPULSION, MENSAJE_INACTIVIDAD
@@ -334,7 +336,28 @@ class InicioTest(ConPlantillaTest):
         r = self.inicio()
         self.assertEqual(len(r.context['mayores']), 8)
         self.assertContains(r, 'class="planeta"', count=8)
-        self.assertContains(r, 'Ver todas (9)')
+        self.assertContains(r, 'Ver todas (9)', count=1)
+
+    def test_cada_planeta_lleva_el_numero_de_su_unidad_en_la_lista(self):
+        self.mas_unidades(6)
+        self.entrar(self.admin)
+        r = self.inicio()
+        html = r.content.decode()
+        planetas = re.findall(r'<g class="planeta"[^>]*aria-label="([^"]+): \d+ % de ocupación".*?<text[^>]*>(\d+)</text></g>', html)
+        lista = html.split('class="claves"')[1].split('</div>')[0]
+        filas = re.findall(r'<a href="([^"]+)"><b[^>]*>(\d+)</b><span>([^<]+)</span><em>([^<]+)</em></a>', lista)
+        esperado = [(str(n), u['nombre']) for n, u in enumerate(r.context['mayores'], 1)]
+        self.assertEqual([(numero, nombre) for nombre, numero in planetas], esperado)
+        self.assertEqual([(numero, nombre) for _, numero, nombre, _ in filas], esperado)
+        self.assertEqual([(enlace, porciento) for enlace, _, _, porciento in filas],
+                         [(reverse('movil:unidad', args=[u['pk']]), '%d %%' % u['porciento'])
+                          for u in r.context['mayores']])
+        # La lista de la órbita sustituye a la sección que repetía las mismas unidades.
+        self.assertNotContains(r, 'Plazas por unidad')
+
+    def test_en_el_planeta_mas_pequeno_cabe_su_numero(self):
+        unidades = [{'aprobadas': n, 'porciento': 0, 'color': 0} for n in (1000, 1, 0)]
+        self.assertTrue(all(float(u['r']) >= 11 for u in dibujo.planetas(unidades)))
 
     def test_con_ocho_o_menos_no_sale_ver_todas(self):
         self.entrar(self.admin)
@@ -369,11 +392,13 @@ class InicioTest(ConPlantillaTest):
             with self.subTest(parte=parte, todo=todo):
                 self.assertEqual(porciento(parte, todo), esperado)
 
-    def test_las_mayores_dice_cuantas_son(self):
+    def test_unidades_sin_plazas_no_son_planetas_pero_estan_en_ver_todas(self):
         self.mas_unidades(6)
         CargoPlantilla.objects.exclude(pk__in=[self.cargo_a.pk, self.cargo_b.pk, self.cargo_p1.pk])             .update(cant_aprobada=0, cant_cubierta=0)
         self.entrar(self.admin)
-        self.assertContains(self.inicio(), 'Las 3 mayores. Ver todas')
+        r = self.inicio()
+        self.assertContains(r, 'class="planeta"', count=3)
+        self.assertContains(r, 'Ver todas (9)')
 
     def test_cuenta_sin_unidades(self):
         sin_nada = CustomUser.objects.create_user(username='sin_vp', password='x', es_moderador=True)

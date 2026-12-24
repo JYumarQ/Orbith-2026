@@ -29,6 +29,12 @@ h1,h2,h3,p{margin:0}
 .planeta{cursor:pointer;outline:none}
 .planeta .luz{opacity:0;transition:opacity .2s}
 .planeta.on .luz,.planeta:focus-visible .luz{opacity:1}
+.claves{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px;margin:8px 0}
+.claves a{display:flex;align-items:center;gap:7px;min-height:44px;padding:4px 6px;margin:0 -2px;border-radius:14px;font-size:14px;line-height:1.2}
+.claves a.on{background:var(--noche2)}
+.claves b{flex:none;width:23px;height:23px;border-radius:50%;color:var(--noche);display:grid;place-items:center}
+.claves span{flex:1;min-width:0;overflow-wrap:anywhere;hyphens:auto}
+.claves em{font-style:normal;color:#c7d2fe;white-space:nowrap;font-variant-numeric:tabular-nums}
 .guia{display:flex;justify-content:center;min-height:44px;align-items:center;text-align:center}
 .guia a{min-height:44px;padding:0 16px;border-radius:22px;background:var(--noche2);display:flex;align-items:center;gap:6px;font-weight:600}
 .guia a .i{width:18px;height:18px}
@@ -205,7 +211,6 @@ a{color:inherit;text-decoration:none}
 .elegidas .sin-fondo{background:none}
 .elegidas button{flex:none;max-width:240px}
 .elegidas button span{overflow:hidden;text-overflow:ellipsis}
-#orbita-nombre{font-weight:600}
 
 /* Etapas del histórico: se abren sin salirse de la línea del tiempo */
 .tiempo details{border:0;border-radius:0;background:none;overflow:visible}

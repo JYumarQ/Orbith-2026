@@ -44,6 +44,7 @@ CHANGELOG = [
         "titulo": "«Ver datos» con diseño nuevo",
         "cambios": [
             ("mejorado", "«Ver datos» (contratos, bajas y aspirantes): diseño nuevo, con lo más importante arriba y los datos en tarjetas. Los datos son los mismos."),
+            ("mejorado", "Teléfono: en el Inicio, cada planeta de la órbita lleva un número, y debajo sale la lista con el nombre y la ocupación de cada unidad."),
             ("corregido", "Años de servicio: al escribir el año de la F. Alta Ininterrumpida, el cálculo podía fallar si la persona tenía años anteriores."),
         ],
     },
