@@ -25,6 +25,8 @@ from contratos.views import (ExportarContratoWordView, ExportarHistoricoPDFView,
                              ModeloMovimientoDocxView, _persona_del_registro)
 from core.nombres_descarga import nombre_de_persona
 from dashboard.ventanas import VENTANAS, ventana_excel
+from informe_inteligente.motor import ConfiguracionInformeInvalida
+from informe_inteligente.views import documento as documento_inteligente
 from informes_anexo import cifras
 from informes_anexo.views import (MODO_17, MODO_17_1, MODO_AMBOS, ExportarAnexo17_2ExcelView,
                                   ExportarAnexoExcelView, ResumenExcelView, cifra_del_resumen)
@@ -33,18 +35,22 @@ from usuarios.alcance import rotulo_de_alcance
 
 from .armazon import aviso, de_unidades, pantalla_movil
 from .ficha import exigir_persona
+from .inteligente import admite_unidades, calcular, mes_de, nombre_de, unidades_de
 from .sesion import CLAVE_MES, con_mes
 from .views import LISTAS
 from .vistas_anexos import alcance
 from .vistas_cierres import cifra_pedida, solo_cierres
 from .vistas_contrato import TITULOS, contrato_visible, datos_guardados
 from .vistas_informes import informe_pedido, periodo_del_informe
+from .vistas_inteligente import con_borrador, no_se_puede, rotulo_del_mes
 from .vistas_plantilla import solo_resumen
 
 logger = logging.getLogger(__name__)
 
 HOY = 'Información actual'
 ROTULOS = {'pdf': 'PDF', 'word': 'Word', 'excel': 'Excel'}
+# Informe Inteligente con demasiadas filas: las primeras o solo las cifras.
+MODOS = ('recortado', 'resumen')
 
 
 class NoSalio(Exception):
@@ -191,6 +197,26 @@ def informe(request, uo_ids, filtro, clave, formato):
         raise Http404('Ese formato no existe.')
     return entregar(request, este.exportar[formato].as_view()(request), este.titulo,
                     periodo_del_informe(request, clave) or periodo_elegido(request))
+
+
+@descarga
+@de_unidades
+@con_borrador
+def inteligente(request, este, formato):
+    """El informe que se está viendo. `?modo=`: `recortado` o `resumen`, si es muy grande."""
+    if formato not in ROTULOS:
+        raise Http404('Ese formato no existe.')
+    try:
+        datos = calcular(request, este)
+    except ConfiguracionInformeInvalida as error:
+        return no_se_puede(request, este, str(error), estado=400)
+    modo = request.GET.get('modo')
+    return entregar(
+        request, documento_inteligente(request.user, datos, formato, modo if modo in MODOS else 'completo',
+                                       este['nombre']),
+        nombre_de(este), 'Cierre de %s' % rotulo_del_mes(este) if mes_de(este) else HOY,
+        ', '.join(unidades_de(este)) or (rotulo_de_alcance(request.user) if admite_unidades(este)
+                                         else 'Sin filtro de unidad'))
 
 
 # --------------------------------------------------------------------------

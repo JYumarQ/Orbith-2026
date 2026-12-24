@@ -31,10 +31,12 @@ MENU = [
     ('anexo17_2', 'Anexo 17.2', None, None, None),
     ('cierres', 'Cierres', None, None, ve_cierres),
     ('informes', 'Informes RRHH', 'informes', 't-cia', None),
+    ('inteligente', 'Informe Inteligente', 'int', 't-fuc', None),
 ]
 
 # Direcciones que no son una pantalla: no se puede volver a ellas.
-SIN_PANTALLA = ('entrar', 'salir', 'unidades', 'mes')
+SIN_PANTALLA = ('entrar', 'salir', 'unidades', 'mes', 'inteligente_unidades', 'inteligente_mes',
+                'inteligente_quitar', 'inteligente_guardar', 'inteligente_compartir')
 
 
 def direccion_movil(direccion):
@@ -71,6 +73,17 @@ def iniciales(nombre):
     return letras.upper()
 
 
+def _guardar_ya(sesion):
+    """Lo que se apuntó antes de la pantalla (la última actividad) se guarda ahora.
+
+    Django guarda la sesión entera al terminar la página. Si es lenta y mientras tanto se
+    toca otra cosa, escribiría encima lo de antes: las unidades, el mes o el informe a medias.
+    """
+    if sesion.modified:
+        sesion.save()
+        sesion.modified = False
+
+
 def pantalla_movil(vista):
     """Decorador de todas las pantallas del teléfono.
 
@@ -84,6 +97,7 @@ def pantalla_movil(vista):
             return redirect('movil:entrar')
         request.es_movil = True
         con_unidades(request)
+        _guardar_ya(request.session)
         try:
             respuesta = vista(request, *args, **kwargs)
         except PermissionDenied as error:

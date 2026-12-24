@@ -23,6 +23,8 @@ import hashlib
 import os
 import re
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import tarfile
@@ -208,6 +210,42 @@ def _nginx():
     return lineas
 
 
+def _certificado(puerto=443):
+    """El certificado público que Orbith enseña a quien entra (lo necesita la app del
+    teléfono para reconocer el servidor). Se le pide a Nginx como una visita más; la clave
+    privada ni se ve ni hace falta."""
+    from django.conf import settings
+    # Nginx tiene otras páginas en el mismo puerto y elige por el nombre.
+    nombre = next((h for h in settings.ALLOWED_HOSTS if '*' not in h and h != 'localhost'), 'localhost')
+    contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    # Es autofirmado: se quiere leer, no comprobar.
+    contexto.check_hostname = False
+    contexto.verify_mode = ssl.CERT_NONE
+    try:
+        from cryptography import x509
+        with socket.create_connection(('127.0.0.1', puerto), timeout=5) as conexion:
+            with contexto.wrap_socket(conexion, server_hostname=nombre) as segura:
+                crudo = segura.getpeercert(binary_form=True)
+        certificado = x509.load_der_x509_certificate(crudo)
+        try:
+            nombres = certificado.extensions.get_extension_for_class(
+                x509.SubjectAlternativeName).value.get_values_for_type(x509.DNSName)
+        except x509.ExtensionNotFound:
+            nombres = []
+        return [
+            'Pedido como: %s' % nombre,
+            'A nombre de: %s' % certificado.subject.rfc4514_string(),
+            'Emitido por: %s' % certificado.issuer.rfc4514_string(),
+            'Vale para: %s' % (', '.join(nombres) or '(no lo dice)'),
+            'Válido: del %s al %s' % (certificado.not_valid_before_utc.strftime('%d/%m/%Y'),
+                                      certificado.not_valid_after_utc.strftime('%d/%m/%Y')),
+            'Huella SHA-256: %s' % hashlib.sha256(crudo).hexdigest(),
+            ssl.DER_cert_to_PEM_cert(crudo).strip(),
+        ]
+    except (ImportError, OSError, ValueError) as fallo:
+        return ['No se pudo leer (puerto %s de este equipo): %s' % (puerto, fallo)]
+
+
 def _postgres():
     from django.db import connection
     lineas = []
@@ -278,6 +316,7 @@ def diagnostico():
     secciones.append(('Actualizar desde la web: ¿puede Orbith reiniciarse solo?',
                       ['%s · %s' % ('SÍ' if posible else 'NO', explicacion)]))
     secciones.append(('Nginx', _nginx()))
+    secciones.append(('Certificado público del servidor', _certificado()))
 
     libre = shutil.disk_usage(padre).free if padre.exists() else 0
     carpetas = ['Carpeta de las versiones: %s · escribible: %s · libre: %s' % (padre, _escribible(padre), _mb(libre))]

@@ -1,0 +1,21 @@
+{% extends 'movil/inteligente/paso.html' %}{% load movil %}
+{% block cuerpo %}
+{% for titulo_lista, nombre, marcadas, vistas, resto in listas %}<section><h3>{{ titulo_lista }}</h3><div class="fichas">
+{% for clave, texto in vistas %}<label class="ficha"><input type="checkbox" name="{{ nombre }}" value="{{ clave }}" {% if clave in marcadas %}checked{% endif %}>{{ texto }}</label>
+{% endfor %}</div>{% if resto %}<details class="mas"><summary class="vermas">Ver las otras {{ resto|length }}{% icono 'abajo' %}</summary><div class="fichas">
+{% for clave, texto in resto %}<label class="ficha"><input type="checkbox" name="{{ nombre }}" value="{{ clave }}">{{ texto }}</label>
+{% endfor %}</div></details>{% endif %}</section>{% endfor %}
+<details {% if mas_opciones or error %}open{% endif %}><summary class="fila"><span class="t"><b>Más opciones</b><span class="sub">Ordenar el listado y cruzar dos datos</span></span>{% icono 'ir' 'g' %}</summary><div class="dentro">
+<label for="ordenar_por">Ordenar el listado por</label><select name="ordenar_por" id="ordenar_por"><option value="">Sin orden especial</option>{% for clave, texto in ordenables %}<option value="{{ clave }}" {% if clave == este.configuracion.ordenar_por %}selected{% endif %}>{{ texto }}</option>{% endfor %}</select>
+<label for="direccion">Sentido</label><select name="direccion" id="direccion"><option value="asc">De menor a mayor</option><option value="desc" {% if este.configuracion.orden_direccion == 'desc' %}selected{% endif %}>De mayor a menor</option></select>
+{% if cruzables|length > 1 %}<label for="filas">Cruzar: en las filas</label><select name="filas" id="filas"><option value="">Nada</option>{% for clave, texto in cruzables %}<option value="{{ clave }}" {% if clave == cruce.filas %}selected{% endif %}>{{ texto }}</option>{% endfor %}</select>
+<label for="columnas">Cruzar: en las columnas</label><select name="columnas" id="columnas"><option value="">Nada</option>{% for clave, texto in cruzables %}<option value="{{ clave }}" {% if clave == cruce.columnas %}selected{% endif %}>{{ texto }}</option>{% endfor %}</select>{% endif %}
+</div></details>
+<section><h3>Tu informe</h3><div class="panel sin resumido">
+<div class="campo"><span>Sobre</span><b>{{ fuente }}</b></div>
+{% if filtro.filtro_uo_opciones %}<div class="campo"><span>Unidades</span><b>{{ rotulo_unidades }}</b></div>{% endif %}
+<div class="campo"><span>Mes</span><b>{{ rotulo_mes|default:'Información actual' }}</b></div>
+<div class="campo"><span>Datos</span><b>{{ datos|default:'Ninguno todavía' }}</b></div>
+<div class="campo"><span>Filtros</span><b>{% for f in filtros %}{{ f.que }} {{ f.valor }}{% if not forloop.last %}<br>{% endif %}{% empty %}Ninguno{% endfor %}</b></div>
+</div></section>
+{% endblock %}

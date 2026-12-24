@@ -1,0 +1,15 @@
+{% extends 'movil/inteligente/paso.html' %}{% load movil %}
+{% block cuerpo %}
+<input type="hidden" name="orden" id="orden" value="{{ elegidos|join:',' }}">
+<p class="sub" id="elegidos" aria-live="polite">Salen en el orden en que los marques.</p>
+<div class="busca">{% icono 'buscar' %}<input type="text" data-filtra="datos" autocomplete="off" aria-label="Buscar un dato" placeholder="Buscar un dato"></div>
+{% if mas_usados %}<section data-sin-buscar><h3>Los más usados</h3><div class="fichas">
+{% for clave, texto in mas_usados %}<label class="ficha {% if clave in elegidos %}on{% endif %}" for="dato-{{ clave }}">{{ texto }}</label>
+{% endfor %}</div></section>{% endif %}
+<div id="datos">
+{% for g in grupos %}<details data-grupo><summary class="fila"><span class="tono {{ g.dibujo.1 }}">{% icono g.dibujo.0 %}</span><span class="t"><b>{{ g.nombre }}</b><span class="sub" data-cuenta>{% if g.elegidos %}{{ g.elegidos }} de {% endif %}{{ g.campos|length }}</span></span>{% icono 'ir' 'g' %}</summary><div class="dentro">
+{% for clave, texto in g.campos %}<label class="marca" data-texto="{{ texto }}"><input type="checkbox" name="campo" id="dato-{{ clave }}" value="{{ clave }}" {% if clave in elegidos %}checked{% endif %}><span>{{ texto }}</span><u>{% icono 'si' %}</u></label>
+{% endfor %}</div></details>
+{% endfor %}<p data-nada hidden>No hay ningún dato con ese nombre.</p></div>
+{% if no_guardados %}<p class="sub">Hay {{ no_guardados }} {{ no_guardados|pluralize:'dato,datos' }} que no salen porque no se guardan en los cierres. Con la información actual sí están.</p>{% endif %}
+{% endblock %}

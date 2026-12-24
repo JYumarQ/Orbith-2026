@@ -1,0 +1,11 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="sub">{{ este.nombre|default:'Sin guardar todavía' }}</p><p class="titular">No se puede ver el informe</p>
+{% include 'movil/partials/pildora_unidades.html' %}{% endblock %}
+{% block papel %}
+{% include 'movil/inteligente/perdidos.html' %}
+<p>{{ motivo }}</p>
+{% if faltan %}<div class="panel sin">{% for f in faltan %}<div class="campo"><span>{{ f }}</span></div>{% endfor %}</div>
+<form method="post" action="{{ accion_mes }}" data-recarga>{% csrf_token %}<input type="hidden" name="volver" value="{{ request.path }}"><button class="btn pri" name="mes" value="">Ver la información actual</button></form>{% endif %}
+<a class="btn" href="{% url 'movil:inteligente_paso' 2 %}">Cambiar datos o filtros</a>
+{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_unidades.html' %}{% if meses %}{% include 'movil/partials/hoja_mes.html' %}{% endif %}{% endblock %}

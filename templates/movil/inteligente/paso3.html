@@ -1,0 +1,18 @@
+{% extends 'movil/inteligente/paso.html' %}{% load movil %}
+{% block fichas %}{% include 'movil/partials/pildora_unidades.html' %}{% endblock %}
+{% block antes %}
+{% if filtros %}<form method="post" action="{% url 'movil:inteligente_quitar' %}" data-recarga>{% csrf_token %}
+{% for f in filtros %}<div class="fila"><a class="t" href="{% url 'movil:inteligente_filtro' f.campo %}?n={{ forloop.counter0 }}"><span class="sub">{{ f.que }}</span>{% if f.valor %}<b>{{ f.valor }}</b>{% endif %}</a><button class="ico" name="n" value="{{ forloop.counter0 }}" aria-label="Quitar el filtro {{ f.que }}">{% icono 'no' %}</button></div>
+{% endfor %}</form>
+{% if filtros|length > 1 %}<p class="sub">Salen los que cumplen todos los filtros a la vez.</p>{% endif %}
+{% else %}<p>Sin filtros salen todos. Añade uno para quedarte solo con una parte, por ejemplo las mujeres o los mayores de 60 años.</p>{% endif %}
+<button type="button" class="btn" data-abre="hoja-campos">{% icono 'mas' %}Añadir un filtro</button>
+{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_unidades.html' %}{% if meses %}{% include 'movil/partials/hoja_mes.html' %}{% endif %}
+<div class="capa" id="hoja-campos" hidden><div class="velo" data-cierra></div>
+<div class="hoja larga" role="dialog" aria-modal="true" aria-label="Elegir el dato"><h3>¿Por qué dato?</h3>
+<div class="busca">{% icono 'buscar' %}<input type="text" data-filtra="campos" autocomplete="off" aria-label="Buscar un dato" placeholder="Buscar un dato"></div>
+<div class="lista" id="campos">{% for g in grupos %}<section data-grupo><h4>{{ g.nombre }}</h4>
+{% for clave, texto in g.campos %}<a class="marca" data-texto="{{ texto }}" href="{% url 'movil:inteligente_filtro' clave %}"><span>{{ texto }}</span>{% icono 'ir' %}</a>
+{% endfor %}</section>{% endfor %}<p data-nada hidden>No hay ningún dato con ese nombre.</p></div>
+<button type="button" class="btn" style="margin-top:12px" data-cierra>Cancelar</button></div></div>{% endblock %}

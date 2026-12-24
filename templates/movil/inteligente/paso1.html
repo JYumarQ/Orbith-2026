@@ -1,0 +1,7 @@
+{% extends 'movil/inteligente/paso.html' %}{% load movil %}
+{% block fichas %}{% include 'movil/partials/pildora_unidades.html' %}{% endblock %}
+{% block antes %}<form method="post" action="{% url 'movil:inteligente_paso' 1 %}" data-recarga>{% csrf_token %}
+{% for clave, texto, dibujo, tono in fuentes %}<button class="op {% if clave == este.fuente %}on{% endif %}" name="fuente" value="{{ clave }}" aria-pressed="{% if clave == este.fuente %}true{% else %}false{% endif %}"><span class="tono {{ tono }}">{% icono dibujo %}</span><b>{{ texto }}</b>{% if clave == este.fuente %}{% icono 'si' %}{% endif %}</button>
+{% endfor %}</form>
+{% if este.configuracion.campos %}<p class="sub">Si cambias de tema, se quitan los datos y los filtros que ya elegiste.</p>{% endif %}{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_unidades.html' %}{% if meses %}{% include 'movil/partials/hoja_mes.html' %}{% endif %}{% endblock %}

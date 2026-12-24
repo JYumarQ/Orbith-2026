@@ -22,6 +22,7 @@ ICONOS = {
     'perfil': 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1-6 15-6 16 0',
     'salir': 'M14 4H5v16h9M10 12h11M17 8l4 4-4 4',
     'bajar': 'M12 4v11M7 11l5 5 5-5M4 20h16',
+    'mas': 'M12 5v14M5 12h14',
     'si': 'M5 13l4 4L19 7',
     'no': 'M6 6l12 12M18 6L6 18',
     'gente': 'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 20c.6-5 12.4-5 13 0M16 5.5a3.5 3.5 0 0 1 0 6.5M18.5 15.2c1.7.8 2.8 2.3 3 4.8',
@@ -72,6 +73,24 @@ def oscuro(color):
 @register.filter
 def hasta_cien(porciento):
     return min(porciento, 100)
+
+
+@register.filter
+def coma(numero):
+    """`11.4` → `11,4` y `100.0` → `100`, como se escriben en español."""
+    return f'{numero:g}'.replace('.', ',')
+
+
+@register.filter
+def espacios(texto):
+    """`6.443.721,00` (así lo da el PC) → `6 443 721,00`, como el resto de la app."""
+    return str(texto).replace('.', '\u00a0')
+
+
+@register.filter
+def en(lista, puesto):
+    """El elemento de `lista` que va en ese puesto, contando desde cero."""
+    return lista[puesto]
 
 
 register.filter(iniciales)

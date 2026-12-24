@@ -64,7 +64,7 @@ MESES_ABREVIADOS = {
 
 from strorganizativa.jerarquia import ordenar_con_jerarquia
 from strorganizativa.models import UnidadOrganizativa
-from usuarios.alcance import unidades_de_portada
+from usuarios.alcance import unidades_de_portada, ve_toda_la_empresa
 
 
 def _contexto_index(request):
@@ -165,21 +165,25 @@ def campos_del_modelo(request, modelo_raiz):
 
 
 def _preparar_datos_informe(request):
+    """Lee la configuración enviada por POST (modelo raíz + configuración JSON)."""
+    return preparar_datos(
+        request.user, request.POST.get("modelo_raiz", MODELO_RAIZ_POR_DEFECTO),
+        _leer_configuracion(request.POST.get("configuracion")),
+        # Período del cierre elegido en el selector superior. Vacío = datos vivos,
+        # que es como se comporta el módulo por defecto.
+        (request.POST.get("periodo") or "").strip() or None)
+
+
+def preparar_datos(usuario, modelo_raiz, configuracion, periodo=None):
     """
-    Lee la configuración enviada por POST (modelo raíz + configuración JSON)
-    y arma todo lo necesario para pintar o exportar un informe: definición
+    Arma todo lo necesario para pintar o exportar un informe: definición
     del modelo, queryset ya filtrado, columnas elegidas e indicadores/
     desgloses. No pagina ni resuelve las filas — eso lo decide cada
     llamador (la vista previa solo necesita una página; las exportaciones
-    necesitan el queryset completo).
+    necesitan el queryset completo). La usan el PC y el teléfono.
     """
-    modelo_raiz = request.POST.get("modelo_raiz", MODELO_RAIZ_POR_DEFECTO)
-    configuracion = _leer_configuracion(request.POST.get("configuracion"))
+    _validar_configuracion(configuracion)
     _obtener_definicion(modelo_raiz)  # valida que el modelo exista
-
-    # Período del cierre elegido en el selector superior. Vacío = datos vivos,
-    # que es como se comporta el módulo por defecto.
-    periodo = (request.POST.get("periodo") or "").strip() or None
     if periodo and periodo not in dict(_opciones_periodos_cerrados()):
         raise ConfiguracionInformeInvalida(
             "El período seleccionado no tiene un cierre declarado.")
@@ -189,7 +193,7 @@ def _preparar_datos_informe(request):
     # de la fuente viva (sus campos tienen otras rutas ORM).
     definicion_modelo, _ = resolver_definicion(modelo_raiz, periodo)
 
-    queryset = construir_queryset(modelo_raiz, configuracion, request.user, periodo)
+    queryset = construir_queryset(modelo_raiz, configuracion, usuario, periodo)
     keys_campos = configuracion["campos"]
 
     rutas_precarga = obtener_rutas_select_related(definicion_modelo, keys_campos)
@@ -413,7 +417,7 @@ def comprobar_exportacion(request):
         datos["total_registros"]))
 
 
-def _contexto_de_exportacion(request, datos):
+def _contexto_de_exportacion(usuario, datos, modo, nombre, descripcion):
     """Todo lo que comparten el PDF, el Word y el Excel del módulo.
 
     La cabecera imita a la de Informes RRHH: logo, empresa, territorio, quién
@@ -429,7 +433,6 @@ def _contexto_de_exportacion(request, datos):
     config = Configuracion.objects.first()
     definicion = datos["definicion_modelo"]
 
-    modo = request.POST.get("modo") or "completo"
     if modo == "resumen":
         filas = []
     elif modo == "recortado":
@@ -447,12 +450,13 @@ def _contexto_de_exportacion(request, datos):
     for columna, peso in zip(columnas, pesos):
         columna["ancho"] = round(peso * 100, 2)
 
-    unidades = unidades_de_portada(request.user, _unidades_del_informe(request, datos))
+    unidades = unidades_de_portada(usuario, _unidades_del_informe(usuario, datos))
 
     return {
-        "titulo_informe": definicion["label"],
-        "informe_nombre": (request.POST.get("informe_nombre") or "").strip(),
-        "informe_descripcion": (request.POST.get("informe_descripcion") or "").strip(),
+        # La gemela de un mes cerrado no lleva nombre propio: el de su fuente.
+        "titulo_informe": REGISTRO_MODELOS[datos["modelo_raiz"]]["label"],
+        "informe_nombre": (nombre or "").strip(),
+        "informe_descripcion": (descripcion or "").strip(),
         "filtros_aplicados": exportacion.describir_filtros(
             definicion, datos["configuracion"]),
 
@@ -474,32 +478,35 @@ def _contexto_de_exportacion(request, datos):
                           if config and config.provincia_entidad_id else ""),
         "cab_unidades": unidades,
         "cab_unidades_resumen": ", ".join(unidades) if unidades else "Todas las unidades",
-        "cab_exportado_por": (getattr(request.user, "nombre_completo", None)
-                              or getattr(request.user, "username", "") or ""),
+        "cab_exportado_por": (getattr(usuario, "nombre_completo", None)
+                              or getattr(usuario, "username", "") or ""),
         "fecha_generacion": exportacion.fecha_generacion_es(),
         "periodo_texto": datos["periodo"] or "Información actual",
     }
 
 
-def _unidades_del_informe(request, datos):
+def _unidades_del_informe(usuario, datos):
     """Las unidades filtradas, si las hay. Para la cabecera del documento.
 
     En Informes RRHH la unidad es un control fijo y siempre se sabe cuál es.
     Aquí viaja como un filtro más, así que hay que buscarla entre las
-    condiciones; si no está, el informe es de toda la empresa.
+    condiciones; si no está, el informe es de toda la empresa. Viaja por su
+    nombre, y solo cuenta si la elige: «no es Nuevitas» no elige ninguna.
     """
-    ids = []
+    nombres = []
     for filtro in (datos["configuracion"].get("filtros") or []):
-        if isinstance(filtro, dict) and filtro.get("campo") == "unidad_organizativa":
-            valor = filtro.get("valor")
-            ids.extend(valor if isinstance(valor, (list, tuple)) else [valor])
-
-    ids = [str(v) for v in ids if str(v).isdigit()]
-    if not ids:
+        if (isinstance(filtro, dict) and filtro.get("campo") == "unidad_organizativa"
+                and filtro.get("operador") in ("igual", "en_lista")):
+            nombres.extend(_normalizar_lista(filtro.get("valor")))
+    if not nombres:
         return []
-    return list(UnidadOrganizativa.objects.filter(pk__in=ids)
-                .order_by("orden_informe", "descripcion")
-                .values_list("descripcion", flat=True))
+
+    elegidas = UnidadOrganizativa.objects.filter(descripcion__in=nombres).order_by(
+        "orden_informe", "descripcion")
+    if not ve_toda_la_empresa(usuario):
+        # Un informe compartido puede llevar unidades de otros: de esas no hay ni una fila.
+        elegidas = elegidas.filter(pk__in=usuario.unidades.values("pk"))
+    return list(elegidas.values_list("descripcion", flat=True)) or nombres
 
 
 def _nombre_de_descarga(context, extension):
@@ -510,81 +517,87 @@ def _nombre_de_descarga(context, extension):
                              extension=extension)
 
 
-@login_required
-@require_POST
-def exportar_pdf(request):
-    """El informe en PDF, con la misma imagen que los de RRHH."""
-    try:
-        datos = _preparar_datos_informe(request)
-    except ConfiguracionInformeInvalida as e:
-        return HttpResponse(str(e), status=400)
+def documento(usuario, datos, formato, modo="completo", nombre="", descripcion=""):
+    """El archivo del informe en `pdf`, `word` o `excel`, con la misma imagen que los de
+    RRHH. `datos` es lo que devuelve `preparar_datos`. La usan el PC y el teléfono."""
+    return _DOCUMENTOS[formato](usuario, datos, modo or "completo", nombre, descripcion)
 
-    context = _contexto_de_exportacion(request, datos)
-    html = get_template("pages/informe_inteligente/partials/informe_pdf.html").render(context)
 
-    response = HttpResponse(content_type="application/pdf")
+def _respuesta_de_archivo(context, extension, tipo):
+    response = HttpResponse(content_type=tipo)
     response["Content-Disposition"] = (
-        'attachment; filename="%s"' % _nombre_de_descarga(context, "pdf"))
+        'attachment; filename="%s"' % _nombre_de_descarga(context, extension))
+    return response
+
+
+def _documento_pdf(*datos_del_informe):
+    context = _contexto_de_exportacion(*datos_del_informe)
+    html = get_template("pages/informe_inteligente/partials/informe_pdf.html").render(context)
+    response = _respuesta_de_archivo(context, "pdf", "application/pdf")
     if pisa.CreatePDF(html, dest=response).err:
         return HttpResponse("Hubo un error al generar el PDF", status=500)
     return response
 
 
-@login_required
-@require_POST
-def exportar_word(request):
-    """El informe en Word.
-
-    Se construye por código y no desde una plantilla `.docx` como los de RRHH:
+def _documento_word(*datos_del_informe):
+    """Se construye por código y no desde una plantilla `.docx` como los de RRHH:
     las plantillas de docxtpl repiten FILAS, y aquí el número de COLUMNAS lo
     elige el usuario en el panel de campos. No hay forma de expresar eso en una
     plantilla, así que la imagen se replica aquí.
     """
+    context = _contexto_de_exportacion(*datos_del_informe)
+    response = _respuesta_de_archivo(
+        context, "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    documento_word_del_informe(context).save(response)
+    return response
+
+
+def _documento_excel(usuario, datos, modo, nombre, descripcion):
+    """Portada, resumen y datos, como los de RRHH.
+
+    Sin avisos de tamaño: una hoja de cálculo no pagina ni tiene ancho de papel,
+    así que es justamente la salida a la que se invita cuando el informe no cabe
+    en un documento. El modo se ignora a propósito y va siempre completo: si el
+    Excel también recortara, el usuario se quedaría sin NINGUNA forma de obtener
+    el listado entero.
+    """
+    context = _contexto_de_exportacion(usuario, datos, "completo", nombre, descripcion)
+    response = _respuesta_de_archivo(
+        context, "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    libro_excel_del_informe(context).save(response)
+    return response
+
+
+_DOCUMENTOS = {"pdf": _documento_pdf, "word": _documento_word, "excel": _documento_excel}
+
+
+def _exportar(request, formato):
+    """`documento` con lo que envía el formulario del PC."""
     try:
         datos = _preparar_datos_informe(request)
     except ConfiguracionInformeInvalida as e:
         return HttpResponse(str(e), status=400)
+    return documento(request.user, datos, formato, request.POST.get("modo"),
+                     request.POST.get("informe_nombre"), request.POST.get("informe_descripcion"))
 
-    context = _contexto_de_exportacion(request, datos)
-    documento = documento_word_del_informe(context)
 
-    response = HttpResponse(
-        content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-    response["Content-Disposition"] = (
-        'attachment; filename="%s"' % _nombre_de_descarga(context, "docx"))
-    documento.save(response)
-    return response
+@login_required
+@require_POST
+def exportar_pdf(request):
+    return _exportar(request, "pdf")
+
+
+@login_required
+@require_POST
+def exportar_word(request):
+    return _exportar(request, "word")
 
 
 @login_required
 @require_POST
 def exportar_excel(request):
-    """El informe en Excel: portada, resumen y datos, como los de RRHH.
+    return _exportar(request, "excel")
 
-    Sin avisos de tamaño: una hoja de cálculo no pagina ni tiene ancho de papel,
-    así que es justamente la salida a la que se invita cuando el informe no cabe
-    en un documento. Va siempre completo.
-    """
-    try:
-        datos = _preparar_datos_informe(request)
-    except ConfiguracionInformeInvalida as e:
-        return HttpResponse(str(e), status=400)
-
-    # El modo que eligió el usuario vale para el PDF y el Word; aquí se ignora
-    # a propósito. Si el Excel también recortara, el usuario se quedaría sin
-    # NINGUNA forma de obtener el listado completo.
-    request.POST = request.POST.copy()
-    request.POST['modo'] = 'completo'
-
-    context = _contexto_de_exportacion(request, datos)
-    libro = libro_excel_del_informe(context)
-
-    response = HttpResponse(
-        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    response["Content-Disposition"] = (
-        'attachment; filename="%s"' % _nombre_de_descarga(context, "xlsx"))
-    libro.save(response)
-    return response
 
 def _leer_configuracion(configuracion_cruda):
     """
@@ -598,7 +611,10 @@ def _leer_configuracion(configuracion_cruda):
         raise ConfiguracionInformeInvalida(
             "La configuración del informe llegó dañada. Vuelva a cargar la página."
         )
+    return _validar_configuracion(configuracion)
 
+
+def _validar_configuracion(configuracion):
     if not isinstance(configuracion, dict):
         raise ConfiguracionInformeInvalida("La configuración del informe no tiene el formato esperado.")
 
@@ -662,6 +678,43 @@ def _resolver_valor_por_ruta(objeto, ruta):
     return valor
 
 
+def _nombre_valido(nombre):
+    nombre = (nombre or "").strip()
+    if not nombre:
+        raise ConfiguracionInformeInvalida("El informe necesita un nombre.")
+    if len(nombre) > 150:
+        raise ConfiguracionInformeInvalida("El nombre no puede superar los 150 caracteres.")
+    return nombre
+
+
+def _descripcion_valida(descripcion):
+    descripcion = (descripcion or "").strip()
+    if len(descripcion) > 300:
+        raise ConfiguracionInformeInvalida("La descripción no puede superar los 300 caracteres.")
+    return descripcion or None
+
+
+def guardar_informe(usuario, nombre, modelo_raiz, configuracion, descripcion="", informe=None):
+    """Guarda un informe entre los favoritos de `usuario`, o reemplaza `informe`, que tiene
+    que ser suyo: eso lo comprueba quien llama. La usan el PC y el teléfono."""
+    valores = {"nombre": _nombre_valido(nombre), "descripcion": _descripcion_valida(descripcion)}
+    if modelo_raiz not in REGISTRO_MODELOS:
+        raise ConfiguracionInformeInvalida("El tipo de informe no es válido.")
+    # `modelo_raiz` y `configuracion` se actualizan siempre juntos: los campos y
+    # filtros guardados solo tienen sentido dentro de su propio modelo, y dejar
+    # uno viejo con la otra nueva rompería el informe.
+    valores.update(modelo_raiz=modelo_raiz, configuracion=_validar_configuracion(configuracion))
+
+    if informe is None:
+        informe = InformePersonalizado.objects.create(usuario=usuario, es_plantilla=False, **valores)
+        InformeFavorito.objects.create(usuario=usuario, informe=informe)
+        return informe
+    for campo, valor in valores.items():
+        setattr(informe, campo, valor)
+    informe.save()
+    return informe
+
+
 @login_required
 @require_POST
 def guardar_favorito(request):
@@ -670,31 +723,15 @@ def guardar_favorito(request):
     como favorito del usuario, en un solo paso (así lo pide el flujo del
     mockup: "Guardar como favorito" es una sola acción).
     """
-    nombre = request.POST.get("nombre", "").strip()
-    descripcion = request.POST.get("descripcion", "").strip()
-    modelo_raiz = request.POST.get("modelo_raiz", MODELO_RAIZ_POR_DEFECTO)
-
-    if not nombre:
-        return JsonResponse({"error": "El informe necesita un nombre."}, status=400)
-    if len(nombre) > 150:
-        return JsonResponse({"error": "El nombre no puede superar los 150 caracteres."}, status=400)
-    if modelo_raiz not in REGISTRO_MODELOS:
-        return JsonResponse({"error": "El tipo de informe no es válido."}, status=400)
-
     try:
-        configuracion = _leer_configuracion(request.POST.get("configuracion"))
+        _nombre_valido(request.POST.get("nombre"))
+        informe = guardar_informe(
+            request.user, request.POST.get("nombre"),
+            request.POST.get("modelo_raiz", MODELO_RAIZ_POR_DEFECTO),
+            _leer_configuracion(request.POST.get("configuracion")),
+            request.POST.get("descripcion"))
     except ConfiguracionInformeInvalida as e:
         return JsonResponse({"error": str(e)}, status=400)
-
-    informe = InformePersonalizado.objects.create(
-        nombre=nombre,
-        descripcion=descripcion or None,
-        modelo_raiz=modelo_raiz,
-        configuracion=configuracion,
-        usuario=request.user,
-        es_plantilla=False,
-    )
-    InformeFavorito.objects.create(usuario=request.user, informe=informe)
 
     from progreso.servicios import completar_tarea
     completar_tarea(request.user, 'primer_informe_favorito')
@@ -735,35 +772,19 @@ def editar_favorito(request, informe_id):
     """
     informe = get_object_or_404(InformePersonalizado, pk=informe_id, usuario=request.user)
 
-    nombre = request.POST.get("nombre", "").strip()
-    descripcion = request.POST.get("descripcion", "").strip()
-
-    if not nombre:
-        return JsonResponse({"error": "El informe necesita un nombre."}, status=400)
-    if len(nombre) > 150:
-        return JsonResponse({"error": "El nombre no puede superar los 150 caracteres."}, status=400)
-    if len(descripcion) > 300:
-        return JsonResponse({"error": "La descripción no puede superar los 300 caracteres."}, status=400)
-
-    informe.nombre = nombre
-    informe.descripcion = descripcion or None
-
-    if request.POST.get("reemplazar_configuracion") == "true":
-        modelo_raiz = request.POST.get("modelo_raiz", MODELO_RAIZ_POR_DEFECTO)
-        if modelo_raiz not in REGISTRO_MODELOS:
-            return JsonResponse({"error": "El tipo de informe no es válido."}, status=400)
-        try:
-            configuracion = _leer_configuracion(request.POST.get("configuracion"))
-        except ConfiguracionInformeInvalida as e:
-            return JsonResponse({"error": str(e)}, status=400)
-
-        # `modelo_raiz` y `configuracion` se actualizan siempre juntos: los
-        # campos y filtros guardados solo tienen sentido dentro de su propio
-        # modelo, y dejar uno viejo con la otra nueva rompería el informe.
-        informe.modelo_raiz = modelo_raiz
-        informe.configuracion = configuracion
-
-    informe.save()
+    try:
+        informe.nombre = _nombre_valido(request.POST.get("nombre"))
+        informe.descripcion = _descripcion_valida(request.POST.get("descripcion"))
+        if request.POST.get("reemplazar_configuracion") == "true":
+            guardar_informe(
+                request.user, informe.nombre,
+                request.POST.get("modelo_raiz", MODELO_RAIZ_POR_DEFECTO),
+                _leer_configuracion(request.POST.get("configuracion")),
+                informe.descripcion, informe=informe)
+        else:
+            informe.save()
+    except ConfiguracionInformeInvalida as e:
+        return JsonResponse({"error": str(e)}, status=400)
     return JsonResponse({"ok": True, "informe_id": informe.id, "nombre": informe.nombre})
 
 
@@ -807,10 +828,9 @@ def datos_evolucion(request):
     })
 
 
-@login_required
-@require_POST
-def compartir_favorito(request, informe_id):
-    """Envía un informe guardado a otros usuarios como notificación.
+def compartir_informe(usuario, informe, ids):
+    """Envía un informe guardado a otros usuarios como notificación y devuelve a cuántos.
+    La usan el PC y el teléfono.
 
     No se crea una copia en los favoritos del receptor: eso le llenaría la lista
     de cosas que no pidió. Lo que recibe es un aviso con un botón «Ver informe»;
@@ -830,20 +850,16 @@ def compartir_favorito(request, informe_id):
     from notificaciones.models import Notificacion
     from usuarios.models import CustomUser
 
-    informe = get_object_or_404(InformePersonalizado, pk=informe_id, usuario=request.user)
-
-    ids_crudos = request.POST.getlist("destinatarios")
-    ids = {int(i) for i in ids_crudos if str(i).isdigit()}
-    ids.discard(request.user.pk)  # compartir consigo mismo no tiene sentido
-
+    ids = {int(i) for i in ids if str(i).isdigit()}
+    ids.discard(usuario.pk)  # compartir consigo mismo no tiene sentido
     if not ids:
-        return JsonResponse({"error": "Seleccione al menos un usuario."}, status=400)
+        raise ConfiguracionInformeInvalida("Seleccione al menos un usuario.")
 
     destinatarios = list(CustomUser.objects.filter(pk__in=ids, is_active=True))
     if not destinatarios:
-        return JsonResponse({"error": "Los usuarios seleccionados ya no están activos."}, status=400)
+        raise ConfiguracionInformeInvalida("Los usuarios seleccionados ya no están activos.")
 
-    quien = request.user.get_full_name() or request.user.username
+    quien = usuario.get_full_name() or usuario.username
     tipo_ct = ContentType.objects.get_for_model(InformePersonalizado)
     etiqueta_modelo = REGISTRO_MODELOS.get(informe.modelo_raiz, {}).get("label", informe.modelo_raiz)
 
@@ -865,12 +881,23 @@ def compartir_favorito(request, informe_id):
             tipo=Notificacion.Tipo.EVENTO,
             content_type=tipo_ct,
             object_id=str(informe.pk),
-            destinatario=usuario,
+            destinatario=destinatario,
         )
-        for usuario in destinatarios
+        for destinatario in destinatarios
     ])
+    return len(destinatarios)
 
-    return JsonResponse({"ok": True, "enviados": len(destinatarios)})
+
+@login_required
+@require_POST
+def compartir_favorito(request, informe_id):
+    """Comparte un informe propio desde el PC (ver `compartir_informe`)."""
+    informe = get_object_or_404(InformePersonalizado, pk=informe_id, usuario=request.user)
+    try:
+        enviados = compartir_informe(request.user, informe, request.POST.getlist("destinatarios"))
+    except ConfiguracionInformeInvalida as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    return JsonResponse({"ok": True, "enviados": enviados})
 
 
 @login_required

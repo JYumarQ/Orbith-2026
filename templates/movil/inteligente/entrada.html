@@ -1,0 +1,15 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="titular">Crea el informe que necesitas</p>
+<p class="sub">Cuatro pasos y lo tienes con tus datos.</p>
+<a class="btn claro" style="margin-top:14px" href="{% url 'movil:inteligente_nuevo' %}">{% icono 'int' %}Crear informe</a>{% endblock %}
+{% block papel %}
+<section><h3>Mis favoritos</h3>
+{% for i in favoritos %}<a class="fila" href="{% url 'movil:inteligente_guardado' i.pk %}"><span class="tono t-amb">{% icono 'favorito' %}</span><span class="t"><b>{{ i.nombre }}</b>{% if i.descripcion %}<span class="sub">{{ i.descripcion }}</span>{% endif %}</span>{% icono 'ir' %}</a>
+{% empty %}<p class="sub">Aquí saldrán los informes que guardes, en el teléfono o en el PC.</p>{% endfor %}</section>
+<section><h3>Compartidos conmigo</h3>
+{% for i in compartidos %}<a class="fila" href="{% url 'movil:inteligente_compartido' i.pk %}"><span class="tono t-cel">{% icono 'compartir' %}</span><span class="t"><b>{{ i.nombre }}</b><span class="sub">Lo envió {% if i.usuario %}{{ i.usuario.get_full_name|default:i.usuario.username }}{% else %}Orbith{% endif %}</span></span>{% icono 'ir' %}</a>
+{% endfor %}<p class="sub {% if compartidos %}nota-pie{% endif %}">{% if not compartidos %}Nadie te ha compartido informes en los últimos 60 días.{% else %}Salen los de los últimos 60 días. Para conservar uno, ábrelo y guárdalo en tus favoritos.{% endif %}</p></section>
+<section><h3>Plantillas rápidas</h3><div class="rejilla">
+{% for p, dibujo, tono in plantillas %}<a class="tarjeta" href="{% url 'movil:inteligente_plantilla' p.key %}"><span class="tono {{ tono }}">{% icono dibujo %}</span><b>{{ p.nombre }}</b></a>
+{% endfor %}</div></section>
+{% endblock %}

@@ -270,3 +270,53 @@ a{color:inherit;text-decoration:none}
 .p.grande{width:16px;height:16px;margin:0;flex:none}
 .campo.cabeza{font-weight:600;background:#f8f7ff}
 .fila .et{white-space:normal}
+
+/* Informe Inteligente: el informe */
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.trio>*{text-align:center;font-size:14px;font-weight:600;display:grid;justify-items:center;gap:4px}
+.cifras{gap:14px}
+.cifras b{display:block;font-size:22px;line-height:1.15;overflow-wrap:anywhere}
+.pistas .dos b{min-width:0;overflow-wrap:anywhere}
+details.mas{border:0;border-radius:0;background:none}
+details.mas[open] summary{display:none}
+
+/* Informe Inteligente: el asistente */
+.papel:has(>.paso){display:flex;flex-direction:column}
+.papel>.paso{flex:1;display:flex;flex-direction:column}
+.papel>.paso>.pie{margin-top:auto}
+.papel>.paso>:nth-last-child(2):not([type=hidden]){margin-bottom:22px}
+.paso>[type=hidden]+:not([type=hidden],.pie){margin-top:0}
+.paso>.busca,.paso .busca:has(+.valores-lista){position:sticky;top:68px;z-index:2;box-shadow:0 0 0 12px var(--fondo)}
+.fichas+.mas{margin-top:8px}
+.formu .mas{margin-top:8px}
+.dos-partes b{display:block;margin:16px 0 8px;font-weight:600}
+.pasos{display:flex;align-items:center;justify-content:space-between;list-style:none;margin:8px 0 10px;padding:0;position:relative;min-height:24px}
+.pasos::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px dashed #6d67b8}
+.pasos li{width:14px;height:14px;border-radius:50%;border:2px solid #6d67b8;background:var(--noche);position:relative}
+.pasos .h{background:var(--lila);border-color:var(--lila)}
+.pasos .y{width:24px;height:24px;background:#fbbf24;border:5px solid #6b5521}
+.op{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 14px;background:#fff;border:2px solid var(--linea);border-radius:20px}
+.op+.op{margin-top:10px}
+.op.on{border-color:var(--indigo);background:#eef2ff}
+.op b{flex:1;font-weight:600}
+.op>.i{color:var(--indigo)}
+.paso>*+*{margin-top:18px}
+.paso .busca input{border:0;min-height:0;padding:0}
+.fichas{display:flex;flex-wrap:wrap;gap:8px}
+.formu .ficha{display:flex;align-items:center;min-height:44px;margin:0;padding:6px 16px;border-radius:22px;background:#fff;border:1.5px solid #cfcaf0;font-size:15px;font-weight:400;position:relative;cursor:pointer}
+.formu .ficha input{position:absolute;opacity:0;width:0;min-height:0;padding:0}
+.formu .ficha.on,.formu .ficha:has(:checked){background:var(--indigo);border-color:var(--indigo);color:#fff;font-weight:600}
+.ficha:has(:focus-visible){outline:3px solid #818cf8;outline-offset:2px}
+.formu .marca{display:flex;margin:0;font-weight:400;position:relative}
+.formu .marca input{width:0;min-height:0;padding:0}
+.formu .marca:last-of-type{border-bottom:0}
+.formu .pie{position:sticky;bottom:0;z-index:3;margin:0 -16px -32px;background:#fff;border-top:1px solid var(--linea);padding:10px 16px 14px;display:grid;grid-template-columns:auto 1fr;gap:10px}
+.pie .btn{margin:0}
+.pie .btn:first-child{min-width:112px}
+.formu .valores{margin-bottom:8px}
+.valores-lista{padding:4px 16px;margin-top:10px}
+.formu .dia-mes+.dia-mes{margin-top:16px}
+.lista h4{margin:0;padding:16px 0 4px;font-size:15px;color:#4338ca}
+.lista .marca>.i{width:20px;height:20px;color:#8d89b8}
+.fila a.t{min-height:44px;display:flex;flex-direction:column;justify-content:center}
+.resumido .campo{align-items:flex-start}

@@ -1,0 +1,13 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="titular">{{ este.nombre|default:fuente }}</p><p class="sub">{{ tamano.filas|miles }} {{ tamano.filas|pluralize:cuenta }}, {{ rotulo_mes|default:'Información actual' }}</p>{% endblock %}
+{% block papel %}
+{% if personales %}<div class="aviso">{% icono 'aviso' %}<span>Lleva datos personales y se quedará en tu teléfono. En Auditoría se registrará que lo descargaste.</span></div>{% endif %}
+{% if not tamano.cabe_a_lo_ancho %}<div class="aviso">{% icono 'aviso' %}<span>Elegiste {{ tamano.columnas }} columnas y no caben bien en una hoja. Quita algunas en «Cambiar datos o filtros» o baja el Excel, que no tiene límite de ancho.</span></div>{% endif %}
+{% url 'movil:bajar_inteligente' 'pdf' as pdf %}{% url 'movil:bajar_inteligente' 'word' as word %}{% url 'movil:bajar_inteligente' 'excel' as excel %}
+{% if tamano.excede_filas %}
+<section><h3>Excel</h3><p class="sub">Trae las {{ tamano.filas|miles }} filas.</p><a class="btn pri" href="{{ excel }}" data-baja>Excel completo</a></section>
+<section class="dos-partes"><h3>PDF o Word</h3><p class="sub">Con tantas filas ocuparía cientos de páginas. Elige qué parte quieres.</p>
+<b>Primeras {{ tamano.limite_filas }} filas</b><div class="par"><a class="btn" href="{{ pdf }}?modo=recortado" data-baja>PDF</a><a class="btn" href="{{ word }}?modo=recortado" data-baja>Word</a></div>
+<b>Solo el resumen, sin el listado</b><div class="par"><a class="btn" href="{{ pdf }}?modo=resumen" data-baja>PDF</a><a class="btn" href="{{ word }}?modo=resumen" data-baja>Word</a></div></section>
+{% else %}<div class="apilados"><a class="btn pri" href="{{ excel }}" data-baja>Excel</a><a class="btn pri" href="{{ pdf }}" data-baja>PDF</a><a class="btn pri" href="{{ word }}" data-baja>Word</a></div>{% endif %}
+{% endblock %}

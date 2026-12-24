@@ -1,0 +1,18 @@
+{% load movil %}<div class="capa" id="hoja-guardar" hidden><div class="velo" data-cierra></div>
+<div class="hoja" role="dialog" aria-modal="true" aria-label="Guardar en favoritos"><h3>Guardar en favoritos</h3>
+<p>También saldrá en Orbith del PC.{% if mes_elegido %} El mes no se guarda: al abrirlo verás la información actual.{% endif %}</p>
+{% if cambiado %}<form method="post" action="{% url 'movil:inteligente_guardar' %}" data-recarga>{% csrf_token %}<button class="btn pri" style="margin-top:14px" name="como" value="cambios">Guardar los cambios en «{{ propio.nombre }}»</button></form>{% endif %}
+<form class="formu" method="post" action="{% url 'movil:inteligente_guardar' %}" data-recarga>{% csrf_token %}
+<label for="nombre-informe">Nombre</label><input type="text" name="nombre" id="nombre-informe" maxlength="150" required autocomplete="off" value="{% if not propio %}{{ este.nombre }}{% endif %}">
+<button class="btn {% if not cambiado %}pri{% endif %}">{% if propio %}Guardar como nuevo{% else %}Guardar{% endif %}</button></form>
+<button type="button" class="btn" style="margin-top:10px" data-cierra>Cancelar</button></div></div>
+<div class="capa" id="hoja-compartir" hidden><div class="velo" data-cierra></div>
+{% if propio %}<form class="hoja larga" method="post" action="{% url 'movil:inteligente_compartir' %}" data-recarga role="dialog" aria-modal="true" aria-label="Compartir">{% csrf_token %}
+<h3>Compartir</h3><p>Les llega un aviso. Cada uno verá solo los datos de sus unidades.</p>
+{% if cambiado %}<p class="aviso" style="margin-top:10px">{% icono 'aviso' %}<span>Tienes cambios sin guardar. Se comparte lo último que guardaste.</span></p>{% endif %}
+<div class="busca">{% icono 'buscar' %}<input type="text" data-filtra="usuarios" autocomplete="off" aria-label="Buscar a una persona" placeholder="Buscar a una persona"></div>
+<div class="lista" id="usuarios">{% for u, nombre in usuarios %}<label class="marca" data-texto="{{ nombre }} {{ u.username }}"><input type="checkbox" name="destinatarios" value="{{ u.pk }}"><span>{{ nombre }}<span class="sub">{{ u.rol_descripcion }}</span></span><u>{% icono 'si' %}</u></label>
+{% endfor %}<p data-nada hidden>No hay nadie con ese nombre.</p></div>
+<div class="par"><button type="button" class="btn" data-cierra>Cancelar</button><button class="btn pri">Compartir</button></div></form>
+{% else %}<div class="hoja" role="dialog" aria-modal="true" aria-label="Compartir"><h3>Compartir</h3><p>Guárdalo primero en tus favoritos para poder compartirlo.</p><button type="button" class="btn" style="margin-top:14px" data-cierra>Entendido</button></div>{% endif %}</div>
+{% if dicho %}<div class="toast" role="status">{{ dicho }}</div>{% endif %}

@@ -21,7 +21,9 @@ cambia dos cosas:
     que se va a imprimir (ver `repartir_anchos`), porque una columna «Cargo»
     puede traer cuarenta caracteres en un informe y ocho en el siguiente.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
+
+from .motor import _traduccion_del_desglose
 
 MESES_ES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
             'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
@@ -141,15 +143,48 @@ def diagnostico(columnas, filas, total_registros):
 # Los filtros aplicados, en castellano
 # --------------------------------------------------------------------------
 
+# Las mismas claves que `metadata.OPERADORES_POR_TIPO`.
 OPERADORES = {
-    'igual': 'es', 'no_igual': 'no es',
-    'contiene': 'contiene', 'no_contiene': 'no contiene',
-    'empieza': 'empieza por', 'termina': 'termina en',
-    'mayor': 'mayor que', 'mayor_igual': 'mayor o igual que',
-    'menor': 'menor que', 'menor_igual': 'menor o igual que',
-    'entre': 'entre', 'vacio': 'está vacío', 'no_vacio': 'tiene valor',
-    'en': 'es alguno de', 'no_en': 'no es ninguno de',
+    'igual': 'es', 'diferente': 'no es', 'contiene': 'contiene',
+    'mayor': 'mayor que', 'menor': 'menor que',
+    'entre_fechas': 'entre', 'mes': 'en el mes de', 'semana': 'en la semana del',
+    'en_lista': 'es alguno de', 'no_en_lista': 'no es ninguno de',
+    'es_nulo': 'está vacío', 'no_es_nulo': 'no está vacío',
 }
+
+
+def _texto_del_valor(operador, valor):
+    """Cómo se escribe el valor de un filtro. Lo que no se entiende se deja como llegó."""
+    try:
+        if operador == 'entre_fechas':
+            # «2026-01-31» o, en los cumpleaños, solo «1-31».
+            return ' y '.join('/'.join(parte.zfill(2) for parte in reversed(valor[extremo].split('-')))
+                              for extremo in ('desde', 'hasta'))
+        if operador == 'mes':
+            return dict(enumerate(MESES_ES, 1))[int(valor)].lower()
+        if operador == 'semana':
+            # Se guarda contada desde la actual (ver `motor._construir_q_de_filtro`).
+            hoy = datetime.now().date()
+            lunes = hoy - timedelta(days=hoy.weekday(), weeks=-int((valor or {}).get('offset_semanas', 0)))
+            return '%s al %s' % (lunes.strftime('%d/%m'), (lunes + timedelta(days=6)).strftime('%d/%m'))
+    except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
+        pass
+    if isinstance(valor, (list, tuple)):
+        return ', '.join(str(v) for v in valor if v not in (None, ''))
+    return '' if valor is None else str(valor)
+
+
+def _con_nombres(clave, campo, valor):
+    """El valor como se lee en la tabla: «Blanca» y no «BL», «Sí» y no «true»."""
+    if campo['tipo'] == 'booleano':
+        nombres = {'true': 'Sí', 'false': 'No'}
+    elif campo['tipo'] == 'opcion':
+        nombres = {str(codigo): nombre for codigo, nombre in _traduccion_del_desglose(clave, campo).items()}
+    else:
+        return valor
+    if isinstance(valor, (list, tuple)):
+        return [nombres.get(str(v), v) for v in valor]
+    return nombres.get(str(valor).lower() if campo['tipo'] == 'booleano' else str(valor), valor)
 
 
 def describir_filtros(definicion_modelo, configuracion):
@@ -167,11 +202,8 @@ def describir_filtros(definicion_modelo, configuracion):
         if not campo:
             continue
 
-        operador = OPERADORES.get(filtro.get('operador'), filtro.get('operador') or '')
-        valor = filtro.get('valor')
-        if isinstance(valor, (list, tuple)):
-            valor = ', '.join(str(v) for v in valor if v not in (None, ''))
-        valor = '' if valor is None else str(valor)
-
-        lineas.append(' '.join(p for p in (campo['label'], operador, valor) if p))
+        operador = filtro.get('operador')
+        lineas.append(' '.join(p for p in (
+            campo['label'], OPERADORES.get(operador, operador or ''),
+            _texto_del_valor(operador, _con_nombres(filtro['campo'], campo, filtro.get('valor')))) if p))
     return lineas

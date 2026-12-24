@@ -5,7 +5,7 @@
 {% if filtro.filtro_uo_opciones|length > 1 %}
 <div class="capa" id="hoja-unidades" hidden>
 <div class="velo" data-cierra></div>
-<form class="hoja larga" method="post" action="{% url 'movil:unidades' %}" data-recarga role="dialog" aria-modal="true" aria-label="Elegir unidades">
+<form class="hoja larga" method="post" action="{% if accion_unidades %}{{ accion_unidades }}{% else %}{% url 'movil:unidades' %}{% endif %}" data-recarga role="dialog" aria-modal="true" aria-label="Elegir unidades">
 {% csrf_token %}<input type="hidden" name="volver" value="{{ request.get_full_path }}">
 <h3>Unidades</h3>
 <div class="busca">{% icono 'buscar' %}<input type="text" id="busca-unidad" autocomplete="off" aria-label="Buscar unidad" placeholder="Buscar unidad"></div>

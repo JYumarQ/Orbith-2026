@@ -1,7 +1,7 @@
 from django.urls import path
 
-from . import (descargas, vistas_anexos, vistas_cierres, vistas_contrato, vistas_informes,
-               vistas_plantilla, views)
+from . import (descargas, vistas_anexos, vistas_asistente, vistas_cierres, vistas_contrato,
+               vistas_informes, vistas_inteligente, vistas_plantilla, views)
 
 app_name = 'movil'
 
@@ -37,6 +37,20 @@ urlpatterns = [
     path('lista/<slug:clave>/', views.lista, name='lista'),
     path('buscar/', views.buscar, name='buscar'),
     path('ficha/<int:aspirante_id>/', views.ficha, name='ficha'),
+    path('inteligente/', vistas_inteligente.entrada, name='inteligente'),
+    path('inteligente/nuevo/', vistas_asistente.nuevo, name='inteligente_nuevo'),
+    path('inteligente/paso/<int:numero>/', vistas_asistente.paso, name='inteligente_paso'),
+    path('inteligente/filtro/<slug:campo>/', vistas_asistente.filtro, name='inteligente_filtro'),
+    path('inteligente/quitar/', vistas_asistente.quitar, name='inteligente_quitar'),
+    path('inteligente/guardar/', vistas_asistente.guardar, name='inteligente_guardar'),
+    path('inteligente/compartir/', vistas_asistente.compartir, name='inteligente_compartir'),
+    path('inteligente/guardado/<int:pk>/', vistas_inteligente.guardado, name='inteligente_guardado'),
+    path('inteligente/compartido/<int:pk>/', vistas_inteligente.compartido, name='inteligente_compartido'),
+    path('inteligente/plantilla/<slug:clave>/', vistas_inteligente.plantilla, name='inteligente_plantilla'),
+    path('inteligente/unidades/', vistas_inteligente.unidades, name='inteligente_unidades'),
+    path('inteligente/mes/', vistas_inteligente.mes, name='inteligente_mes'),
+    path('inteligente/informe/', vistas_inteligente.resultado, name='inteligente_resultado'),
+    path('inteligente/descargar/', vistas_inteligente.descargar, name='inteligente_descargar'),
     path('contrato/<int:pk>/', vistas_contrato.contrato, name='contrato'),
     path('contrato/<int:pk>/listo/', vistas_contrato.contrato_listo, name='contrato_listo'),
     path('perfil/', views.perfil, name='perfil'),
@@ -47,6 +61,7 @@ urlpatterns = [
     path('descargar/anexo/<slug:clave>/', descargas.anexo, name='bajar_anexo'),
     path('descargar/cierre/<int:pk>/cifra/', descargas.cierre_cifra, name='bajar_cierre_cifra'),
     path('descargar/informe/<slug:clave>/<slug:formato>/', descargas.informe, name='bajar_informe'),
+    path('descargar/inteligente/<slug:formato>/', descargas.inteligente, name='bajar_inteligente'),
     path('descargar/historico/<int:aspirante_id>/', descargas.historico, name='bajar_historico'),
     path('descargar/movimiento/<int:pk>/', descargas.movimiento, name='bajar_movimiento'),
     path('descargar/contrato/<int:pk>/', descargas.contrato, name='bajar_contrato'),

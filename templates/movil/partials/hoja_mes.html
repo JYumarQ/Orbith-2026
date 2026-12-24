@@ -1,7 +1,7 @@
 {% load movil %}{% comment %} Hoja para elegir la información de hoy o un mes cerrado: `meses`, `mes_elegido`. {% endcomment %}
 <div class="capa" id="hoja-mes" hidden>
 <div class="velo" data-cierra></div>
-<form class="hoja" method="post" action="{% url 'movil:mes' %}" data-recarga role="dialog" aria-modal="true" aria-label="Elegir mes">
+<form class="hoja" method="post" action="{% if accion_mes %}{{ accion_mes }}{% else %}{% url 'movil:mes' %}{% endif %}" data-recarga role="dialog" aria-modal="true" aria-label="Elegir mes">
 {% csrf_token %}<input type="hidden" name="volver" value="{{ request.path }}">
 <h3>Mes</h3><p>La información de hoy o la de un mes cerrado.</p>
 <button class="marca redondo {% if not mes_elegido %}on{% endif %}" name="mes" value=""><span>Información actual</span><u>{% icono 'si' %}</u></button>

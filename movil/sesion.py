@@ -9,6 +9,8 @@ CLAVE_TELEFONO = 'es_telefono'
 CLAVE_UNIDADES = 'movil_unidades'
 CLAVE_BUSCADO = 'movil_buscado'
 CLAVE_MES = 'movil_mes'
+CLAVE_INTELIGENTE = 'movil_inteligente'
+CLAVE_DICHO = 'movil_dicho'
 
 
 def es_sesion_de_telefono(request):

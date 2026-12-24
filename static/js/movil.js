@@ -59,6 +59,13 @@
       });
     }
 
+    // En un paso del asistente, volver también guarda lo que se ha marcado en él.
+    var paso = document.querySelector('[data-paso]');
+    if (paso && e.target.closest('[data-atras], [name="ir"][value="anterior"]')) {
+      e.preventDefault();
+      return guardaYVuelve(paso, paso.dataset.paso, 'anterior');
+    }
+
     var atras = e.target.closest('[data-atras]');
     if (atras && vieneDeOtraPantalla()) {
       e.preventDefault();
@@ -75,6 +82,36 @@
     }
   });
 
+  /* Envía el formulario sin salir de la página y vuelve a la anterior, para no dejar pasos de
+     más en el historial. Si no se guardó, se envía de la forma normal y se ve el motivo. */
+  function guardaYVuelve(formulario, destino, ir) {
+    var datos = new FormData(formulario);
+    if (ir) datos.append('ir', ir);
+    fetch(formulario.action, { method: 'POST', body: datos, redirect: 'manual' })
+      .then(function (respuesta) {
+        if (respuesta.type !== 'opaqueredirect') { formulario.submit(); return; }
+        if (document.referrer.split('?')[0] === location.origin + destino) history.back();
+        else location.replace(destino);
+      }, function () { formulario.submit(); });
+  }
+
+  document.addEventListener('submit', function (e) {
+    var formulario = e.target.closest('[data-vuelve]');
+    if (!formulario) return;
+    e.preventDefault();
+    guardaYVuelve(formulario, formulario.dataset.vuelve);
+  });
+
+  /* Al volver atrás, el navegador puede enseñar la copia que tenía: se pide otra vez. */
+  addEventListener('pageshow', function (e) {
+    if (e.persisted && location.pathname.indexOf('/movil/inteligente/') === 0) location.reload();
+  });
+
+  /* Lo que el servidor dice una vez. */
+  document.querySelectorAll('.toast').forEach(function (aviso) {
+    setTimeout(function () { aviso.remove(); }, 4000);
+  });
+
   /* Un aviso corto que se quita solo. */
   function dice(texto) {
     var aviso = document.createElement('div');
@@ -85,12 +122,14 @@
     setTimeout(function () { aviso.remove(); }, 4000);
   }
 
-  /* Lo que solo hace falta con cierta opción marcada: `data-si="campo=valor"`. */
+  /* Lo que solo hace falta con cierta opción marcada: `data-si="campo=valor"`, o varios
+     valores separados por comas. */
   document.querySelectorAll('[data-si]').forEach(function (bloque) {
     var regla = bloque.dataset.si.split('=');
+    var valores = regla[1].split(',');
     var opciones = bloque.closest('form').querySelectorAll('[name="' + regla[0] + '"]');
     function mira() {
-      bloque.hidden = ![].some.call(opciones, function (o) { return o.checked && o.value === regla[1]; });
+      bloque.hidden = ![].some.call(opciones, function (o) { return o.checked && valores.indexOf(o.value) >= 0; });
     }
     opciones.forEach(function (o) { o.addEventListener('change', mira); });
     mira();
@@ -176,7 +215,7 @@
     var datos = new FormData(formulario);
     var boton = e.submitter;
     if (boton && boton.name) datos.append(boton.name, boton.value);
-    cierra(function () {
+    function envia() {
       fetch(formulario.action, { method: 'POST', body: datos, redirect: 'manual' })
         .then(function () { location.reload(); }, function () {
           // `submit()` no envía el botón pulsado: se añade como un campo más.
@@ -187,8 +226,70 @@
           }
           formulario.submit();
         });
+    }
+    if (abierta) cierra(envia); else envia();
+  });
+
+  /* Buscador de una lista: `data-filtra` es el id de la lista, y cada renglón lleva `data-texto`.
+     Los grupos sin nada se esconden, y los plegados se abren mientras se busca. */
+  document.querySelectorAll('[data-filtra]').forEach(function (buscador) {
+    var lista = document.getElementById(buscador.dataset.filtra);
+    var renglones = [].slice.call(lista.querySelectorAll('[data-texto]'));
+    buscador.addEventListener('input', function () {
+      var texto = norma(buscador.value);
+      renglones.forEach(function (r) { r.hidden = norma(r.dataset.texto).indexOf(texto) < 0; });
+      lista.querySelectorAll('[data-grupo]').forEach(function (g) {
+        g.hidden = !g.querySelector('[data-texto]:not([hidden])');
+        if (g.tagName === 'DETAILS') g.open = !!texto && !g.hidden;
+      });
+      document.querySelectorAll('[data-sin-buscar]').forEach(function (b) { b.hidden = !!texto; });
+      lista.querySelector('[data-nada]').hidden = renglones.some(function (r) { return !r.hidden; });
+    });
+    buscador.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); buscador.blur(); }
     });
   });
+
+  /* Paso 2 del asistente: las columnas salen en el orden en que se marcan. */
+  var orden = document.getElementById('orden');
+  if (orden) preparaOrden();
+
+  function preparaOrden() {
+    var casillas = [].slice.call(document.querySelectorAll('[name="campo"]'));
+    var puestos = orden.value ? orden.value.split(',') : [];
+
+    function pinta() {
+      orden.value = puestos.join(',');
+      document.querySelectorAll('.ficha[for]').forEach(function (f) {
+        f.classList.toggle('on', document.getElementById(f.htmlFor).checked);
+      });
+      document.querySelectorAll('[data-grupo]').forEach(function (g) {
+        var suyas = g.querySelectorAll('[name="campo"]').length;
+        var marcadas = g.querySelectorAll('[name="campo"]:checked').length;
+        g.querySelector('[data-cuenta]').textContent = marcadas ? marcadas + ' de ' + suyas : suyas;
+      });
+      var nombres = puestos.map(function (clave) {
+        return document.getElementById('dato-' + clave).closest('.marca').dataset.texto;
+      });
+      document.getElementById('elegidos').textContent = nombres.length
+        ? 'Columnas, en este orden: ' + nombres.join(', ') + '.' : 'Salen en el orden en que los marques.';
+    }
+
+    casillas.forEach(function (c) {
+      c.addEventListener('change', function () {
+        puestos = puestos.filter(function (p) { return p !== c.value; });
+        if (c.checked) puestos.push(c.value);
+        pinta();
+      });
+    });
+    // El navegador puede devolver casillas marcadas que el servidor no conocía.
+    casillas.forEach(function (c) {
+      var esta = puestos.indexOf(c.value) >= 0;
+      if (c.checked && !esta) puestos.push(c.value);
+      if (!c.checked && esta) puestos.splice(puestos.indexOf(c.value), 1);
+    });
+    pinta();
+  }
 
   /* Hoja de unidades. */
   var hoja = document.getElementById('hoja-unidades');

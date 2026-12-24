@@ -193,7 +193,8 @@ class EditarFavoritoTests(TestCase):
         respuesta = self.client.post(url, {'destinatarios': [self.duenno.pk]})
 
         self.assertEqual(respuesta.status_code, 400)
-        self.assertFalse(Notificacion.objects.exists())
+        # Solo los de informes: a fin de mes el Ranking envía los suyos.
+        self.assertFalse(Notificacion.objects.filter(content_type__model='informepersonalizado').exists())
 
     def test_el_boton_ver_informe_de_la_notificacion_apunta_al_informe(self):
         """El enlace de la notificación se construye desde el diccionario central

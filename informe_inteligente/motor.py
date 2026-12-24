@@ -116,7 +116,6 @@ def _aplicar_anotaciones_necesarias(queryset, definicion_modelo, keys_campos_usa
             # anteriores, 08-12-2026). Los cierres anteriores a ese dato no la
             # tienen: para ellos, la F. Alta Ininterrumpida de la foto.
             from django.db.models import IntegerField
-            from django.db.models.functions import Coalesce
             queryset = queryset.annotate(
                 antiguedad=EdadExacta(Coalesce(F("fecha_antiguedad"), F("fecha_alta_entidad")),
                                       output_field=IntegerField())
@@ -909,14 +908,15 @@ def _buscar_desglose_especial(modelo_raiz, key_campo):
     return None
 
 
-def _calcular_desglose_por_suma(queryset, spec):
+def _calcular_desglose_por_suma(queryset, spec, definicion_modelo):
     """
     Suma un campo numérico agrupado por otro campo (ej. plazas aprobadas por
     Unidad Organizativa), en vez de contar registros. El porcentaje de cada
     fila se calcula sobre el total de la SUMA, no sobre la cantidad de
     registros del queryset.
     """
-    ruta_agrupacion = spec["ruta_agrupacion"]
+    # La ruta sale del catálogo: la fotografía de un mes cerrado llega a la unidad por otra.
+    ruta_agrupacion = _obtener_campo(definicion_modelo, spec["campo_agrupacion"])["ruta_orm"]
     ruta_suma = spec["ruta_suma"]
 
     # Un desglose puede acotar su propio conjunto (`filtro` en su definición).
@@ -960,7 +960,7 @@ def calcular_desglose(queryset, definicion_modelo, key_campo, total, modelo_raiz
     """
     especial = _buscar_desglose_especial(modelo_raiz, key_campo)
     if especial:
-        return _calcular_desglose_por_suma(queryset, especial)
+        return _calcular_desglose_por_suma(queryset, especial, definicion_modelo)
 
     campo = _obtener_campo(definicion_modelo, key_campo)
     if not campo.get("agrupable"):

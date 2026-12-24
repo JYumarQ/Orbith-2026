@@ -1466,7 +1466,7 @@ DESGLOSES_ESPECIALES_POR_MODELO = {
         {
             "key": "plazas_por_unidad_organizativa",
             "label": "Plazas Aprob. por Unid. Org.",
-            "ruta_agrupacion": "departamento__unidad_organizativa__descripcion",
+            "campo_agrupacion": "unidad_organizativa",
             "ruta_suma": "cant_aprobada",
             # Mismo criterio que las tarjetas del panel: los cargos fuera de la
             # plantilla aprobada no son plantilla y no suman. Sin esto, la tarjeta

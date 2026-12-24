@@ -19,6 +19,7 @@ y los permisos por instancia, junto a los campos de los que dependen.
 
 from django.conf import settings
 from django.db import models
+from django.utils.functional import cached_property
 
 from auditoria.models import Base
 from strorganizativa.models import UnidadOrganizativa
@@ -216,7 +217,9 @@ class CierreCargo(models.Model):
     def __str__(self):
         return f'{self.ncargo_descripcion} ({self.cant_aprobada})'
 
-    @property
+    # `cached_property` y no `property`: el Informe Inteligente la trae ya calculada en su
+    # consulta, y una `property` no deja guardarla en el objeto.
+    @cached_property
     def vacantes(self):
         return max(self.cant_aprobada - self.cant_cubierta, 0)
 

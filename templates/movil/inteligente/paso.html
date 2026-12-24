@@ -1,0 +1,13 @@
+{% extends 'movil/base.html' %}{% load movil %}{% comment %}
+  Marco de los cuatro pasos. Todo el paso es un formulario: Siguiente y Anterior lo guardan.
+{% endcomment %}
+{% block cielo %}<ol class="pasos" aria-label="Paso {{ numero }} de 4">{% for n, _ in pasos.items %}<li class="{% if n < numero %}h{% elif n == numero %}y{% endif %}" {% if n == numero %}aria-current="step"{% endif %}></li>{% endfor %}</ol>
+<p class="sub">Paso {{ numero }} de 4</p><p class="titular">{{ pregunta }}</p>{% block fichas %}{% endblock %}{% endblock %}
+{% block papel %}
+{% if error %}<p class="aviso" role="alert">{% icono 'aviso' %}<span>{{ error }}</span></p>{% endif %}
+{% block antes %}{% endblock %}
+<form class="formu paso" id="paso" method="post" action="{% url 'movil:inteligente_paso' numero %}" {% if numero > 1 %}data-paso="{% url 'movil:inteligente_paso' numero|add:'-1' %}"{% endif %}>{% csrf_token %}
+{% block cuerpo %}{% endblock %}
+<div class="pie">{% if numero > 1 %}<button class="btn" name="ir" value="anterior" formnovalidate>Anterior</button>{% else %}<a class="btn" href="{% url 'movil:inteligente' %}">Cancelar</a>{% endif %}<button class="btn pri" name="ir" value="siguiente">{% if numero == 4 %}Ver informe{% else %}Siguiente{% endif %}</button></div>
+</form>
+{% endblock %}

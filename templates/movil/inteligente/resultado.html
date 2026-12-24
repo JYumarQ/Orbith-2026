@@ -1,0 +1,35 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="sub">{{ este.nombre|default:'Sin guardar todavía' }}</p>
+<p class="cifra">{{ total_registros|miles }}</p><p class="sub">{{ total_registros|pluralize:cuenta }}</p>
+<p class="sub">{{ fuente }}</p>
+{% include 'movil/partials/pildora_unidades.html' %}{% endblock %}
+{% block papel %}
+{% include 'movil/inteligente/perdidos.html' %}
+<div class="trio">
+<button type="button" data-abre="hoja-guardar"><span class="tono t-amb">{% icono 'favorito' %}</span>Guardar</button>
+<button type="button" data-abre="hoja-compartir"><span class="tono t-cel">{% icono 'compartir' %}</span>Compartir</button>
+<a href="{% url 'movil:inteligente_descargar' %}"><span class="tono t-ver">{% icono 'bajar' %}</span>Descargar</a>
+</div>
+{% if ajenas %}{% include 'movil/partials/vacio.html' with aviso='No hay nada que enseñar' texto='Este informe es de unidades que no son de tu cuenta. Toca el nombre de la unidad, arriba, para verlo con las tuyas.' %}
+{% elif not total_registros %}{% include 'movil/partials/vacio.html' with aviso='Nadie cumple los filtros' texto='Cambia o quita alguno para ver resultados.' %}
+{% else %}
+{% if indicadores %}<div class="panel par cifras">{% for i in indicadores %}<div><b>{{ i.valor|espacios }}</b><span class="sub">{{ i.label }}{% if i.porcentaje is not None %} ({{ i.porcentaje|coma }} %){% endif %}</span></div>{% endfor %}</div>{% endif %}
+{% for g in graficos %}<section><h3>Por {{ g.etiqueta|lower }}</h3><div class="panel pistas">
+{% for p in g.pistas %}{% include 'movil/inteligente/pista.html' %}{% endfor %}
+{% if g.resto %}<details class="mas"><summary class="vermas">Ver los otros {{ g.resto|length }}{% icono 'abajo' %}</summary><div class="pistas">{% for p in g.resto %}{% include 'movil/inteligente/pista.html' %}{% endfor %}</div></details>{% endif %}
+</div></section>{% endfor %}
+{% if cruce %}<section><h3>{{ cruce.etiqueta_filas }} y {{ cruce.etiqueta_columnas|lower }}</h3>
+{% for f in cruce.filas %}<details><summary class="fila"><span class="t"><b>{{ f.valor|default:'Sin definir' }}</b><span class="sub">{{ f.cantidad|miles }} ({{ f.porcentaje|coma }} %)</span></span>{% icono 'ir' 'g' %}</summary>
+{% for c in f.casillas %}{% with columna=cruce.columnas|en:forloop.counter0 %}<div class="campo"><span>{{ columna.valor|default:'Sin definir' }}</span><b>{{ c.cantidad|miles }}</b></div>{% endwith %}{% endfor %}</details>
+{% endfor %}<details><summary class="fila"><span class="t"><b>Total</b><span class="sub">{{ cruce.total|miles }} ({{ cruce.porcentaje_total|coma }} %)</span></span>{% icono 'ir' 'g' %}</summary>
+{% for c in cruce.columnas %}<div class="campo"><span>{{ c.valor|default:'Sin definir' }}</span><b>{{ c.cantidad|miles }} ({{ c.porcentaje|coma }} %)</b></div>{% endfor %}</details></section>{% endif %}
+<section><h3>Detalle</h3>
+{% for f in filas %}<details><summary class="fila">{% if f.persona %}<span class="cara {{ f.persona|tono_de }}" aria-hidden="true">{{ f.titulo|stringformat:'s'|iniciales }}</span>{% endif %}<span class="t"><b>{{ f.titulo }}</b>{% if f.sub %}<span class="sub">{{ f.sub.rotulo }}: {{ f.sub.valor }}</span>{% endif %}</span>{% icono 'ir' 'g' %}</summary>
+{% for c in f.campos %}<div class="campo"><span>{{ c.rotulo }}</span><b>{{ c.valor }}</b></div>{% endfor %}
+{% if f.persona %}<a class="campo ver" href="{% url 'movil:ficha' f.persona %}"><span>Abrir su ficha</span>{% icono 'ir' %}</a>{% endif %}</details>
+{% endfor %}</section>
+{% include 'movil/partials/paginas.html' %}
+{% endif %}
+<a class="btn" href="{% url 'movil:inteligente_paso' 2 %}">Cambiar datos o filtros</a>
+{% endblock %}
+{% block mas_capas %}{% include 'movil/inteligente/hojas_guardar.html' %}{% include 'movil/partials/hoja_unidades.html' %}{% if meses %}{% include 'movil/partials/hoja_mes.html' %}{% endif %}{% endblock %}

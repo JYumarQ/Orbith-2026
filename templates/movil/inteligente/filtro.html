@@ -1,0 +1,25 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="sub">{% if cambia %}Cambiar el filtro{% else %}Filtro nuevo{% endif %}</p><p class="titular">{{ campo.label }}</p>{% endblock %}
+{% block papel %}
+{% if error %}<p class="aviso" role="alert">{% icono 'aviso' %}<span>{{ error }}</span></p>{% endif %}
+<form class="formu paso" method="post" action="{{ request.get_full_path }}" data-vuelve="{% url 'movil:inteligente_paso' 3 %}">{% csrf_token %}
+<fieldset><legend>Condición</legend>{% for clave, texto in condiciones %}<label class="opcion"><input type="radio" name="operador" value="{{ clave }}" {% if clave == operador %}checked{% endif %}><span>{{ texto }}</span></label>
+{% endfor %}</fieldset>
+{% for tipo, operadores in controles %}<div data-si="operador={{ operadores }}">
+{% if tipo == 'lista' %}<h3 class="valores">Valores</h3>{% if opciones|length > 8 %}<div class="busca">{% icono 'buscar' %}<input type="text" data-filtra="valores" autocomplete="off" aria-label="Buscar un valor" placeholder="Buscar un valor"></div>{% endif %}
+<div class="panel valores-lista" id="valores">{% for valor, rotulo in opciones %}<label class="marca" data-texto="{{ rotulo }}"><input type="checkbox" name="valor" value="{{ valor }}" {% if valor in marcados %}checked{% endif %}><span>{{ rotulo }}</span><u>{% icono 'si' %}</u></label>
+{% empty %}<p>No hay valores para elegir.</p>{% endfor %}<p data-nada hidden>No hay ningún valor con ese nombre.</p></div>
+{% elif tipo == 'texto' %}<label for="texto">Texto</label><input type="text" name="texto" id="texto" autocomplete="off" value="{{ datos.suelto }}">
+{% elif tipo == 'numero' %}<label for="numero">Número</label><input type="text" inputmode="decimal" name="numero" id="numero" autocomplete="off" value="{{ datos.suelto }}">
+{% elif tipo == 'fecha' %}<label for="fecha">Fecha</label><input type="date" name="fecha" id="fecha" value="{{ datos.suelto }}">
+{% elif tipo == 'rango' %}<label for="desde">Desde</label><input type="date" name="desde" id="desde" value="{{ datos.desde }}"><label for="hasta">Hasta</label><input type="date" name="hasta" id="hasta" value="{{ datos.hasta }}">
+{% elif tipo == 'rango_anual' %}<p class="sub">Solo el día y el mes, de cualquier año.</p>
+{% include 'movil/inteligente/dia_y_mes.html' with rotulo='Desde' extremo='desde' dia=datos.desde_dia mes=datos.desde_mes %}{% include 'movil/inteligente/dia_y_mes.html' with rotulo='Hasta' extremo='hasta' dia=datos.hasta_dia mes=datos.hasta_mes %}
+{% elif tipo == 'mes' %}<label for="mes">Mes</label><select name="mes" id="mes"><option value="">Elige un mes</option>{% for n, nombre in meses_del_anno %}<option value="{{ n }}" {% if n|stringformat:'s' == datos.suelto %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select>
+{% elif tipo == 'semana' %}<label for="semana">Semana</label><select name="semana" id="semana">{% for n, nombre in semanas %}<option value="{{ n }}" {% if n|stringformat:'s' == datos.semana|stringformat:'s' %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select>
+{% elif tipo == 'si_no' %}<fieldset><legend>Valor</legend>{% for clave, texto in si_no %}<label class="opcion"><input type="radio" name="si_no" value="{{ clave }}" {% if clave == datos.suelto %}checked{% endif %}><span>{{ texto }}</span></label>{% endfor %}</fieldset>
+{% endif %}</div>
+{% endfor %}
+<div class="pie"><a class="btn" href="{% url 'movil:inteligente_paso' 3 %}" data-atras>Cancelar</a><button class="btn pri">{% if cambia %}Cambiar{% else %}Añadir filtro{% endif %}</button></div>
+</form>
+{% endblock %}
