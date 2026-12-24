@@ -1,0 +1,45 @@
+/* «Ver datos» del PC (24-12-2026): el mismo aire que la ficha del teléfono (movil.css).
+   Solo toca lo que está dentro de #modalVerDatos. */
+#modalVerDatos .modal-content{border:0;border-radius:20px;overflow:hidden;font-size:.9375rem}
+@media(min-width:992px){#modalVerDatos .vd-ventana{max-width:960px}}
+.vd-cielo{background:#1e1b4b;color:#fff;padding:22px 26px 0;position:relative;flex:none}
+.vd-quien{display:flex;align-items:center;gap:20px;padding-right:44px}
+.vd-quien svg{width:112px;flex:none}
+.vd-quien>div{min-width:0}
+.vd-quien .modal-title{color:#fff;font-size:1.5rem;font-weight:700;line-height:1.2;margin:0 0 4px;overflow-wrap:anywhere}
+.vd-quien p{color:#c7d2fe;font-size:1rem;margin:0 0 8px}
+.vd-etiqueta{display:inline-block;border-radius:20px;padding:3px 12px;margin:0 4px 4px 0;font-size:.875rem;font-weight:600;background:#2f2b6e;color:#c7d2fe}
+.vd-activo{background:#d1fae5;color:#047857}.vd-baja{background:#ffe4e6;color:#be123c}.vd-aspirante{background:#fef3c7;color:#b45309}
+.vd-cerrar{position:absolute;right:18px;top:18px;width:40px;height:40px;border:0;border-radius:50%;background:#2f2b6e;color:#fff;font-size:1.5rem;display:grid;place-items:center}
+.vd-cerrar i{font-size:1.5rem}
+.vd-cerrar:hover{background:#4f46e5}
+.vd-cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#3b3780;border-radius:14px;overflow:hidden;margin-top:18px}
+.vd-cifras div{background:#2f2b6e;padding:10px 16px;min-width:0}
+.vd-cifras span{display:block;color:#c7d2fe;font-size:.875rem}
+.vd-cifras b{font-size:1.125rem;font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.vd-pestanas{display:flex;gap:4px;list-style:none;margin:16px 0 0;padding:0}
+.vd-pestanas button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border:0;border-radius:14px 14px 0 0;background:none;color:#c7d2fe;font-weight:600}
+.vd-pestanas button:hover{color:#fff}
+.vd-pestanas button.active{background:#f5f4ff;color:#4338ca}
+.vd-pestanas button:focus-visible,.vd-cerrar:focus-visible{outline:2px solid #fbbf24;outline-offset:-3px}
+.modal-body.vd-papel{background:#f5f4ff;padding:20px 22px 4px}
+.vd-rejilla{columns:2;column-gap:16px}
+.vd-tarjeta{break-inside:avoid;background:#fff;border:1px solid #e6e3f8;border-radius:18px;padding:16px 18px 8px;margin-bottom:16px}
+.vd-tarjeta h6{display:flex;align-items:center;gap:10px;font-size:1.0625rem;font-weight:700;color:#1e1b4b;margin-bottom:8px}
+.vd-tono{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none}
+.vd-tono i{font-size:1.25rem}
+.vd-ind{background:#e0e7ff;color:#4338ca}.vd-cel{background:#e0f2fe;color:#0369a1}.vd-fuc{background:#fae8ff;color:#a21caf}.vd-amb{background:#fef3c7;color:#b45309}
+.vd-ver{background:#d1fae5;color:#047857}.vd-nar{background:#ffedd5;color:#c2410c}.vd-cia{background:#cffafe;color:#0e7490}.vd-ros{background:#ffe4e6;color:#be123c}
+.vd-tarjeta dl{margin:0}
+.vd-tarjeta dl div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid #efedfb}
+.vd-tarjeta dt{flex:none;max-width:52%;font-weight:400;color:#5b5f86}
+.vd-tarjeta dd{margin:0;min-width:0;text-align:right;font-weight:600;color:#1e1b4b;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.vd-no{color:#6b6f93;font-weight:400}
+.vd-si{background:#d1fae5;color:#047857;border-radius:12px;padding:1px 10px 1px 6px}
+.vd-tarjeta dl .vd-total{background:#eef2ff;margin:4px -18px -8px;padding:12px 18px;border-top:0;border-radius:0 0 17px 17px}
+.vd-total dt,.vd-total dd{color:#4338ca;font-weight:700;font-size:1.0625rem}
+.vd-vacio{text-align:center;color:#5b5f86;padding:32px 0;margin:0}
+.vd-vacio i{display:block;font-size:2.5rem;color:#a5b4fc;margin-bottom:8px}
+.modal-footer.vd-pie{border-top:1px solid #e6e3f8;padding:12px 22px}
+@media(max-width:767px){.vd-rejilla{columns:1}.vd-cifras{grid-template-columns:1fr 1fr}.vd-quien svg{width:84px}.vd-cielo{padding:18px 16px 0}.modal-body.vd-papel{padding:16px 14px 0}}
+@media(max-width:575px){.vd-quien svg{display:none}.vd-quien .modal-title{font-size:1.25rem}.vd-cifras{margin-top:10px}.vd-cifras div{padding:7px 12px}.vd-pestanas{margin-top:10px}.vd-pestanas button{padding:0 12px;white-space:nowrap}}

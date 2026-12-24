@@ -256,6 +256,17 @@ class QuienEscribeLosAnteriores(TestCase):
         self.assertFalse(antiguedad.aplicar_cambio(
             persona, {'anos_anteriores_accion': 'poner', 'anos_anteriores': '81'}, self.admin, None))
 
+    def test_el_ano_a_medio_teclear_no_es_una_fecha(self):
+        """Al escribir «2010», el navegador manda antes «0002», «0020» y «0201» (24-12-2026)."""
+        self.client.force_login(self.admin)
+        url = reverse('cargar_annos_servicio')
+        type(self.contrato.aspirante).objects.filter(pk=self.contrato.aspirante_id).update(anos_anteriores=10)
+        for escrito in ('0002-05-03', '0020-05-03', '0201-05-03'):
+            respuesta = self.client.get(url, {'fecha_alta_entidad': escrito, 'contrato': self.contrato.pk,
+                                              'aspirante': self.contrato.aspirante_id})
+            self.assertEqual(respuesta.status_code, 200, escrito)
+            self.assertIsNone(respuesta.context['a'], escrito)
+
     def test_la_casilla_en_vivo(self):
         self.client.force_login(self.admin)
         url = reverse('cargar_annos_servicio')

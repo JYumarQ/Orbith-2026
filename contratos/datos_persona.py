@@ -172,3 +172,23 @@ def datos_de_persona(aspirante, registro=None):
         contrato = _de_baja(registro) if es_baja else _de_alta(registro)
     return {'personales': _personales(aspirante), 'contrato': contrato,
             'es_baja': es_baja, 'registro': registro}
+
+
+def cabecera_de_persona(datos):
+    """Lo que se lee de un vistazo en «Ver datos» del PC: `{'cargo', 'unidad', 'estado',
+    'tipo', 'cifras'}`. Sale de lo que ya preparó `datos_de_persona`: no consulta ni calcula."""
+    todo = {rotulo: valor for _, filas in datos['personales'] + datos['contrato'] for rotulo, valor in filas}
+    if not datos['contrato']:
+        estado, cifras = 'Aspirante', ('Edad', 'Nivel Educacional', 'Especialidad', 'Municipio')
+    elif datos['es_baja']:
+        estado, cifras = 'Baja', ('Exp. Laboral', 'Fecha de alta', 'Fecha de baja', 'Causa')
+    else:
+        # Un contrato que no vence enseña desde cuándo está.
+        estado, cifras = 'Activo', ('Exp. Laboral', 'Años de servicio', 'Total (escala + otros)',
+                                    'Fecha de alta' if todo['Vence'] == VACIO else 'Vence')
+
+    def o_nada(rotulo):
+        valor = todo.get(rotulo, VACIO)
+        return '' if valor == VACIO else valor
+    return {'cargo': o_nada('Cargo'), 'unidad': o_nada('Unidad Organizativa'), 'estado': estado,
+            'tipo': o_nada('Tipo de Contrato'), 'cifras': [(rotulo, todo[rotulo]) for rotulo in cifras]}

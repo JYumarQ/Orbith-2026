@@ -2,8 +2,9 @@
   Ventana «Ver datos», común a Contratos, Bajas y Aspirantes. El contenido lo pinta el
   servidor (`ver_datos_persona`); un 403 también trae su explicación ya escrita.
 {% endcomment %}
+{% load estaticos %}<link rel="stylesheet" href="{% estatico 'css/ver-datos.css' %}">
 <div class="modal fade" id="modalVerDatos" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable vd-ventana">
     <div class="modal-content" id="contenidoVerDatos"></div>
   </div>
 </div>

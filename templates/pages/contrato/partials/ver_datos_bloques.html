@@ -1,12 +1,16 @@
-{# Los bloques (título y pares rótulo-valor) de una pestaña de «Ver datos». #}
-{% for titulo, filas in bloques %}
-<h6 class="text-primary border-bottom pb-1 mb-2{% if not forloop.first %} mt-4{% endif %}">{{ titulo }}</h6>
-<dl class="row g-2 mb-0">
-  {% for rotulo, valor in filas %}
-  <div class="col-6 col-lg-4">
-    <dt class="small text-muted fw-normal">{{ rotulo }}</dt>
-    <dd class="mb-0 fw-semibold text-break">{{ valor }}</dd>
-  </div>
-  {% endfor %}
-</dl>
-{% endfor %}
+{% load presentacion %}{# Los bloques (título y pares rótulo-valor) de una pestaña de «Ver datos», en tarjetas. #}
+<div class="vd-rejilla">
+{% for titulo, filas in bloques %}{% with dibujo=titulo|icono_de_bloque %}
+<section class="vd-tarjeta">
+  <h6><span class="vd-tono vd-{{ dibujo.1 }}"><i class="bx {{ dibujo.0 }}" aria-hidden="true"></i></span>{{ titulo }}</h6>
+  <dl>
+    {% for rotulo, valor in filas %}
+    <div{% if rotulo|slice:':5' == 'Total' %} class="vd-total"{% endif %}>
+      <dt>{{ rotulo }}</dt>
+      <dd>{% if valor == 'Sí' or valor|slice:":4" == 'Sí ·' %}<span class="vd-si"><i class="bx bx-check" aria-hidden="true"></i>{{ valor }}</span>{% elif valor == 'No' or valor == '—' %}<span class="vd-no">{{ valor }}</span>{% else %}{{ valor }}{% endif %}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+</section>
+{% endwith %}{% endfor %}
+</div>

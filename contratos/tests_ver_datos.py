@@ -102,6 +102,39 @@ class VerDatosTests(BaseDePersonas):
         self.assertEqual((salario['Salario Escala'], salario['Otros (suma de los cinco)'],
                           salario['Total (escala + otros)']), ('4000.00', '350.00', '4350.00'))
 
+    def test_la_cabecera_resume_a_la_persona(self):
+        cabecera = self.abrir(self.completa).context['cabecera']
+        self.assertEqual((cabecera['cargo'], cabecera['unidad'], cabecera['estado'], cabecera['tipo']),
+                         ('Especialista Prueba', 'Unidad A', 'Activo', 'Contrato de prueba'))
+        self.assertEqual([r for r, _ in cabecera['cifras']],
+                         ['Exp. Laboral', 'Años de servicio', 'Total (escala + otros)', 'Vence'])
+        self.assertEqual(dict(cabecera['cifras'])['Exp. Laboral'], self.contrato.no_expediente)
+        with patch.object(CAlta, 'fecha_vencimiento', new_callable=PropertyMock, return_value=None):
+            cifras = self.abrir(self.completa).context['cabecera']['cifras']
+        self.assertEqual(cifras[-1], ('Fecha de alta', '01/03/2024'))
+
+    def test_la_cabecera_de_una_baja_y_de_un_aspirante(self):
+        baja = self.nueva_persona(15, 'Lidia', estado='BAJA')
+        self.dar_de_baja(baja, self.cargo_a)
+        cabecera = self.abrir(baja).context['cabecera']
+        self.assertEqual((cabecera['estado'], cabecera['unidad']), ('Baja', 'Unidad A'))
+        self.assertEqual([r for r, _ in cabecera['cifras']],
+                         ['Exp. Laboral', 'Fecha de alta', 'Fecha de baja', 'Causa'])
+        cabecera = self.abrir(self.nueva_persona(16, 'Marta', estado='ASPIRANTE')).context['cabecera']
+        self.assertEqual((cabecera['estado'], cabecera['cargo'], cabecera['unidad']), ('Aspirante', '', ''))
+        self.assertEqual([r for r, _ in cabecera['cifras']],
+                         ['Edad', 'Nivel Educacional', 'Especialidad', 'Municipio'])
+
+    def test_cada_grupo_de_datos_tiene_su_icono(self):
+        from core.templatetags.presentacion import ICONOS_DE_BLOQUE
+        baja = self.nueva_persona(17, 'Nora', estado='BAJA')
+        self.dar_de_baja(baja, self.cargo_a)
+        CAlta.objects.filter(pk=self.contrato.pk).update(profesional=True, mision=True)
+        for persona in (self.completa, baja):
+            datos = datos_de_persona(persona)
+            for titulo, _ in datos['personales'] + datos['contrato']:
+                self.assertIn(titulo, ICONOS_DE_BLOQUE)
+
     def test_solo_admite_consultar(self):
         self.client.force_login(self.admin)
         self.assertEqual(

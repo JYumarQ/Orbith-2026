@@ -1,26 +1,37 @@
-{% comment %}
+{% load presentacion %}{% comment %}
   Contenido de «Ver datos» (contratos.views.ver_datos_persona, 23-12-2026): datos
   personales y del contrato en solo lectura, para los tres roles. Es texto, no el
   formulario bloqueado: aquí no hay nada que se pueda guardar.
+  Estilo «Órbita», como la ficha del teléfono (24-12-2026): static/css/ver-datos.css.
 {% endcomment %}
+{% if mensaje %}
 <div class="modal-header">
-  <h5 class="modal-title"><i class="bx bx-id-card me-1"></i>{{ titulo }}
-    {% if es_baja %}<span class="badge bg-label-danger ms-1">Baja</span>{% endif %}</h5>
+  <h5 class="modal-title"><i class="bx bx-id-card me-1"></i>{{ titulo }}</h5>
   <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
 </div>
-<div class="modal-body pt-2">
-  {% if mensaje %}
-  <div class="alert alert-warning mb-0">{{ mensaje }}</div>
-  {% else %}
-  <ul class="nav nav-tabs" role="tablist">
-    <li class="nav-item" role="presentation">
-      <button type="button" class="nav-link active" role="tab" data-bs-toggle="tab" data-bs-target="#verDatosPersonales" aria-controls="verDatosPersonales" aria-selected="true">Datos personales</button>
-    </li>
-    <li class="nav-item" role="presentation">
-      <button type="button" class="nav-link" role="tab" data-bs-toggle="tab" data-bs-target="#verDatosContrato" aria-controls="verDatosContrato" aria-selected="false">Contrato</button>
-    </li>
+<div class="modal-body pt-2"><div class="alert alert-warning mb-0">{{ mensaje }}</div></div>
+{% else %}
+<div class="vd-cielo">
+  <button type="button" class="vd-cerrar" data-bs-dismiss="modal" aria-label="Cerrar"><i class="bx bx-x"></i></button>
+  <div class="vd-quien">
+    <svg viewBox="36 0 128 128" aria-hidden="true"><circle cx="100" cy="64" r="56" fill="none" stroke="#4a45a0" stroke-width="1.5" stroke-dasharray="2 7" stroke-linecap="round"/><circle cx="100" cy="64" r="42" fill="{% if es_baja %}#fda4af{% else %}#a5b4fc{% endif %}"/><text x="100" y="74" text-anchor="middle" fill="#1e1b4b" style="font-size:30px;font-weight:700">{{ titulo|iniciales }}</text><circle cx="147" cy="33" r="8" fill="#fbbf24"/><circle cx="54" cy="96" r="5" fill="#67e8f9"/></svg>
+    <div>
+      <h5 class="modal-title">{{ titulo }}</h5>
+      {% if cabecera.cargo or cabecera.unidad %}<p>{{ cabecera.cargo }}{% if cabecera.cargo and cabecera.unidad %} · {% endif %}{{ cabecera.unidad }}</p>{% endif %}
+      <span class="vd-etiqueta vd-{{ cabecera.estado|lower }}">{{ cabecera.estado }}</span>
+      {% if cabecera.tipo %}<span class="vd-etiqueta">{{ cabecera.tipo }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="vd-cifras">
+    {% for rotulo, valor in cabecera.cifras %}<div><span>{{ rotulo }}</span><b>{{ valor }}</b></div>{% endfor %}
+  </div>
+  <ul class="vd-pestanas" role="tablist">
+    <li role="presentation"><button type="button" class="active" role="tab" data-bs-toggle="tab" data-bs-target="#verDatosPersonales" aria-controls="verDatosPersonales" aria-selected="true"><i class="bx bx-user" aria-hidden="true"></i>Datos personales</button></li>
+    <li role="presentation"><button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#verDatosContrato" aria-controls="verDatosContrato" aria-selected="false" tabindex="-1"><i class="bx bx-file" aria-hidden="true"></i>Contrato</button></li>
   </ul>
-  <div class="tab-content px-0 pb-0 shadow-none">
+</div>
+<div class="modal-body vd-papel">
+  <div class="tab-content p-0 bg-transparent shadow-none">
     <div class="tab-pane fade show active" id="verDatosPersonales" role="tabpanel">
       {% include 'pages/contrato/partials/ver_datos_bloques.html' with bloques=personales %}
     </div>
@@ -28,12 +39,12 @@
       {% if contrato %}
       {% include 'pages/contrato/partials/ver_datos_bloques.html' with bloques=contrato %}
       {% else %}
-      <p class="text-muted text-center py-4 mb-0">Todavía no tiene contrato.</p>
+      <p class="vd-vacio"><i class="bx bx-file" aria-hidden="true"></i>Todavía no tiene contrato.</p>
       {% endif %}
     </div>
   </div>
-  {% endif %}
 </div>
-<div class="modal-footer">
-  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+{% endif %}
+<div class="modal-footer vd-pie">
+  <button type="button" class="btn btn-secondary m-0" data-bs-dismiss="modal">Cerrar</button>
 </div>

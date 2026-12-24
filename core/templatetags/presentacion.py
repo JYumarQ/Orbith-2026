@@ -152,3 +152,26 @@ def aviso_de_codigos(texto, validos, donde):
     """Por qué no sale nadie al buscar solo «COD:CTR» (`core.busqueda`)."""
     from core import busqueda
     return busqueda.aviso_de_codigos(texto, validos.split(','), donde)
+
+
+#: Icono y color de cada grupo de datos de «Ver datos» (`contratos.datos_persona`).
+ICONOS_DE_BLOQUE = {
+    'Identidad': ('bx-id-card', 'ind'), 'Contacto y dirección': ('bx-map', 'cel'),
+    'Formación': ('bxs-graduation', 'fuc'), 'Tallas y notas': ('bx-closet', 'amb'),
+    'Contrato': ('bx-file', 'ver'), 'Cargo': ('bx-briefcase', 'ind'), 'Salario': ('bx-money', 'nar'),
+    'Condiciones': ('bx-check-shield', 'cia'), 'Chofer Profesional': ('bx-car', 'cel'),
+    'Misión': ('bx-world', 'fuc'), 'Baja': ('bx-user-x', 'ros'),
+}
+
+
+@register.filter
+def icono_de_bloque(titulo):
+    """`(icono, color)`; un grupo nuevo sin apuntar sale con uno neutro."""
+    return ICONOS_DE_BLOQUE.get(titulo, ('bx-detail', 'ind'))
+
+
+@register.filter
+def iniciales(nombre):
+    """«Ana María Pérez» → «AM»."""
+    from movil.armazon import iniciales as de
+    return de(nombre)

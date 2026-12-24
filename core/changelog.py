@@ -39,6 +39,15 @@ TIPOS_CAMBIO = {
 
 CHANGELOG = [
     {
+        "version": "3.14.1",
+        "fecha": "2026-12-24",
+        "titulo": "«Ver datos» con diseño nuevo",
+        "cambios": [
+            ("mejorado", "«Ver datos» (contratos, bajas y aspirantes): diseño nuevo, con lo más importante arriba y los datos en tarjetas. Los datos son los mismos."),
+            ("corregido", "Años de servicio: al escribir el año de la F. Alta Ininterrumpida, el cálculo podía fallar si la persona tenía años anteriores."),
+        ],
+    },
+    {
         "version": "3.14.0",
         "fecha": "2026-12-24",
         "titulo": "Orbith en el teléfono, solo para consultar",
@@ -178,16 +187,6 @@ CHANGELOG = [
         "cambios": [
             ("corregido", "Histórico del trabajador: si el contrato no tenía F. de Contratación, la ventana mostraba «Error en la red» y el PDF «Exportar Todo» no se generaba. Ahora el evento aparece el primero, con «Sin fecha» en ámbar; Subsanación lo lista en la regla CTR-004 para completarlo."),
             ("nuevo", "Admin de Django → Soporte → Copia de la base de datos: el Administrador prepara una copia completa de la base y la descarga para el desarrollador, sin entrar en el servidor. Cada copia preparada o descargada queda en Auditoría y se borra sola a las 24 horas."),
-        ],
-    },
-    {
-        "version": "3.9.1",
-        "fecha": "2026-11-16",
-        "titulo": "Unidades Temporales: sus cargos van fuera de la plantilla aprobada",
-        "cambios": [
-            ("mejorado", "Los cargos que ya existían en unidades de tipo Temporal pasan a «Fuera de Plantilla» al actualizar (los nuevos ya nacían así). No se mueve el que tenga un contrato Indeterminado. Sus plazas dejan de contar en la plantilla aprobada de la empresa."),
-            ("nuevo", "Editar Unidad: si el tipo pasa a Temporal (o deja de serlo) y la unidad tiene cargos en el otro lado de la plantilla, Orbith pregunta si moverlos también."),
-            ("nuevo", "Subsanación: regla EST-012 «Cargo de una unidad Temporal dentro de la plantilla aprobada», para confirmarlos (Ignorado) o corregirlos."),
         ],
     },
 ]

@@ -9,7 +9,7 @@ from core.mixins import AdvertenciasDelRegistroMixin, ModalOPaginaCompletaMixin,
 from bolsa.models import Aspirante
 from .models import CAlta, CBaja, TMovimiento, salario_de_escala_para
 from .tarifas import calcular_tarifas, parametros_de_tarifa, salario_de_combinacion
-from .forms import CAltaForm
+from .forms import ANO_MINIMO_FECHAS, CAltaForm
 from strorganizativa.jerarquia import ordenar_con_jerarquia
 from strorganizativa.models import Departamento, CargoPlantilla, UnidadOrganizativa
 from usuarios.alcance import texto_de_portada, tiene_alcance_acotado
@@ -1129,16 +1129,17 @@ def _persona_del_registro(registro):
 def ver_datos_persona(request, aspirante_id):
     """Ventana «Ver datos» (23-12-2026): datos personales y del contrato en solo
     lectura, para los tres roles. Lo que se enseña se describe en `datos_persona`."""
-    from .datos_persona import datos_de_persona
+    from .datos_persona import cabecera_de_persona, datos_de_persona
 
     aspirante = get_object_or_404(
         Aspirante.objects.select_related('municipio', 'provincia', 'especialidad'), pk=aspirante_id)
     if not puede_ver_persona(request.user, aspirante.pk):
         return render(request, 'pages/contrato/partials/ver_datos.html',
                       {'titulo': 'Ver datos', 'mensaje': MENSAJE_PERSONA_AJENA}, status=403)
+    datos = datos_de_persona(aspirante)
     return render(request, 'pages/contrato/partials/ver_datos.html', {
         'titulo': '%s %s %s' % (aspirante.nombre, aspirante.papellido, aspirante.sapellido),
-        **datos_de_persona(aspirante)})
+        'cabecera': cabecera_de_persona(datos), **datos})
 
 
 def movimiento_detalle_readonly(request, pk):
@@ -2360,6 +2361,9 @@ def cargar_annos_servicio(request):
         except ValueError:
             # Una fecha a medio teclear no es un error: se trata como «todavía no
             # hay fecha» y los dos campos salen vacíos.
+            fecha = None
+        if fecha and fecha.year < ANO_MINIMO_FECHAS:
+            # Al teclear «2010» el navegador manda antes «0002», «0020» y «0201».
             fecha = None
 
     aspirante = None
