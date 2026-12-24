@@ -30,6 +30,7 @@ MENU = [
     ('anexo17_1', 'Anexo 17.1', None, None, None),
     ('anexo17_2', 'Anexo 17.2', None, None, None),
     ('cierres', 'Cierres', None, None, ve_cierres),
+    ('informes', 'Informes RRHH', 'informes', 't-cia', None),
 ]
 
 # Direcciones que no son una pantalla: no se puede volver a ellas.
@@ -42,7 +43,9 @@ def direccion_movil(direccion):
         ruta = resolve((direccion or '').split('?')[0])
     except Resolver404:
         return ''
-    return direccion if ruta.namespaces == ['movil'] and ruta.url_name not in SIN_PANTALLA else ''
+    es_pantalla = (ruta.namespaces == ['movil'] and ruta.url_name not in SIN_PANTALLA
+                   and not ruta.url_name.startswith('bajar_'))
+    return direccion if es_pantalla else ''
 
 
 def pintar(request, plantilla, contexto):
@@ -84,10 +87,10 @@ def pantalla_movil(vista):
         try:
             respuesta = vista(request, *args, **kwargs)
         except PermissionDenied as error:
-            respuesta = _aviso(request, 403, 'No puedes ver esto',
+            respuesta = aviso(request, 403, 'No puedes ver esto',
                                str(error) or 'Tu cuenta no tiene permiso para abrirlo.')
         except Http404:
-            respuesta = _aviso(request, 404, 'Esa página no existe',
+            respuesta = aviso(request, 404, 'Esa página no existe',
                                'La dirección está mal escrita o lo que buscas ya no está.')
         patch_cache_control(respuesta, no_store=True, private=True)
         return respuesta
@@ -106,7 +109,7 @@ def de_unidades(vista):
     @wraps(vista)
     def envoltura(request, *args, **kwargs):
         if not ve_toda_la_empresa(request.user) and not unidades_visibles(request.user).exists():
-            return _aviso(request, 200, 'Tu cuenta no tiene unidades asignadas',
+            return aviso(request, 200, 'Tu cuenta no tiene unidades asignadas',
                           'Pide a un Administrador que te las asigne en Orbith.')
         uo_ids, filtro = resolver_filtros(request)
         request.filtro_movil = filtro
@@ -142,7 +145,8 @@ def rotulo_unidades(usuario, filtro):
     return '%d unidades' % len(elegidas) if elegidas else rotulo_de_alcance(usuario)
 
 
-def _aviso(request, estado, titulo, texto):
+def aviso(request, estado, titulo, texto):
+    """Una pantalla que solo dice algo, con el código de respuesta `estado`."""
     respuesta = pintar(request, 'movil/aviso.html',
                        {'titulo': 'Aviso', 'hija': request.resolver_match.url_name != 'inicio',
                         'aviso': titulo, 'texto': texto})

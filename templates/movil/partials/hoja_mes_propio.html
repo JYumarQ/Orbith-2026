@@ -1,0 +1,11 @@
+{% load movil %}{% comment %} El mes de Altas y Bajas: cualquiera, no solo los cerrados. `mes`, `anno`, `annos`, `nombres_mes`. {% endcomment %}
+<div class="capa" id="hoja-mes-propio" hidden>
+<div class="velo" data-cierra></div>
+<form class="hoja formu" method="get" data-ir role="dialog" aria-modal="true" aria-label="Elegir mes">
+<h3>Mes de los movimientos</h3><p>Quién entró y quién salió ese mes.</p>
+<div class="par"><div><label for="elige-mes">Mes</label><select name="mes" id="elige-mes">{% for n, nombre in nombres_mes %}<option value="{{ n }}" {% if n == mes %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div>
+<div><label for="elige-anno">Año</label><select name="anno" id="elige-anno">{% for a in annos %}<option value="{{ a|stringformat:'d' }}" {% if a == anno %}selected{% endif %}>{{ a|stringformat:'d' }}</option>{% endfor %}</select></div></div>
+<button class="btn pri">Ver ese mes</button>
+<button type="button" class="btn" data-cierra>Cancelar</button>
+</form>
+</div>

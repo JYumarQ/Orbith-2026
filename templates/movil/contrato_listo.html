@@ -1,0 +1,8 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<div style="padding-bottom:6px"><p style="font-size:22px;font-weight:700;line-height:1.2">{{ documento }}</p><p class="sub">{{ nombre }}</p></div>{% endblock %}
+{% block papel %}
+<div class="vacio"><h2>Listo para descargar</h2><p>El documento sale en Word, igual que en el PC.</p></div>
+{% include 'movil/partials/boton_bajar.html' %}
+<a class="btn" href="{% url 'movil:contrato' contrato.pk %}">Cambiar los datos</a>
+{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_bajar.html' %}{% endblock %}

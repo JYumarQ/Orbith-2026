@@ -17,6 +17,15 @@ from .listas import pintar_cifra
 solo_cierres = solo_para(ve_cierres, 'Los Cierres son solo para el Administrador y el Moderador.')
 
 
+def cifra_pedida(request, pk):
+    """`(cierre, cifra)` de la dirección, dentro de lo que ve la cuenta."""
+    este = get_object_or_404(historial_visible(request.user), pk=pk)
+    cifra = cifras.obtener(este, request.GET.get('cifra') or '', request.GET.get('cargo'))
+    if cifra is None:
+        raise Http404('Cifra no válida.')
+    return este, cifra
+
+
 def _historial(request, uo_ids, filtro):
     """Los cierres que ve la cuenta, de las unidades elegidas."""
     historial = historial_visible(request.user)
@@ -82,9 +91,7 @@ def cierre(request, uo_ids, filtro, pk):
 @de_unidades
 @solo_cierres
 def cierre_cifra(request, uo_ids, filtro, pk):
-    este = get_object_or_404(historial_visible(request.user), pk=pk)
-    cifra = cifras.obtener(este, request.GET.get('cifra') or '', request.GET.get('cargo'))
-    if cifra is None:
-        raise Http404('Cifra no válida.')
+    este, cifra = cifra_pedida(request, pk)
     return pintar_cifra(request, cifra.titulo, cifra.tipo, cifra.filas, subtitulo=este.unidad_descripcion,
-                        nota=cifra.nota, periodo='Cierre de %s' % este.periodo.etiqueta, se_abren=False)
+                        nota=cifra.nota, periodo='Cierre de %s' % este.periodo.etiqueta, se_abren=False,
+                        bajar=('bajar_cierre_cifra', este.pk))

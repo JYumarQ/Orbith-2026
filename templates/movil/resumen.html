@@ -30,5 +30,6 @@
 <a class="campo" href="{{ lista }}?fuera=1&amp;columna=aprobadas"><span>Plazas</span><b>{{ total_fuera.aprobadas|miles }}</b></a>
 <a class="campo" href="{{ lista }}?fuera=1&amp;columna=personas"><span>Trabajadores</span><b>{{ total_fuera.personas|miles }}</b></a>
 </div><p class="sub" style="margin-top:10px">No suman en las cifras de arriba.</p></section>{% endif %}
+{% include 'movil/partials/boton_bajar.html' %}
 {% endblock %}
-{% block mas_capas %}{% include 'movil/partials/hoja_unidades.html' %}{% include 'movil/partials/hoja_mes.html' %}{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_bajar.html' %}{% include 'movil/partials/hoja_unidades.html' %}{% include 'movil/partials/hoja_mes.html' %}{% endblock %}

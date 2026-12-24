@@ -11,7 +11,6 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from bolsa.models import Aspirante
 from cierres.servicios import periodos_disponibles
-from contratos.permisos import puede_ver_persona
 from contratos.views import PREFIJOS_CONTRATOS
 from core.busqueda import aviso_de_codigos
 from dashboard.filtros import unidades_visibles
@@ -22,7 +21,8 @@ from usuarios.views import CustomLoginView
 from . import busqueda
 from . import inicio as datos
 from .armazon import consulta_de, de_unidades, direccion_movil, pantalla_movil, pintar
-from .ficha import datos_ficha
+from .ficha import datos_ficha, exigir_persona
+from .hojas import hoja_de_lista
 from .sesion import CLAVE_BUSCADO, CLAVE_MES, CLAVE_TELEFONO, CLAVE_UNIDADES, es_sesion_de_telefono
 
 # Ventanas del Dashboard que se abren como lista de personas.
@@ -99,6 +99,7 @@ def lista(request, uo_ids, filtro, clave):
         'titulo': 'Lista', 'hija': True, 'encabezado': ventana.titulo, 'total': len(filas),
         'pagina': Paginator(filas, POR_PAGINA).get_page(request.GET.get('page')),
         'consulta': consulta_de(request),
+        'bajar': hoja_de_lista(request, ventana.titulo, 'bajar_lista', clave) if filas else None,
     })
 
 
@@ -144,9 +145,7 @@ def buscar(request, uo_ids, filtro):
 def ficha(request, aspirante_id):
     aspirante = get_object_or_404(
         Aspirante.objects.select_related('municipio', 'provincia', 'especialidad'), pk=aspirante_id)
-    if not puede_ver_persona(request.user, aspirante.pk):
-        # 404 y no 403: no confirma que esa persona exista.
-        raise Http404('Persona ajena.')
+    exigir_persona(request, aspirante.pk)
     return pintar(request, 'movil/ficha.html',
                   {'titulo': 'Ficha', 'hija': True, **datos_ficha(request, aspirante)})
 

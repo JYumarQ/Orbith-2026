@@ -1,5 +1,6 @@
 import re
 
+from movil.sesion import es_sesion_de_telefono
 from progreso.middleware import FORMATO_POR_CONTENT_TYPE
 
 from .models import Actividad
@@ -32,7 +33,8 @@ class RankingMiddleware:
 
         content_type = response.get('Content-Type', '').split(';')[0].strip()
         formato = FORMATO_POR_CONTENT_TYPE.get(content_type)
-        if not formato:
+        # Lo consultado en el teléfono no suma puntos (24-12-2026).
+        if not formato or es_sesion_de_telefono(request):
             return response
         # Los ficheros subidos (media) que sirve Django no son exportaciones.
         coincidencia = getattr(request, 'resolver_match', None)

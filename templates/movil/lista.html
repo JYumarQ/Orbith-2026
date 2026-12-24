@@ -5,5 +5,6 @@
 {% if total %}<section>{% for p in pagina %}{% include 'movil/partials/persona.html' %}{% endfor %}</section>
 {% include 'movil/partials/paginas.html' %}
 {% else %}{% include 'movil/partials/vacio.html' with aviso='No hay nadie' texto='Con las unidades elegidas, esta lista está vacía.' %}{% endif %}
+{% include 'movil/partials/boton_bajar.html' %}
 {% endblock %}
-{% block mas_capas %}{% include 'movil/partials/hoja_unidades.html' %}{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_bajar.html' %}{% include 'movil/partials/hoja_unidades.html' %}{% endblock %}

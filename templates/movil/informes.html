@@ -1,0 +1,9 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<p class="titular">Los siete informes de Recursos Humanos</p>
+{% include 'movil/partials/pildora_unidades.html' %}{% endblock %}
+{% block papel %}
+<div class="rejilla">
+{% for clave, i in informes %}<a class="tarjeta {% if forloop.last %}ancha{% endif %}" href="{% url 'movil:informe' clave %}"><span class="tono {{ i.tono }}">{% icono i.icono %}</span><b>{{ i.titulo }}</b></a>
+{% endfor %}</div>
+{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_unidades.html' %}{% endblock %}

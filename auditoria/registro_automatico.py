@@ -226,6 +226,7 @@ NOMBRES_DE_MODULO = {
     'nomencladores': 'Nomencladores',
     'auditoria': 'Panel de administración',
     'usuarios': 'Usuarios y permisos',
+    'movil': 'Teléfono',
 }
 
 

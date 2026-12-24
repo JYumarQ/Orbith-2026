@@ -1,0 +1,2 @@
+{% load movil %}{% comment %} Un dato con su cifra. `c`: rotulo, valor y, si abre una lista, enlace. {% endcomment %}
+{% if c.enlace %}<a class="campo" href="{{ c.enlace }}"><span>{{ c.rotulo }}</span><b data-n>{{ c.valor|miles }}</b></a>{% else %}<div class="campo"><span>{{ c.rotulo }}</span><b>{{ c.valor|miles }}</b></div>{% endif %}

@@ -12,5 +12,6 @@
 {% endif %}{% endfor %}</section>
 {% else %}{% include 'movil/partials/vacio.html' with aviso='Sin unidades' texto='Con las unidades elegidas, este Anexo sale vacío.' %}{% endif %}
 {% if fuera %}<div class="panel sin"><a class="campo" href="{{ lista }}?fuera=1"><span>Fuera de la plantilla aprobada</span><b>{{ fuera|miles }}</b></a></div>{% endif %}
+{% include 'movil/partials/boton_bajar.html' %}
 {% endblock %}
-{% block mas_capas %}{% include 'movil/partials/hoja_unidades.html' %}{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_bajar.html' %}{% include 'movil/partials/hoja_unidades.html' %}{% endblock %}

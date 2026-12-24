@@ -62,6 +62,8 @@ class AccionAuditoria(models.TextChoices):
     COPIA_BASE = 'CBD', 'Copia de la base de datos'
     # Subir un paquete de Orbith o ensayarlo desde el admin (18-11-2026).
     ACTUALIZACION = 'ACT', 'Actualización de Orbith'
+    # Archivo bajado desde `/movil/` (24-12-2026): queda en un teléfono personal.
+    DESCARGA_TELEFONO = 'DTE', 'Descarga desde el teléfono'
 
 
 class EventoAuditoria(models.Model):

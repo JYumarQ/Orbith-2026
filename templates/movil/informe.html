@@ -1,0 +1,35 @@
+{% extends 'movil/base.html' %}{% load movil %}{% comment %}
+  Los siete Informes RRHH. Lo arma `movil.vistas_informes`: arriba la cifra, luego un
+  gráfico y debajo filas que se abren. Cada bloque sale solo si ese informe lo trae.
+{% endcomment %}
+{% block cielo %}
+<div class="dos nombre"><span class="tono {{ informe.tono }}">{% icono informe.icono %}</span><p class="titular">{{ informe.titulo }}</p></div>
+<div class="dos"><div><p class="sub">{{ rotulo }}</p><p class="cifra">{{ cifra|miles }}</p><p class="sub">{{ pie }}</p></div>{% if anillo is not None %}{% anillo anillo '#a5b4fc' 104 '#37327f' %}{% endif %}</div>
+{% if rotulo_mes_propio %}<div class="pildoras">{% if filtro.filtro_uo_opciones|length > 1 %}<button type="button" data-abre="hoja-unidades" aria-label="Unidades: {{ rotulo_unidades }}. Cambiar"><span>{{ rotulo_unidades }}</span>{% icono 'abajo' %}</button>{% endif %}<button type="button" data-abre="hoja-mes-propio" aria-label="Mes: {{ rotulo_mes_propio }}. Cambiar"><span>{{ rotulo_mes_propio }}</span>{% icono 'abajo' %}</button></div>
+{% else %}{% include 'movil/partials/pildora_unidades.html' %}{% endif %}
+{% endblock %}
+{% block papel %}
+{% include 'movil/partials/sin_cierre.html' with faltan=unidades_sin_cierre mes=rotulo_mes %}
+{% if opciones %}<div class="opciones">{% for fila in opciones %}<nav aria-label="{% if forloop.first %}Qué cargos{% else %}Cómo se agrupan{% endif %}">{% for o in fila %}<a href="{{ o.enlace }}" {% if o.puesta %}class="on" aria-current="true"{% endif %}>{{ o.texto }}</a>{% endfor %}</nav>{% endfor %}</div>{% endif %}
+{% if vacio %}{% include 'movil/partials/vacio.html' with aviso='No hay datos' texto=texto_vacio|default:'Con las unidades y el mes elegidos, este informe está vacío.' %}
+{% else %}
+{% if meses_grafico %}<section><h3>Últimos seis meses</h3><div class="panel"><div class="meses">
+{% for m in meses_grafico %}<a href="?anno={{ m.anno|stringformat:'d' }}&amp;mes={{ m.mes }}" {% if m.puesto %}class="on"{% endif %} aria-label="{{ m.etiqueta }}: {{ m.altas }} altas y {{ m.bajas }} bajas"><span class="a">{{ m.altas }}<i style="height:{{ m.alto_altas }}px"></i></span><em>{{ m.etiqueta }}</em><span class="b"><i style="height:{{ m.alto_bajas }}px"></i>{{ m.bajas }}</span></a>
+{% endfor %}</div><div class="clave"><span><i class="p" style="background:#10b981"></i>Altas</span><span><i class="p" style="background:#fb923c"></i>Bajas</span></div></div></section>{% endif %}
+{% if resumen %}<section>{% if titulo_resumen %}<h3>{{ titulo_resumen }}</h3>{% endif %}<div class="panel sin">{% for c in resumen %}{% include 'movil/partials/campo.html' %}{% endfor %}</div>{% if nota %}<p class="sub nota-pie">{{ nota }}</p>{% endif %}</section>{% endif %}
+{% if pistas %}<section><h3>{{ titulo_pistas }}</h3><div class="panel pistas">
+{% for p in pistas %}<a href="{{ p.enlace }}"><span class="dos"><b>{{ p.nombre }}</b><span data-n>{{ p.parte|miles }}{% if p.texto %} {{ p.texto }}{% endif %}</span></span><span class="pista" style="color:{{ p.color }}"><i style="width:{{ p.porciento|hasta_cien }}%"></i></span></a>
+{% endfor %}</div></section>{% endif %}
+{% if dona %}<section><h3>{{ titulo_dona }}</h3><div class="panel dona">
+<svg viewBox="0 0 120 120" role="img" aria-label="{{ titulo_dona }}"><g fill="none" stroke-width="17"><circle cx="60" cy="60" r="46" stroke="#e6e3f8"/>{% for c in dona %}{% if c.cantidad %}<circle cx="60" cy="60" r="46" stroke="{{ c.color }}" stroke-dasharray="{{ c.tramo }}" stroke-dashoffset="{{ c.desde }}" transform="rotate(-90 60 60)"/>{% endif %}{% endfor %}</g><text x="60" y="68" text-anchor="middle" fill="#1e1b4b" style="font-size:24px;font-weight:700">{{ cifra|miles }}</text></svg>
+<div class="leyenda">{% for c in dona %}<a href="{{ c.enlace }}"><span><i class="p" style="background:{{ c.color }}"></i>{{ c.nombre }}</span><b data-n>{{ c.cantidad|miles }}</b></a>{% endfor %}</div>
+</div></section>{% endif %}
+{% if filas %}<section><h3>{{ titulo_filas }}</h3><div class="panel sin">{% for c in filas %}{% include 'movil/partials/campo.html' %}{% endfor %}</div></section>{% endif %}
+{% for s in secciones %}<section><h3>{{ s.titulo }}</h3>
+{% for g in s.grupos %}<details><summary class="fila">{% if g.color %}<i class="p grande" style="background:{{ g.color }}"></i>{% endif %}<span class="t"><b>{{ g.nombre }}</b><span class="sub">{{ g.sub }}</span></span>{% icono 'ir' 'g' %}</summary>
+{% for c in g.campos %}{% include 'movil/partials/campo.html' %}{% endfor %}{% if g.mas %}<p class="campo cabeza">Cubiertas de cada cargo</p>{% for c in g.mas %}{% include 'movil/partials/campo.html' %}{% endfor %}{% endif %}</details>
+{% endfor %}</section>{% endfor %}
+{% endif %}
+{% include 'movil/partials/boton_bajar.html' %}
+{% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_bajar.html' %}{% include 'movil/partials/hoja_unidades.html' %}{% if rotulo_mes_propio %}{% include 'movil/partials/hoja_mes_propio.html' %}{% else %}{% include 'movil/partials/hoja_mes.html' %}{% endif %}{% endblock %}

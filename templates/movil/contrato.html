@@ -1,0 +1,25 @@
+{% extends 'movil/base.html' %}{% load movil %}
+{% block cielo %}<div style="padding-bottom:6px"><p style="font-size:22px;font-weight:700;line-height:1.2">{{ nombre }}</p><p class="sub">Solo se imprime: no cambia nada del contrato.</p></div>{% endblock %}
+{% block papel %}
+{% for error in errores %}<p class="aviso" role="alert">{% icono 'aviso' %}<span>{{ error }}</span></p>{% endfor %}
+<form class="formu" method="post" action="{% url 'movil:contrato_listo' contrato.pk %}">{% csrf_token %}
+<fieldset><legend>Documento</legend>
+{% for clave, texto in documentos %}<label class="opcion"><input type="radio" name="tipo_documento" value="{{ clave }}" {% if clave == documento %}checked{% endif %}><span>{{ texto }}</span></label>
+{% endfor %}</fieldset>
+<div data-si="tipo_documento=modificacion"><label for="id_observaciones">Motivo del cambio</label>{{ form.observaciones }}</div>
+<label for="id_firma_cuadro">Quién firma</label>
+<select name="firma_cuadro" id="id_firma_cuadro"><option value="">Elige un cuadro</option>
+{% for pk, firmante in firmantes %}<option value="{{ pk }}" {% if pk|stringformat:'s' == form.firma_cuadro.value|stringformat:'s' %}selected{% endif %}>{{ firmante }}</option>
+{% endfor %}</select>
+<label for="id_fecha_efectiva">Fecha efectiva de firma</label>{{ form.fecha_efectiva }}
+<details {% if errores %}open{% endif %}><summary class="fila"><span class="t"><b>Más datos</b><span class="sub">Jornada, horario, pago y municipio</span></span>{% icono 'ir' 'g' %}</summary><div class="dentro">
+{% for rotulo, campo in mas_datos %}<label for="{{ campo.id_for_label }}">{{ rotulo }}</label>{{ campo }}
+{% endfor %}
+<label for="id_municipio_entidad">Municipio de la entidad</label>
+<select name="municipio_entidad" id="id_municipio_entidad"><option value="">Sin indicar</option>
+{% for m in municipios %}<option value="{{ m.pk }}" {% if m.pk|stringformat:'s' == municipio_elegido %}selected{% endif %}>{{ m.nombre }}</option>
+{% endfor %}</select>
+</div></details>
+<button class="btn pri">Preparar el documento</button>
+</form>
+{% endblock %}

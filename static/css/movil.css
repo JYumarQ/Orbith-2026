@@ -238,3 +238,35 @@ a{color:inherit;text-decoration:none}
 .aviso summary{min-height:44px}
 .aviso .i{width:22px;height:22px}
 .aviso details p{margin-top:6px}
+
+/* Hoja «Descargar» */
+.hoja .aviso,.hoja .nota{margin-top:12px}
+.tres,.apilados{display:grid;gap:10px;margin-top:18px}
+.tres{grid-template-columns:repeat(3,1fr)}
+.tres+.btn,.apilados+.btn{margin-top:10px}
+.toast{position:fixed;left:max(16px,calc(50vw - 304px));right:max(16px,calc(50vw - 304px));bottom:20px;background:#0f0d2b;color:#fff;border-radius:20px;padding:14px 18px;z-index:7;font-size:15px;animation:sube .2s ease-out}
+
+/* Formulario del contrato */
+.dentro{padding:4px 14px 16px}
+.formu label,.formu legend{display:block;font-weight:600;margin:16px 0 6px;padding:0}
+.formu fieldset{border:0;margin:0;padding:0}
+.formu legend{margin-top:0}
+.formu input:not([type=radio]),.formu select,.formu textarea{width:100%;min-height:50px;border:1px solid #c4bff0;border-radius:18px;padding:12px 14px;background:#fff;font:inherit;color:inherit}
+.formu .opcion{display:flex;align-items:center;gap:12px;min-height:50px;margin:0 0 8px;padding:0 14px;background:#fff;border:1px solid #c4bff0;border-radius:18px}
+.formu .opcion input{width:22px;height:22px;margin:0;accent-color:var(--indigo);flex:none}
+.formu details{margin-top:18px}
+.formu .btn{margin-top:18px}
+
+/* Informes RRHH */
+.tarjeta.ancha{grid-column:1/-1}
+.nombre{justify-content:flex-start;margin-bottom:12px}
+.nombre .titular{font-size:20px}
+.opciones{display:grid;gap:10px}
+.opciones nav{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.opciones a{display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #c4bff0;background:#fff;color:#4338ca;font-weight:600;font-size:15px;white-space:nowrap}
+.opciones .on{background:var(--indigo);border-color:var(--indigo);color:#fff}
+.meses .on{background:#eef2ff;border-radius:14px}
+.nota-pie{margin-top:10px}
+.p.grande{width:16px;height:16px;margin:0;flex:none}
+.campo.cabeza{font-weight:600;background:#f8f7ff}
+.fila .et{white-space:normal}

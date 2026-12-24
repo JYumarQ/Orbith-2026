@@ -55,12 +55,6 @@ def icono(nombre, clase=''):
                        clase, ICONOS[nombre])
 
 
-@register.filter
-def miles(numero):
-    """`1839` → `1 839`, con un espacio que no parte la línea."""
-    return f'{numero:,}'.replace(',', '\u00a0')
-
-
 @register.inclusion_tag('movil/partials/anillo.html')
 def anillo(porciento, color, ancho=84, fondo='#e6e3f8'):
     """Anillo de ocupación. `color` es el de la unidad (0-9) o uno ya escrito."""
@@ -81,6 +75,7 @@ def hasta_cien(porciento):
 
 
 register.filter(iniciales)
+register.filter(dibujo.miles)
 register.simple_tag(dibujo.recorrido)
 
 

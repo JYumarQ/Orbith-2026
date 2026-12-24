@@ -7,4 +7,6 @@
 {% include 'movil/partials/paginas.html' %}
 {% elif tipo == 'cargos' %}{% include 'movil/partials/vacio.html' with aviso='No hay cargos' texto='Con las unidades elegidas, esta cifra es cero.' %}
 {% else %}{% include 'movil/partials/vacio.html' with aviso='No hay nadie' texto=nota|default:'Con las unidades elegidas, esta lista está vacía.' %}{% endif %}
+{% include 'movil/partials/boton_bajar.html' %}
 {% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_bajar.html' %}{% endblock %}

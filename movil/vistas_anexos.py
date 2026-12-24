@@ -6,6 +6,7 @@ unidad principal contando solo lo de esa subunidad, y se dice («Solo Brigada 1�
 
 from django.core.paginator import Paginator
 from django.http import Http404
+from django.urls import reverse
 from django.views.decorators.http import require_GET
 
 from informes_anexo import anexo17_1 as calculo17_1
@@ -17,10 +18,11 @@ from nomencladores.models import color_de_categoria
 
 from . import dibujo
 from .armazon import de_unidades, pantalla_movil, pintar
+from .hojas import hoja
 from .listas import POR_PAGINA, pintar_cifra, sin_letra
 
 
-def _alcance(request, uo_ids, filtro):
+def alcance(request, uo_ids, filtro):
     """`(permitidas, raices)`: lo que ve la cuenta en los Anexos, recortado a las unidades
     elegidas. `permitidas` es None si no hay que recortar nada."""
     permitidas, raices = _unidades_del_alcance(request.user), _raices_del_alcance(request.user)
@@ -52,14 +54,22 @@ def _partes(fila):
             for clave, _letra, nombre, _cats in calculo17_1.COLUMNAS_17_1 if fila[clave]]
 
 
-def _portada(request, alcance, anexo, encabezado, **extra):
+def _portada(request, lo_visible, anexo, encabezado, **extra):
     """La pantalla de entrada de cada Anexo: el total y una fila por unidad."""
-    permitidas, raices = alcance
+    permitidas, raices = lo_visible
     datos = calculo17_1.filas_de_empresa(raices, permitidas)
     solo = {r.pk: r.solo for r in raices}
+    clave = anexo.replace('.', '-')
+    formatos = [('Excel', reverse('movil:bajar_anexo', args=[clave]))]
+    if anexo != '17.2':
+        formatos.append(('Excel con el 17 y el 17.1', reverse('movil:bajar_anexo', args=['juntos'])))
+    enteras = [r.descripcion for r in raices if r.solo]
+    nota = ('Los Anexos se bajan por unidad principal, como en el PC: el archivo trae %s.' % ', '.join(
+        '%s completa' % n for n in enteras)) if enteras else ''
     return pintar(request, 'movil/anexo.html', {
         'titulo': 'Anexo %s' % anexo, 'encabezado': encabezado, 'total': datos['total'],
         'filas': [{**f, 'solo': solo[f['pk']], 'partes': _partes(f)} for f in datos['filas']],
+        'bajar': hoja('Anexo %s' % anexo, *formatos, personales=anexo == '17.2', nota=nota) if datos['filas'] else None,
         'ruta_unidad': 'movil:anexo%s_unidad' % anexo.replace('.', '_'), **extra,
     })
 
@@ -68,20 +78,20 @@ def _portada(request, alcance, anexo, encabezado, **extra):
 @require_GET
 @de_unidades
 def anexo17(request, uo_ids, filtro):
-    return _portada(request, _alcance(request, uo_ids, filtro), '17', 'Estructura y plantilla aprobada')
+    return _portada(request, alcance(request, uo_ids, filtro), '17', 'Estructura y plantilla aprobada')
 
 
 @pantalla_movil
 @require_GET
 @de_unidades
 def anexo17_1(request, uo_ids, filtro):
-    alcance = permitidas, raices = _alcance(request, uo_ids, filtro)
+    lo_visible = permitidas, raices = alcance(request, uo_ids, filtro)
     total = calculo17_1.filas_de_empresa(raices, permitidas)['total']
     fuera = calculo17_1.filas_de_empresa(raices, permitidas, en_plantilla=False)['total']['total']
     categorias = [{'clave': clave, 'nombre': sin_letra(nombre), 'cantidad': total[clave],
                    'color': color_de_categoria(cats[0])}
                   for clave, _letra, nombre, cats in calculo17_1.COLUMNAS_17_1]
-    return _portada(request, alcance, '17.1', 'Plazas por categoría ocupacional',
+    return _portada(request, lo_visible, '17.1', 'Plazas por categoría ocupacional',
                     partes=dibujo.dona(categorias), fuera=fuera)
 
 
@@ -89,7 +99,7 @@ def anexo17_1(request, uo_ids, filtro):
 @require_GET
 @de_unidades
 def anexo17_2(request, uo_ids, filtro):
-    return _portada(request, _alcance(request, uo_ids, filtro), '17.2', 'Plazas y quién ocupa cada una')
+    return _portada(request, alcance(request, uo_ids, filtro), '17.2', 'Plazas y quién ocupa cada una')
 
 
 @pantalla_movil
@@ -97,7 +107,7 @@ def anexo17_2(request, uo_ids, filtro):
 @de_unidades
 def anexo17_unidad(request, uo_ids, filtro, pk):
     """Los cargos de la unidad, por departamento, con su categoría, su grupo y su rol."""
-    permitidas, raices = _alcance(request, uo_ids, filtro)
+    permitidas, raices = alcance(request, uo_ids, filtro)
     raiz = _raiz(raices, pk)
     secciones = _secciones_por_unidad(
         _construir_hijas(raiz, {}, permitidas=permitidas),
@@ -122,7 +132,7 @@ def anexo17_unidad(request, uo_ids, filtro, pk):
 @de_unidades
 def anexo17_1_unidad(request, uo_ids, filtro, pk):
     """El conteo de la unidad: sus bloques (las subunidades) y sus departamentos."""
-    permitidas, raices = _alcance(request, uo_ids, filtro)
+    permitidas, raices = alcance(request, uo_ids, filtro)
     raiz = _raiz(raices, pk)
     datos = calculo17_1.filas_de_unidad(raiz, permitidas)
     bloques = []
@@ -158,7 +168,7 @@ def _hojas(raiz, permitidas):
 @require_GET
 @de_unidades
 def anexo17_2_unidad(request, uo_ids, filtro, pk):
-    permitidas, raices = _alcance(request, uo_ids, filtro)
+    permitidas, raices = alcance(request, uo_ids, filtro)
     raiz = _raiz(raices, pk)
     hojas = _hojas(raiz, permitidas)
     return pintar(request, 'movil/anexo17_2_unidad.html', {
@@ -173,7 +183,7 @@ def anexo17_2_unidad(request, uo_ids, filtro, pk):
 @de_unidades
 def anexo17_2_hoja(request, uo_ids, filtro, pk, clave):
     """El registro de un departamento: una fila por plaza, también las vacantes."""
-    permitidas, raices = _alcance(request, uo_ids, filtro)
+    permitidas, raices = alcance(request, uo_ids, filtro)
     raiz = _raiz(raices, pk)
     hoja = next((h for h in _hojas(raiz, permitidas) if h['clave'] == clave), None)
     if hoja is None:
@@ -188,8 +198,8 @@ def anexo17_2_hoja(request, uo_ids, filtro, pk, clave):
 @require_GET
 @de_unidades
 def anexo_cifra(request, uo_ids, filtro):
-    permitidas, raices = _alcance(request, uo_ids, filtro)
+    permitidas, raices = alcance(request, uo_ids, filtro)
     cifra = cifras.describir_cifra_de_anexo(request, permitidas, raices, {})
     if cifra is None:
         raise Http404('La cifra no existe o está fuera de su alcance.')
-    return pintar_cifra(request, **cifra)
+    return pintar_cifra(request, **cifra, bajar=('bajar_anexo_cifra',))

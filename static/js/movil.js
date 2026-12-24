@@ -52,7 +52,11 @@
     var enlace = e.target.closest('.capa a[href]');
     if (enlace) {
       e.preventDefault();
-      return cierra(function () { location.assign(enlace.href); });
+      return cierra(function () {
+        // Un archivo se baja sin salir de la pantalla: algo tiene que decir que está en marcha.
+        if (enlace.hasAttribute('data-baja')) dice('Preparando el archivo…');
+        location.assign(enlace.href);
+      });
     }
 
     var atras = e.target.closest('[data-atras]');
@@ -71,6 +75,27 @@
     }
   });
 
+  /* Un aviso corto que se quita solo. */
+  function dice(texto) {
+    var aviso = document.createElement('div');
+    aviso.className = 'toast';
+    aviso.setAttribute('role', 'status');
+    aviso.textContent = texto;
+    document.body.appendChild(aviso);
+    setTimeout(function () { aviso.remove(); }, 4000);
+  }
+
+  /* Lo que solo hace falta con cierta opción marcada: `data-si="campo=valor"`. */
+  document.querySelectorAll('[data-si]').forEach(function (bloque) {
+    var regla = bloque.dataset.si.split('=');
+    var opciones = bloque.closest('form').querySelectorAll('[name="' + regla[0] + '"]');
+    function mira() {
+      bloque.hidden = ![].some.call(opciones, function (o) { return o.checked && o.value === regla[1]; });
+    }
+    opciones.forEach(function (o) { o.addEventListener('change', mira); });
+    mira();
+  });
+
   /* El buscador. Se envía sin salir de la página y luego se abren los resultados: así una
      segunda búsqueda no deja otro paso en el historial. */
   document.addEventListener('submit', function (e) {
@@ -84,6 +109,15 @@
         if (location.pathname === new URL(formulario.action).pathname) location.replace(formulario.action);
         else location.assign(formulario.action);
       }, function () { formulario.submit(); });
+  });
+
+  /* Una hoja que solo cambia la dirección (el mes de Altas y Bajas): primero se cierra. */
+  document.addEventListener('submit', function (e) {
+    var formulario = e.target.closest('[data-ir]');
+    if (!formulario) return;
+    e.preventDefault();
+    var destino = location.pathname + '?' + new URLSearchParams(new FormData(formulario));
+    cierra(function () { location.assign(destino); });
   });
 
   /* Volver a la pantalla anterior solo si era de la app; si no, el enlace va al Inicio. */

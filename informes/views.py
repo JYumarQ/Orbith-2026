@@ -361,9 +361,17 @@ class ConsolidadoDetalleView(InformeEconomiaView):
     """
 
     def get(self, request, *args, **kwargs):
+        cifra = self.cifra(request)
+        if cifra is None:
+            return HttpResponse('Cifra no válida.', status=400)
+        return _ventana_de_cifra(request, *cifra)
+
+    def cifra(self, request):
+        """Lo que hay detrás de la cifra pedida, o `None` si no existe. Lo usa también el
+        teléfono (`movil.vistas_informes`)."""
         columna = request.GET.get('columna')
         if columna not in COLUMNAS_CONSOLIDADO:
-            return HttpResponse('Cifra no válida.', status=400)
+            return None
         categoria = request.GET.get('categoria') or 'TOTAL'
         fuente, _ctx = fuentes.resolver_fuente(request)
         titulo, tipo = COLUMNAS_CONSOLIDADO[columna]
@@ -405,8 +413,8 @@ class ConsolidadoDetalleView(InformeEconomiaView):
             for base in partes:
                 filas.extend(personas(base))
 
-        return _ventana_de_cifra(
-            request, fuente, titulo, tipo, filas,
+        return (
+            fuente, titulo, tipo, filas,
             'Todas las categorías' if categoria == 'TOTAL' else categoria)
 
 
@@ -573,9 +581,17 @@ class TrabajadoresUEBDetalleView(InformeTrabajadoresUEBView):
     `columna`: total / mujeres."""
 
     def get(self, request, *args, **kwargs):
+        cifra = self.cifra(request)
+        if cifra is None:
+            return HttpResponse('Cifra no válida.', status=400)
+        return _ventana_de_cifra(request, *cifra)
+
+    def cifra(self, request):
+        """Lo que hay detrás de la cifra pedida, o `None` si no existe. Lo usa también el
+        teléfono (`movil.vistas_informes`)."""
         columna = request.GET.get('columna')
         if columna not in ('total', 'mujeres'):
-            return HttpResponse('Cifra no válida.', status=400)
+            return None
         fuente, _ctx = fuentes.resolver_fuente(request)
         grupos = self.unidades_de_cada_raiz(fuente)
         unidad = request.GET.get('unidad') or 'TOTAL'
@@ -588,7 +604,7 @@ class TrabajadoresUEBDetalleView(InformeTrabajadoresUEBView):
         filas = [c for c in fuente.contratos if c.unidad_id in ids
                  and (columna == 'total' or c.es_mujer)]
         titulo = 'Trabajadores' if columna == 'total' else 'Mujeres'
-        return _ventana_de_cifra(request, fuente, titulo, 'personas', filas, nombre)
+        return fuente, titulo, 'personas', filas, nombre
 
 
 class ExportarResumenUEBWordView(InformeTrabajadoresUEBView):
@@ -1108,9 +1124,17 @@ class PuestosClaveDetalleView(InformePuestosClaveView):
                 'muj': ('Mujeres', 'personas'), 'adiest': ('En adiestramiento', 'personas')}
 
     def get(self, request, *args, **kwargs):
+        cifra = self.cifra(request)
+        if cifra is None:
+            return HttpResponse('Cifra no válida.', status=400)
+        return _ventana_de_cifra(request, *cifra)
+
+    def cifra(self, request):
+        """Lo que hay detrás de la cifra pedida, o `None` si no existe. Lo usa también el
+        teléfono (`movil.vistas_informes`)."""
         columna = request.GET.get('columna')
         if columna not in self.COLUMNAS:
-            return HttpResponse('Cifra no válida.', status=400)
+            return None
         fuente, _ctx = fuentes.resolver_fuente(request)
 
         ncargo = request.GET.get('ncargo', '')
@@ -1125,7 +1149,7 @@ class PuestosClaveDetalleView(InformePuestosClaveView):
             ncargos = {n.pk for familia_obj in NFamiliaCargo.objects.filter(pk=int(familia))
                        for n in familia_obj.cargos.all() if n.puesto_clave}
         else:
-            return HttpResponse('Cifra no válida.', status=400)
+            return None
 
         unidad = request.GET.get('unidad', '')
         unidades = None
@@ -1167,7 +1191,7 @@ class PuestosClaveDetalleView(InformePuestosClaveView):
             nombre = 'Puestos Clave' if familia == 'puestos_clave' else 'Familia'
         if unidades:
             nombre = f'{nombre} · {fuente.nombre_unidad(int(unidad))}'
-        return _ventana_de_cifra(request, fuente, titulo, tipo, filas, nombre)
+        return fuente, titulo, tipo, filas, nombre
 
 
 class ExportarPuestosClaveWordView(InformePuestosClaveView):
@@ -1555,11 +1579,19 @@ class RegistroDiarioDetalleView(RegistroDiarioView):
     o solo las mujeres (`columna`: tot / muj). Con el mismo filtro de familia."""
 
     def get(self, request, *args, **kwargs):
+        cifra = self.cifra(request)
+        if cifra is None:
+            return HttpResponse('Cifra no válida.', status=400)
+        return _ventana_de_cifra(request, *cifra)
+
+    def cifra(self, request):
+        """Lo que hay detrás de la cifra pedida, o `None` si no existe. Lo usa también el
+        teléfono (`movil.vistas_informes`)."""
         grupo = request.GET.get('grupo') or ''
         columna = request.GET.get('columna')
         validos = set(self.CATEGORIAS.values()) | {'Misiones', 'TOTAL'}
         if grupo not in validos or columna not in ('tot', 'muj'):
-            return HttpResponse('Cifra no válida.', status=400)
+            return None
         fuente, _ctx = fuentes.resolver_fuente(request)
         filas = []
         for c in self.contratos_del_registro(fuente, request.GET.get('tipo_familia', '')):
@@ -1570,7 +1602,7 @@ class RegistroDiarioDetalleView(RegistroDiarioView):
                     or (grupo == categoria)):
                 filas.append(c)
         nombre = {'TOTAL': 'Trabajadores físicos', 'Misiones': 'Cumpliendo misión internacional'}.get(grupo, grupo)
-        return _ventana_de_cifra(request, fuente, 'Mujeres' if columna == 'muj' else 'Trabajadores',
+        return (fuente, 'Mujeres' if columna == 'muj' else 'Trabajadores',
                                  'personas', filas, nombre)
 
 
@@ -1992,11 +2024,19 @@ class AltasBajasDetalleView(InformeAltasBajasView):
     que `altas_bajas.resumen`."""
 
     def get(self, request, *args, **kwargs):
+        cifra = self.cifra(request)
+        if cifra is None:
+            return HttpResponse('Cifra no válida.', status=400)
+        return render(request, 'pages/informes/partials/movimientos_detalle.html', cifra)
+
+    def cifra(self, request):
+        """Lo que hay detrás de la cifra pedida, o `None` si no existe. Lo usa también el
+        teléfono (`movil.vistas_informes`)."""
         tipo = request.GET.get('tipo')
         columna = request.GET.get('columna')
         if tipo not in ('altas', 'bajas') or columna not in (
                 'total', 'claves', 'no_claves', 'cargo_clave', 'cargo_no_clave'):
-            return HttpResponse('Cifra no válida.', status=400)
+            return None
         fuente, _ctx = fuentes.resolver_fuente(request)
         anno, mes = self._periodo(fuente)
         unidades_ids = altas_bajas.unidades_pedidas(request)
@@ -2011,10 +2051,10 @@ class AltasBajasDetalleView(InformeAltasBajasView):
             filas = [f for f in filas if f.cargo == cargo]
         titulo = {'total': 'Total', 'claves': 'En puestos clave', 'no_claves': 'En puestos no clave'}.get(
             columna, cargo)
-        return render(request, 'pages/informes/partials/movimientos_detalle.html', {
+        return {
             'filas': filas, 'tipo': tipo, 'titulo': titulo,
             'periodo': '%s %d' % (MESES_ES[mes - 1], anno),
-        })
+        }
 
 
 class ExportarAltasBajasExcelView(InformeAltasBajasView):

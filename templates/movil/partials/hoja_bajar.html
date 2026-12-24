@@ -1,0 +1,14 @@
+{% load movil %}{% comment %}
+  Hoja «Descargar». `bajar` (movil/hojas.py): nombre, formatos (rótulo y dirección), si lleva
+  datos personales y una nota.
+{% endcomment %}
+{% if bajar %}<div class="capa" id="{{ bajar.clave }}" hidden>
+<div class="velo" data-cierra></div>
+<div class="hoja" role="dialog" aria-modal="true" aria-label="Descargar">
+<h3>Descargar</h3><p>{{ bajar.nombre }}</p>
+{% if bajar.nota %}<p class="nota">{{ bajar.nota }}</p>{% endif %}
+{% if bajar.personales %}<div class="aviso">{% icono 'aviso' %}<span>Lleva datos personales y se quedará en tu teléfono. En Auditoría se registrará que lo descargaste.</span></div>{% endif %}
+<div class="{% if bajar.formatos|length == 3 %}tres{% else %}apilados{% endif %}">{% for rotulo, direccion in bajar.formatos %}<a class="btn pri" href="{{ direccion }}" data-baja>{{ rotulo }}</a>{% endfor %}</div>
+<button type="button" class="btn" data-cierra>Cancelar</button>
+</div>
+</div>{% endif %}

@@ -20,6 +20,11 @@ def numero(valor):
     return f'{valor:.1f}'
 
 
+def miles(valor):
+    """`1839` → `1 839`, con un espacio que no parte la línea. Un texto se queda como está."""
+    return valor if isinstance(valor, str) else f'{valor:,}'.replace(',', '\u00a0')
+
+
 def recorrido(porciento, radio):
     """`stroke-dasharray` de un anillo. Nunca pasa de la vuelta entera: lo sobregirado se
     ve en el número, que sí pasa de 100."""

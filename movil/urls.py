@@ -1,6 +1,7 @@
 from django.urls import path
 
-from . import vistas_anexos, vistas_cierres, vistas_plantilla, views
+from . import (descargas, vistas_anexos, vistas_cierres, vistas_contrato, vistas_informes,
+               vistas_plantilla, views)
 
 app_name = 'movil'
 
@@ -30,8 +31,23 @@ urlpatterns = [
     path('cierres/<int:pk>/', vistas_cierres.cierre, name='cierre'),
     path('cierres/<int:pk>/cifra/', vistas_cierres.cierre_cifra, name='cierre_cifra'),
     path('cierres/<str:clave>/', vistas_cierres.cierre_mes, name='cierre_mes'),
+    path('informes/', vistas_informes.informes, name='informes'),
+    path('informes/<slug:clave>/', vistas_informes.informe, name='informe'),
+    path('informes/<slug:clave>/cifra/', vistas_informes.informe_cifra, name='informe_cifra'),
     path('lista/<slug:clave>/', views.lista, name='lista'),
     path('buscar/', views.buscar, name='buscar'),
     path('ficha/<int:aspirante_id>/', views.ficha, name='ficha'),
+    path('contrato/<int:pk>/', vistas_contrato.contrato, name='contrato'),
+    path('contrato/<int:pk>/listo/', vistas_contrato.contrato_listo, name='contrato_listo'),
     path('perfil/', views.perfil, name='perfil'),
+    path('descargar/lista/<slug:clave>/', descargas.lista, name='bajar_lista'),
+    path('descargar/resumen/', descargas.resumen, name='bajar_resumen'),
+    path('descargar/resumen/cifra/', descargas.resumen_cifra, name='bajar_resumen_cifra'),
+    path('descargar/anexo/cifra/', descargas.anexo_cifra, name='bajar_anexo_cifra'),
+    path('descargar/anexo/<slug:clave>/', descargas.anexo, name='bajar_anexo'),
+    path('descargar/cierre/<int:pk>/cifra/', descargas.cierre_cifra, name='bajar_cierre_cifra'),
+    path('descargar/informe/<slug:clave>/<slug:formato>/', descargas.informe, name='bajar_informe'),
+    path('descargar/historico/<int:aspirante_id>/', descargas.historico, name='bajar_historico'),
+    path('descargar/movimiento/<int:pk>/', descargas.movimiento, name='bajar_movimiento'),
+    path('descargar/contrato/<int:pk>/', descargas.contrato, name='bajar_contrato'),
 ]

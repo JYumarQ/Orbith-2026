@@ -6,6 +6,7 @@ Las plazas son las de las tarjetas del Dashboard: cargos activos de la plantilla
 from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.views.decorators.http import require_GET
 
 from cierres.servicios import periodos_disponibles
@@ -17,6 +18,7 @@ from strorganizativa.models import CargoPlantilla
 
 from . import dibujo
 from .armazon import de_unidades, pantalla_movil, pintar, solo_para, ve_resumen
+from .hojas import hoja
 from .inicio import porciento
 from .listas import POR_PAGINA, pintar_cifra, sin_letra
 from .sesion import con_mes
@@ -136,6 +138,7 @@ def resumen(request, uo_ids, filtro):
                                      for c in g['casillas'] if c['cantidad']]} for g in datos['grupos']],
         'meses': periodos_disponibles(), 'mes_elegido': datos['fuente_periodo'],
         'rotulo_mes': datos['fuente_etiqueta'] if datos['es_historico'] else 'Información actual',
+        'bajar': hoja('Resumen de la plantilla', ('Excel', reverse('movil:bajar_resumen')), personales=False),
     })
 
 
@@ -145,4 +148,4 @@ def resumen(request, uo_ids, filtro):
 @solo_resumen
 def resumen_cifra(request, uo_ids, filtro):
     con_mes(request)
-    return pintar_cifra(request, **cifra_del_resumen(request))
+    return pintar_cifra(request, **cifra_del_resumen(request), bajar=('bajar_resumen_cifra',))

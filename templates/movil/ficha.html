@@ -20,6 +20,12 @@
 {% if contrato %}{% include 'movil/partials/bloques.html' with titulo_grupo='Datos del contrato' bloques=contrato dibujo='contrato' tono='t-ver' %}{% endif %}
 {% if historico %}<section><h3>Histórico laboral</h3><div class="panel"><ul class="tiempo">
 {% for e in historico %}<li style="--c:{{ e.color }}"><details><summary><b>{{ e.evento }}</b><span class="sub">{{ e.periodo }}</span>{% icono 'ir' 'g' %}</summary>
-{% for rotulo, valor in e.datos %}<div class="campo"><span>{{ rotulo }}</span><b>{{ valor }}</b></div>{% empty %}<p class="sub">Sin más datos.</p>{% endfor %}</details></li>
+{% for rotulo, valor in e.datos %}<div class="campo"><span>{{ rotulo }}</span><b>{{ valor }}</b></div>{% empty %}<p class="sub">Sin más datos.</p>{% endfor %}{% if e.bajar %}<div class="dentro">{% include 'movil/partials/boton_bajar.html' with bajar=e.bajar texto='Documento en Word' %}</div>{% endif %}</details></li>
 {% endfor %}</ul></div></section>{% endif %}
+{% if bajar or contrato_pk %}<section class="apilados"><h3>Documentos</h3>
+{% include 'movil/partials/boton_bajar.html' with texto='Histórico laboral' %}
+{% if contrato_pk %}<a class="btn" href="{% url 'movil:contrato' contrato_pk %}">{% icono 'contrato' %}Contrato o modificación</a>{% endif %}
+</section>{% endif %}
 {% endblock %}
+{% block mas_capas %}{% include 'movil/partials/hoja_bajar.html' %}
+{% for e in historico %}{% include 'movil/partials/hoja_bajar.html' with bajar=e.bajar %}{% endfor %}{% endblock %}

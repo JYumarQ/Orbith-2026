@@ -3,6 +3,7 @@
 from django.core.paginator import Paginator
 
 from .armazon import consulta_de, pintar
+from .hojas import hoja_de_lista
 
 POR_PAGINA = 30
 TOCA_UN_CARGO = 'Toca un cargo para ver quién trabaja en él.'
@@ -13,9 +14,11 @@ def sin_letra(nombre):
     return nombre.split(' (')[0]
 
 
-def pintar_cifra(request, titulo, tipo, filas, subtitulo='', nota='', periodo='', fuera=False, se_abren=True):
+def pintar_cifra(request, titulo, tipo, filas, subtitulo='', nota='', periodo='', fuera=False, se_abren=True,
+                 bajar=None):
     """Recibe lo mismo que la ventana del PC (`informes_anexo.cifras.responder`).
-    `se_abren`: tocar un cargo enseña a su gente. En la fotografía de un cierre, no."""
+    `se_abren`: tocar un cargo enseña a su gente. En la fotografía de un cierre, no.
+    `bajar`: la ruta (y sus números) que da el Excel de esta lista, si lo hay."""
     if tipo == 'cargos' and nota.startswith('Pulse'):
         nota = TOCA_UN_CARGO
     if tipo == 'personas':
@@ -29,4 +32,5 @@ def pintar_cifra(request, titulo, tipo, filas, subtitulo='', nota='', periodo=''
         'periodo': periodo, 'tipo': tipo, 'filas': filas, 'total': len(filas), 'fuera': fuera,
         'se_abren': se_abren, 'pagina': Paginator(filas, POR_PAGINA).get_page(request.GET.get('page')),
         'consulta': consulta_de(request),
+        'bajar': hoja_de_lista(request, titulo, *bajar, personales=tipo == 'personas') if bajar and filas else None,
     })
