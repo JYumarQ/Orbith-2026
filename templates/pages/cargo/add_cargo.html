@@ -132,6 +132,7 @@
                             {{ form.designado }}
                             <label class="btn btn-outline-primary" for="id_designado">Designado</label>
                         </div>
+                        {% include "pages/plantilla/partials/error_campo.html" with campo=form.funcionario %}
                     </div>
 
                     {% comment %} De Confianza (24-10-2026): aparte de Funcionario/Designado

@@ -44,6 +44,7 @@
                     </div>
                 {% endif %}
 
+                {% include "pages/plantilla/partials/errores_generales.html" %}
 
                 <div class="row g-3">
                     <div class="col-md-6">
@@ -65,6 +66,7 @@
                     <div class="col-12">
                         <label class="form-label" for="id_ncargo">Cargo</label>
                         {{ form.ncargo }}
+                        {% include "pages/plantilla/partials/error_campo.html" with campo=form.ncargo %}
                     </div>
 
                     <div class="col-md-6">
@@ -77,16 +79,19 @@
                     <div class="col-md-6">
                         <label class="form-label" for="id_rol">Rol</label>
                         {{ form.rol }}
+                        {% include "pages/plantilla/partials/error_campo.html" with campo=form.rol %}
                     </div>
 
                     <div class="col-md-6">
                         <label class="form-label" for="id_nivel_preparacion">Nivel de Preparación</label>
                         {{ form.nivel_preparacion }}
+                        {% include "pages/plantilla/partials/error_campo.html" with campo=form.nivel_preparacion %}
                     </div>
 
                     <div class="col-md-6">
                         <label class="form-label" for="id_cant_aprobada">Cantidad Aprobada</label>
                         {{ form.cant_aprobada }}
+                        {% include "pages/plantilla/partials/error_campo.html" with campo=form.cant_aprobada %}
                     </div>
 
                     <div class="col-md-6">
@@ -107,6 +112,7 @@
                             {{ form.designado }}
                             <label class="btn btn-outline-primary" for="id_designado">Designado</label>
                         </div>
+                        {% include "pages/plantilla/partials/error_campo.html" with campo=form.funcionario %}
                     </div>
 
                     {% comment %} De Confianza (24-10-2026): aparte de Funcionario/Designado

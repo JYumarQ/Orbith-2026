@@ -48,6 +48,9 @@ CHANGELOG = [
             ("corregido", "Años de servicio: al escribir el año de la F. Alta Ininterrumpida, el cálculo podía fallar si la persona tenía años anteriores."),
             ("corregido", "Al volver a contratar: el Registro Militar recuperado se ve en su casilla, y los datos anteriores se recuperan para cada persona sin recargar la página."),
             ("corregido", "Textos e iconos: lo que se descarga en Word lleva el icono de Word, y los avisos al contratar nombran cada campo como se ve en pantalla."),
+            ("corregido", "Gestor de Plantilla: ya se puede registrar una unidad; antes Guardar seguía bloqueado aunque se eligiera el tipo."),
+            ("corregido", "Gestor de Plantilla: un Orden de Prioridad ocupado avisa y, al guardar, pregunta si se quiere intercalar y mover los siguientes."),
+            ("mejorado", "Gestor de Plantilla: los errores de unidades y cargos se explican debajo de cada campo."),
         ],
     },
     {

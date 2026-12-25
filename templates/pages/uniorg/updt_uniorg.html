@@ -23,15 +23,19 @@
 
                 {% include 'pages/solicitudes/partials/aviso_moderador.html' %}
 
+                {% include "pages/plantilla/partials/errores_generales.html" %}
+
                 <div class="row g-3 mb-3">
                     <div class="col-md-6">
                         <label class="form-label fw-bold">{{ form.tipo.label }}</label>
                         {{ form.tipo }}
+                        {% include "pages/plantilla/partials/error_campo.html" with campo=form.tipo %}
                     </div>
 
                     <div class="col-md-6">
                         <label class="form-label fw-bold">{{ form.municipio.label }}</label>
                         {{ form.municipio }}
+                        {% include "pages/plantilla/partials/error_campo.html" with campo=form.municipio %}
                         {% if form.municipio.help_text %}
                             <div class="form-text">{{ form.municipio.help_text }}</div>
                         {% endif %}
@@ -40,11 +44,13 @@
                     <div class="col-12">
                         <label class="form-label fw-bold">{{ form.padre.label }}</label>
                         {{ form.padre }}
+                        {% include "pages/plantilla/partials/error_campo.html" with campo=form.padre %}
                     </div>
                     
                     <div class="col-12">
                         <label class="form-label fw-bold">{{ form.descripcion.label }}</label>
                         {{ form.descripcion }}
+                        {% include "pages/plantilla/partials/error_campo.html" with campo=form.descripcion %}
                     </div>
                     
                     <div class="col-md-6">
@@ -52,6 +58,7 @@
                             <i class="fas fa-layer-group me-1"></i> {{ form.grupo_nomina.label }}
                         </label>
                         {{ form.grupo_nomina }}
+                        {% include "pages/plantilla/partials/error_campo.html" with campo=form.grupo_nomina %}
                     </div>
                     
                     <div class="col-md-6">

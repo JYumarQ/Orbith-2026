@@ -58,7 +58,12 @@ Estados: 'vacio' | 'invalido' | 'libre' | 'ocupado' | 'desconocido'
             input.classList.add('is-valid');
             mensajeEl.classList.add('text-success');
             mensajeEl.textContent = 'Disponible';
-        } else if (estado === 'ocupado' || estado === 'invalido') {
+        } else if (estado === 'ocupado') {
+            // Avisa sin bloquear (25-12-2026): la pregunta de intercalar sale al guardar.
+            // El borde amarillo lo pone orbith-controles.css con `data-estado-orden`.
+            mensajeEl.classList.add('text-warning');
+            mensajeEl.textContent = mensaje + '. Al guardar podrá intercalar.';
+        } else if (estado === 'invalido') {
             input.classList.add('is-invalid');
             mensajeEl.classList.add('text-danger');
             mensajeEl.textContent = mensaje;

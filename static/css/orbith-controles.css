@@ -604,3 +604,6 @@ select.chip-multiselect-native { display: none !important; }
   color: var(--bs-danger);
   font-weight: 600;
 }
+
+/* Orden de Prioridad ocupado: amarillo de aviso, sin bloquear (campo_orden_prioridad.html). */
+.form-control[data-estado-orden="ocupado"] { border-color: #ffab00 !important; }

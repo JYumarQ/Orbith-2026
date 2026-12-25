@@ -1,0 +1,2 @@
+{# Mensaje de error debajo de su campo. Parámetro: campo (por ejemplo form.tipo) #}
+{% if campo.errors %}<div class="text-danger small mt-1 fw-bold">{{ campo.errors.0 }}</div>{% endif %}

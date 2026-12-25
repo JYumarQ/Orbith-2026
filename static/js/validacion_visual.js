@@ -209,7 +209,9 @@
             var $campo = $(campo);
             var nombre = nombreDe(campo);
             var $objetivo = objetivoVisual($campo);
-            $objetivo.removeClass(CLASES_COLOR);
+            // También en el propio <select> (25-12-2026): si se pintó antes de que Select2 lo
+            // ocultara, la marca se quedaba en él y Guardar seguía bloqueado sin motivo.
+            $campo.add($objetivo).removeClass(CLASES_COLOR);
 
             // Deshabilitado: el formulario lo ha bloqueado a propósito, no es
             // un dato que el usuario tenga pendiente.
