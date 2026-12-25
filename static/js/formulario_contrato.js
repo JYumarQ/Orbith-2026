@@ -37,21 +37,25 @@
         const $btnSubmit = $form.find('button[type="submit"]');
 
         // 1. ALTA: recuperar expediente y registro militar de un contrato anterior.
-        if (!esEdicion && o.aspiranteId && !window.datosRecuperados) {
+        // Se pide para cada persona (25-12-2026): la ventana se abre sin recargar la página
+        // y una marca global hacía que solo se recuperaran los de la primera. Se busca
+        // dentro de ESTE formulario por si la respuesta llega con otra persona ya abierta.
+        if (!esEdicion && o.aspiranteId) {
             fetch(o.urls.datosPrevios + '?aspirante_id=' + o.aspiranteId)
                 .then(res => res.json())
                 .then(data => {
                     if (data.existe) {
-                        var $campoExp = $('#id_no_expediente');
+                        var $campoExp = $form.find('#id_no_expediente');
                         if ($campoExp.length && !$campoExp.val()) {
                             $campoExp.val(data.no_expediente)
                                     .css('backgroundColor', '#e8f0fe')
                                     .attr('title', 'Recuperado del historial');
-                            $('#id_reg_militar').val(data.reg_militar);
+                            // `change` para que Select2 enseñe el valor; lo ya elegido no se pisa.
+                            var $regMilitar = $form.find('#id_reg_militar');
+                            if (!$regMilitar.val()) $regMilitar.val(data.reg_militar).trigger('change');
                             if (typeof Swal !== 'undefined') Swal.fire({toast: true, position: 'top-end', icon: 'info', title: 'Datos recuperados', showConfirmButton: false, timer: 3000});
                         }
                     }
-                    window.datosRecuperados = true;
                 }).catch(err => console.error(err));
         }
 

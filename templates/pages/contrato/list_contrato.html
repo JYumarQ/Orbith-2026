@@ -183,7 +183,7 @@
                     </button>
                     <button type="button" class="btn btn-sm btn-outline-warning" id="btn-movimiento" 
                         onclick="confirmarSolicitudMovimiento()"
-                        {% if puede_editar %}title="Enviar a Mov. Nomina"{% else %}disabled title="Enviar a Mov. Nomina (su usuario es de solo consulta)"{% endif %}>
+                        {% if puede_editar %}title="Enviar a Mov. Nómina"{% else %}disabled title="Enviar a Mov. Nómina (su usuario es de solo consulta)"{% endif %}>
                         <i class="fas fa-sync-alt"></i>
                     </button>
                     <a class="btn btn-sm btn-outline-secondary" id="btn-pdf" href="#" title="Exportar Contrato">
@@ -688,7 +688,7 @@
             btnMov.innerHTML = '<i class="fas fa-sync-alt"></i>';
             btnMov.classList.remove('btn-outline-danger');
             btnMov.classList.add('btn-outline-warning');
-            if (!btnMov.disabled) btnMov.title = 'Enviar a Mov. Nomina';
+            if (!btnMov.disabled) btnMov.title = 'Enviar a Mov. Nómina';
         }
         document.getElementById('btn-pdf').setAttribute('href', fila.dataset.urlExportar);
 
@@ -713,7 +713,7 @@
             btnMov.innerHTML = '<i class="fas fa-sync-alt"></i>';
             btnMov.classList.remove('btn-outline-danger');
             btnMov.classList.add('btn-outline-warning');
-            if (!btnMov.disabled) btnMov.title = 'Enviar a Mov. Nomina';
+            if (!btnMov.disabled) btnMov.title = 'Enviar a Mov. Nómina';
         }
     }
 

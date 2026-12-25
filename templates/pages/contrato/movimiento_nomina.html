@@ -726,24 +726,24 @@
                         if (response.form_is_valid) {
                             $('#modalMovimientoContrato').modal('hide');
                             
-                            // Preguntar si quiere el PDF
+                            // Preguntar si quiere el documento (Word)
                             Swal.fire({
                                 icon: 'success',
                                 title: '¡Movimiento Realizado!',
                                 text: '¿Desea Exportar el Movimiento de Nómina realizado?',
                                 showCancelButton: true,
-                                confirmButtonText: '<i class="fas fa-file-pdf"></i> Sí, Exportar',
+                                confirmButtonText: '<i class="fas fa-file-word"></i> Sí, Exportar',
                                 cancelButtonText: 'No, cerrar',
-                                confirmButtonColor: '#dc3545', // Rojo PDF
+                                confirmButtonColor: '#2b579a', // Azul Word
                                 cancelButtonColor: '#8592a3',
                                 reverseButtons: true
                             }).then((result) => {
                                 if (result.isConfirmed) {
-                                    // Abre el PDF en una pestaña nueva
+                                    // Descarga el Word en una pestaña nueva
                                     if(response.pdf_url) {
                                         window.open(response.pdf_url, '_blank');
                                     } else {
-                                        console.error("No se recibió URL del PDF desde el servidor");
+                                        console.error("No se recibió la URL del documento desde el servidor");
                                     }
                                 }
 

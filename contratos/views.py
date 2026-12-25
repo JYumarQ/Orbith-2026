@@ -1272,12 +1272,12 @@ class ContratoCreateView(RequiereEdicionMixin, CreateView):
                 error_mensaje = form.errors['no_expediente'][0]
             elif 'cargo' in form.errors:
                 error_mensaje = form.errors['cargo'][0]
-            elif 'reg_militar' in form.errors:
-                error_mensaje = "El campo Servicio Militar es obligatorio."
             elif form.errors:
                 # Si es cualquier otro error, agarramos el primero que encuentre
                 primer_campo = list(form.errors.keys())[0]
-                error_mensaje = f"Verifique el campo '{primer_campo}': {form.errors[primer_campo][0]}"
+                error_mensaje = form.errors[primer_campo][0]
+                if primer_campo in form.fields:   # con el nombre que se ve en pantalla
+                    error_mensaje = f"Verifique el campo «{form[primer_campo].label}»: {error_mensaje}"
             
             # Renderizamos el formulario con los errores pintados (rojo)
             html = render_to_string(

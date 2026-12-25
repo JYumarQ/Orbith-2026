@@ -47,7 +47,7 @@ PERMISOS = (
     ('gestor_completo', 'Gestor de plantilla completo',
      'Crea y edita unidades organizativas y trabaja en la plantilla de toda la empresa.'),
     ('editor_historico', 'Editor del histórico',
-     'Corrige el histórico de cualquier trabajador, con motivo obligatorio.'),
+     'Corrige el histórico de cualquier trabajador, con motivo opcional.'),
     ('ajustar_annos_servicio', 'Ajustar años de servicio',
      'Escribe o corrige a mano los años de servicio anteriores de un contrato ya creado '
      '(cambian su pago). Al crear un contrato los pone quien lo crea.'),

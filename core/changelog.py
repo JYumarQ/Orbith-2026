@@ -46,6 +46,8 @@ CHANGELOG = [
             ("mejorado", "«Ver datos» (contratos, bajas y aspirantes): diseño nuevo, con lo más importante arriba y los datos en tarjetas. Los datos son los mismos."),
             ("mejorado", "Teléfono: en el Inicio, cada planeta de la órbita lleva un número, y debajo sale la lista con el nombre y la ocupación de cada unidad."),
             ("corregido", "Años de servicio: al escribir el año de la F. Alta Ininterrumpida, el cálculo podía fallar si la persona tenía años anteriores."),
+            ("corregido", "Al volver a contratar: el Registro Militar recuperado se ve en su casilla, y los datos anteriores se recuperan para cada persona sin recargar la página."),
+            ("corregido", "Textos e iconos: lo que se descarga en Word lleva el icono de Word, y los avisos al contratar nombran cada campo como se ve en pantalla."),
         ],
     },
     {
