@@ -54,6 +54,11 @@ CHANGELOG = [
             ("corregido", "Filtro de unidades: al quitar una con su ×, la lista queda abierta y las cifras se actualizan al hacer clic afuera; antes seguían las anteriores."),
             ("corregido", "Dashboard: las ventanas Unidades, Departamentos y Plazas, y su Excel, salen con cada unidad principal seguida de sus subunidades."),
             ("corregido", "Dashboard: el DPS ya no cuenta la fila Total, y al Observador no le salen Recordatorios ni Advertencias, que siempre estaban vacíos."),
+            ("corregido", "Anexo 17: al filtrar o elegir quién firma se conservan las unidades marcadas; antes el Excel podía salir de toda la empresa sin avisar."),
+            ("corregido", "Anexo 17: el municipio es el de la unidad elegida, la tabla lleva títulos y se puede cambiar al firmante elegido a mano."),
+            ("mejorado", "Anexo 17.2: su Excel lleva las firmas, el nombre de cada hoja dice la unidad cuando hay varias, y la portada separa las plazas de las personas sin plaza aprobada."),
+            ("corregido", "Anexo 17.2: la tarifa por hora ya no sale como «#####» y el carné cabe en su columna."),
+            ("corregido", "Excel: la portada de los informes se imprime en una sola página de ancho."),
         ],
     },
     {

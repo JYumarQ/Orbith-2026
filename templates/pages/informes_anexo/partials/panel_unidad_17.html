@@ -29,7 +29,7 @@
     {% for depto in seccion.departamentos %}
         <div class="anx-tree-depto">
             <i class="bx bx-folder-open me-1"></i>{{ depto.descripcion }}
-            <span class="anx-tab-cifra">{{ depto.cargos_filtrados|length }} cargos</span>
+            <span class="anx-tab-cifra">{{ depto.cargos_filtrados|length }} cargo{{ depto.cargos_filtrados|length|pluralize }}</span>
         </div>
         {% include "pages/informes_anexo/partials/tabla_cargos.html" with cargos=depto.cargos_filtrados %}
     {% endfor %}
@@ -40,14 +40,14 @@
         <div class="anx-aviso-fuera">
             <span>
                 <i class="bx bx-error-circle me-1"></i>Fuera de la plantilla aprobada
-                <span class="anx-tab-cifra">{{ seccion.total_fuera }} plazas</span>
+                <span class="anx-tab-cifra">{{ seccion.total_fuera }} plaza{{ seccion.total_fuera|pluralize }}</span>
             </span>
             <span class="small">No suman en las cifras oficiales</span>
         </div>
         {% for depto in seccion.departamentos_fuera %}
             <div class="anx-tree-depto">
                 <i class="bx bx-folder-open me-1"></i>{{ depto.descripcion }}
-                <span class="anx-tab-cifra">{{ depto.cargos_filtrados|length }} cargos</span>
+                <span class="anx-tab-cifra">{{ depto.cargos_filtrados|length }} cargo{{ depto.cargos_filtrados|length|pluralize }}</span>
             </div>
             {% include "pages/informes_anexo/partials/tabla_cargos.html" with cargos=depto.cargos_filtrados %}
         {% endfor %}

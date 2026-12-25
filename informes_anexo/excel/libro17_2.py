@@ -28,9 +28,10 @@ from copy import copy
 
 from openpyxl import load_workbook
 
-from informes.excel import FUENTE_PIE, IZQUIERDA, _escribir_portada, ruta_de_plantilla
+from informes.excel import LARGO_MAXIMO_HOJA, _escribir_portada, ruta_de_plantilla
 
-from .libro import HOJA_PORTADA, _nombre_de_hoja, respuesta_excel  # noqa: F401
+from .libro import (HOJA_PORTADA, _escribir_firmas, _nombre_de_hoja,  # noqa: F401
+                    respuesta_excel)
 
 NOMBRE_PLANTILLA = 'anexo_17_2_template.xlsx'
 MOLDE = 'Modelo 17.2'
@@ -67,8 +68,10 @@ FILA_MODELO_TARIFA = 8
 #: Formato del modelo que entregó RRHH el 24-10-2026: casi todas las cabeceras
 #: van giradas 90° (ver `ROTULOS_HORIZONTALES`), así que las columnas pueden ser
 #: estrechas y la hoja cabe en el ancho de la página.
-ANCHOS = [7.4, 28.3, 6.6, 29, 5.4, 11.7, 24.1, 5.9,
-          7.6, 8.9, 7.1, 8.1, 10.1, 8.7, 9.3,
+#: Carné, Total, Escala y Años van más anchas que en el modelo (25-12-2026): a letra 12,
+#: la tarifa por hora con cinco decimales salía «#####» y el carné se partía al imprimir.
+ANCHOS = [7.4, 28.3, 6.6, 29, 5.4, 14.2, 24.1, 5.9,
+          11.1, 11.1, 7.1, 8.1, 10.1, 10, 10,
           3.4, 3.9]
 
 #: Las únicas cabeceras que NO van giradas: las de texto largo y «Salario», que
@@ -192,13 +195,32 @@ def _rellenar(hoja, datos, hoja_datos, fondo):
                 celda.value = tarifa[col - 1]
             numero += 1
 
-    numero += 1
-    hoja.merge_cells(start_row=numero, start_column=1,
-                     end_row=numero, end_column=COLUMNAS)
-    celda = hoja.cell(row=numero, column=1)
-    celda.value = 'Generado por Orbith — %s' % (datos.get('fecha_texto') or '')
-    celda.font = FUENTE_PIE
-    celda.alignment = IZQUIERDA
+    # Las dos firmas y el «Generado por Orbith», como en el 17 y el 17.1.
+    _escribir_firmas(hoja, numero, datos, COLUMNAS, tamano=TAMANO_LETRA)
+
+
+#: Letras que se le guardan a la unidad en el nombre de la hoja cuando no cabe entero.
+LARGO_UNIDAD = 13
+
+
+def _recortar(texto, largo, otros):
+    """`texto` en `largo` letras. Si recortado queda igual que alguno de los `otros`, se
+    conserva su última palabra, que es la que los distingue: «DIP… Ortigal»."""
+    if len(texto) <= largo:
+        return texto
+    corto = texto[:largo].strip()
+    if any(otro != texto and otro[:largo].strip() == corto for otro in otros):
+        final = texto.split()[-1][:largo - 5]
+        corto = '%s… %s' % (texto[:largo - 2 - len(final)].strip(), final)
+    return corto
+
+
+def nombre_de_la_hoja(unidad, departamento, unidades=(), departamentos=()):
+    """«Nuevitas - Dirección», en las 31 letras que admite Excel. `unidades` son las del
+    libro y `departamentos`, los de esa unidad, para no confundir los que empiezan igual."""
+    sitio = LARGO_MAXIMO_HOJA - len(' - ')
+    unidad = _recortar(unidad, max(LARGO_UNIDAD, sitio - len(departamento)), unidades)
+    return '%s - %s' % (unidad, _recortar(departamento, sitio - len(unidad), departamentos))
 
 
 def libro_del_anexo_17_2(datos):
@@ -216,14 +238,24 @@ def libro_del_anexo_17_2(datos):
     _escribir_portada(libro[HOJA_PORTADA], contexto_portada,
                       datos.get('fecha_texto') or '',
                       titulo='Anexo 17.2',
-                      cifras=datos.get('cifras_portada') or [])
+                      cifras=datos.get('cifras_portada') or [],
+                      otras_cifras=('Personas sin plaza aprobada',
+                                    datos.get('cifras_sin_plaza') or []))
+
+    # Con una sola unidad la hoja se llama como su departamento; con varias, la unidad
+    # va delante: si no, no se sabía de quién era «Dirección (2)».
+    departamentos = {}
+    for h in datos['hojas']:
+        departamentos.setdefault(h['unidad'].descripcion, []).append(h['nombre'])
 
     for hoja_datos in datos['hojas']:
         hoja = libro.copy_worksheet(molde)
-        # Con varias unidades a la vez, dos pueden tener un departamento que se
-        # llame igual; `_nombre_de_hoja` le pone sufijo a la segunda. La cabecera
-        # de dentro dice «Unidad (Departamento)», así que no hay ambigüedad.
-        hoja.title = _nombre_de_hoja(hoja_datos['nombre'], usados)
+        nombre = hoja_datos['nombre']
+        if len(departamentos) > 1:
+            unidad = hoja_datos['unidad'].descripcion
+            nombre = nombre_de_la_hoja(unidad, nombre, departamentos, departamentos[unidad])
+        # Si aun así dos coinciden, `_nombre_de_hoja` le pone sufijo a la segunda.
+        hoja.title = _nombre_de_hoja(nombre, usados)
         hoja.page_setup.orientation = molde.page_setup.orientation
         hoja.page_setup.fitToWidth = 1
         hoja.page_setup.fitToHeight = 0

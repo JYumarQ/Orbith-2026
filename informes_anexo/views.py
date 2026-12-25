@@ -730,6 +730,11 @@ class AnexoDiecisieteView(PermisoAnexoMixin, TemplateView):
         # Van DESPUÉS para que sus cifras —las del alcance elegido— ganen a las
         # que `_obtener_datos_reporte` calcula todavía sobre una sola unidad.
         context.update(_contexto_de_unidades(self.request))
+        # Municipio solo con UNA unidad, como en el Excel: con varias no hay uno que
+        # sea «el» del informe (antes salía el de la primera de la lista).
+        elegidas = context["unidades"]
+        context.update(_cabecera_institucional(
+            context["configuracion"], elegidas[0] if len(elegidas) == 1 else None))
         # Activa el `hx-swap-oob` de la botonera de exportación: sus enlaces llevan
         # los filtros en el query string y quedarían desfasados tras el intercambio.
         context["intercambio_oob"] = bool(getattr(self.request, "htmx", False))
@@ -1085,8 +1090,7 @@ class ExportarAnexo17_2ExcelView(PermisoAnexoMixin, View):
                 hoja["unidad"] = unidad
                 hojas.append(hoja)
 
-        plazas = sum(len(h["filas"]) for h in hojas)
-        ocupadas = sum(1 for h in hojas for f in h["filas"] if not f["vacante"])
+        cifras, sin_plaza = anexo17_2.cifras_de_portada(hojas)
 
         datos = {
             "hojas": hojas,
@@ -1105,11 +1109,10 @@ class ExportarAnexo17_2ExcelView(PermisoAnexoMixin, View):
                                   else "—"),
             "cab_exportado_por": (getattr(request.user, "nombre_completo", None)
                                   or getattr(request.user, "username", "") or "—"),
-            "cifras_portada": [
-                ("Plazas registradas", plazas),
-                ("Cubiertas", ocupadas),
-                ("Vacantes", plazas - ocupadas),
-            ],
+            "cifras_portada": cifras,
+            "cifras_sin_plaza": sin_plaza,
+            "director_ch": _firmante(request, 'propuesto', request.GET.get("director_ch")),
+            "director_gral": _firmante(request, 'aprobado', request.GET.get("director_gral")),
         }
         datos.update(_cabecera_institucional(
             config, elegidas[0] if len(elegidas) == 1 else None))

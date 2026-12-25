@@ -215,8 +215,9 @@ def _rotulo_de_seccion(hoja, fila, texto, columnas):
     return fila + 1
 
 
-def _escribir_firmas(hoja, fila_inicial, datos, columnas):
-    """El pie de conformidad: quién la propone y quién la aprueba."""
+def _escribir_firmas(hoja, fila_inicial, datos, columnas, tamano=10):
+    """El pie de conformidad: quién la propone y quién la aprueba. `tamano` es el de la
+    letra de la hoja (el 17.2 va a 12)."""
     fecha = datos.get('fecha_generacion')
     fecha_texto = fecha.strftime('%d/%m/%Y') if fecha else ''
 
@@ -234,7 +235,7 @@ def _escribir_firmas(hoja, fila_inicial, datos, columnas):
         celda = hoja.cell(row=numero, column=1)
         celda.value = '%s        Firma: _______________        Fecha: %s' % (
             encabezado, fecha_texto)
-        celda.font = Font(name='Calibri', size=10, bold=True)
+        celda.font = Font(name='Calibri', size=tamano, bold=True)
         celda.alignment = IZQUIERDA
         numero += 1
 
@@ -242,7 +243,7 @@ def _escribir_firmas(hoja, fila_inicial, datos, columnas):
                          end_row=numero, end_column=columnas)
         celda = hoja.cell(row=numero, column=1)
         celda.value = cargo
-        celda.font = FUENTE_DATO
+        celda.font = Font(name='Calibri', size=tamano, color=FUENTE_DATO.color)
         celda.alignment = IZQUIERDA
         numero += 2
 

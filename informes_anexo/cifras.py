@@ -12,6 +12,7 @@ from django.db.models import Count, Q
 from django.shortcuts import render
 
 from contratos.models import CAlta
+from strorganizativa.jerarquia import ordenar_con_jerarquia
 from strorganizativa.models import UnidadOrganizativa
 
 from . import anexo17_1
@@ -110,11 +111,12 @@ def _filas_de_cargos(consulta):
     consulta = (consulta.select_related('ncargo__grupo_escala', 'departamento__unidad_organizativa')
                 .annotate(count_cubiertas=Count('calta', filter=Q(calta__aspirante__estado='ACTIVO',
                                                                   calta__tipo__ocupa_plaza=True)))
-                .order_by('departamento__unidad_organizativa__orden_informe',
-                          'departamento__unidad_organizativa__descripcion',
-                          'departamento__orden_informe', 'departamento_id', 'orden_informe', 'pk'))
+                .order_by('departamento__orden_informe', 'departamento_id', 'orden_informe', 'pk'))
+    # Cada unidad principal seguida de sus subunidades, como en el resto del Anexo. El
+    # `sorted` respeta, dentro de cada unidad, el orden de la consulta.
+    lugar = {u.pk: i for i, u in enumerate(ordenar_con_jerarquia(UnidadOrganizativa.objects.all()))}
     filas = []
-    for c in consulta:
+    for c in sorted(consulta, key=lambda c: lugar[c.departamento.unidad_organizativa_id]):
         cubiertas = c.cant_cubierta_real
         filas.append({'cargo_id': c.pk, 'unidad': c.departamento.unidad_organizativa.descripcion,
                       'departamento': c.departamento.descripcion, 'cargo': c.ncargo.descripcion,

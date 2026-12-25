@@ -34,6 +34,7 @@ from nomencladores.models import (COLOR_CAT_DESCONOCIDA, color_de_categoria,
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.properties import PageSetupProperties
 
 CARPETA_PLANTILLAS = ('plantillas_excel', 'informes_rrhh')
 
@@ -369,7 +370,7 @@ def _poner_logo(hoja, config, ancla='A1'):
 
 
 def _escribir_portada(hoja, context, periodo, titulo='Altas y Bajas del Mes',
-                     cifras=None):
+                     cifras=None, otras_cifras=None):
     """Quién informa, de dónde, quién exportó y cuándo. Más las cifras del mes.
 
     Los mismos datos que la cabecera repetida del Word y del PDF, que arma
@@ -430,6 +431,8 @@ def _escribir_portada(hoja, context, periodo, titulo='Altas y Bajas del Mes',
     bloques = [(datos, 'Identificación')]
     if cifras:
         bloques.append((cifras, 'Cifras del período'))
+    if otras_cifras:   # (título, [(rótulo, valor)…]): un bloque aparte
+        bloques.append((otras_cifras[1], otras_cifras[0]))
 
     fila = 6
     for bloque, titulo_bloque in bloques:
@@ -447,6 +450,11 @@ def _escribir_portada(hoja, context, periodo, titulo='Altas y Bajas del Mes',
 
     for columna, ancho in ((1, 12), (2, 30), (3, 70), (4, 12)):
         hoja.column_dimensions[get_column_letter(columna)].width = ancho
+
+    # Al imprimir, una página de ancho: sin esto salía en dos y partía el título.
+    hoja.page_setup.fitToWidth = 1
+    hoja.page_setup.fitToHeight = 0
+    hoja.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
 
 
 def _texto_del_pie(context):

@@ -83,6 +83,12 @@
             (evento.detail.valores || []).forEach(function (valor) {
                 params.append('{{ campo_unidades }}', valor);
             });
+            // El firmante elegido a mano llega por HTMX y no está en la URL: se copia
+            // de los campos ocultos del bloque de firmas, o se perdería al recargar.
+            ['director_ch', 'director_gral'].forEach(function (n) { params.delete(n); });
+            document.querySelectorAll('#bloqueFirmasAnexo17 input[type="hidden"]').forEach(function (campo) {
+                params.set(campo.name, campo.value);
+            });
             var cadena = params.toString();
             window.location.href = window.location.pathname + (cadena ? '?' + cadena : '');
         });

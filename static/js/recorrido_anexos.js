@@ -31,7 +31,7 @@
     '17_2': {
       titulo: 'Anexo 17.2',
       texto: '<strong>Quién ocupa cada plaza</strong> aprobada y cuánto cobra: nombre, carné, formación y el salario desglosado. ' +
-        'Hay una fila por plaza, así que las vacantes salen con su cargo y el salario en cero. ' +
+        'Hay una fila por plaza, así que las vacantes salen con su cargo y el salario en blanco. ' +
         'Quienes cobran sin ocupar plaza aprobada van aparte (Adiestrados y Contratados). Su Excel va en un libro propio.',
     },
   };

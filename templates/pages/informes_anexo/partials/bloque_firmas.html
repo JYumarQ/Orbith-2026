@@ -40,6 +40,14 @@
                     <div class="anx-firma-rotulo">{{ director_ch.titulo }}</div>
                     {% if director_ch.aspirante %}
                         <div class="anx-firma-nombre">{{ director_ch.aspirante.nombre }} {{ director_ch.aspirante.papellido }} {{ director_ch.aspirante.sapellido }}</div>
+                        {% if director_ch.es_manual %}
+                        <button type="button" class="btn btn-link btn-sm p-0 anx-no-print"
+                                hx-get="{{ url_firmas }}"
+                                hx-target="#bloqueFirmasAnexo17"
+                                hx-swap="outerHTML"
+                                hx-include="#formFiltrosAnexo17, #bloqueFirmasAnexo17"
+                                hx-vals='{"director_ch": ""}'><i class="bx bx-edit-alt me-1"></i>Cambiar</button>
+                        {% endif %}
                     {% else %}
                         {% if not director_ch.cargo_existe %}
                             <div class="small text-orange-500 fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>No existe el cargo "Director de Capital Humano" en el nomenclador.</div>
@@ -66,6 +74,14 @@
                     <div class="anx-firma-rotulo">{{ director_gral.titulo }}</div>
                     {% if director_gral.aspirante %}
                         <div class="anx-firma-nombre">{{ director_gral.aspirante.nombre }} {{ director_gral.aspirante.papellido }} {{ director_gral.aspirante.sapellido }}</div>
+                        {% if director_gral.es_manual %}
+                        <button type="button" class="btn btn-link btn-sm p-0 anx-no-print"
+                                hx-get="{{ url_firmas }}"
+                                hx-target="#bloqueFirmasAnexo17"
+                                hx-swap="outerHTML"
+                                hx-include="#formFiltrosAnexo17, #bloqueFirmasAnexo17"
+                                hx-vals='{"director_gral": ""}'><i class="bx bx-edit-alt me-1"></i>Cambiar</button>
+                        {% endif %}
                     {% else %}
                         {% if not director_gral.cargo_existe %}
                             <div class="small text-orange-500 fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>No existe el cargo "Director General" en el nomenclador.</div>

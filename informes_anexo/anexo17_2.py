@@ -14,7 +14,7 @@ ocupante y una con las columnas de trabajador vacías. Así el documento cuadra 
 el Anexo 17 —las mismas plazas— y enseña las vacantes, que es media razón de ser
 de un registro de plantilla. Está comprobado contra el fichero real de Capital
 Humano, donde las vacantes salen con su cargo, su grupo escala y su rol, y el
-salario en cero.
+salario en blanco.
 
 LAS DOS HOJAS QUE NO SON UN DEPARTAMENTO
 ----------------------------------------
@@ -244,7 +244,11 @@ def hojas_de_unidad(raiz, permitidas):
 
         for indice in range(plazas):
             contrato = ocupantes[indice] if indice < len(ocupantes) else None
-            destino.append(_fila(cargo, contrato, referencia))
+            fila = _fila(cargo, contrato, referencia)
+            # Para la portada: ¿es una de las plazas aprobadas que cuentan el 17 y el 17.1?
+            fila['fuera'] = not cargo.en_plantilla
+            fila['aprobada'] = cargo.en_plantilla and indice < (cargo.cant_aprobada or 0)
+            destino.append(fila)
 
         # Los que no ocupan plaza no generan plaza: una fila por persona.
         for contrato in aparte:
@@ -267,3 +271,23 @@ def hojas_de_unidad(raiz, permitidas):
             hojas.append({'nombre': nombre, 'departamento': None, 'filas': filas})
 
     return hojas
+
+
+def cifras_de_portada(hojas):
+    """Las cifras de la portada: `(plazas, personas sin plaza aprobada)`.
+
+    Van separadas porque una plaza y una persona no son lo mismo: así «Plazas
+    aprobadas» dice lo mismo que el 17 y el 17.1. Un cargo con más ocupantes que
+    plazas suma todos sus ocupantes en Cubiertas, pero solo sus plazas en Aprobadas.
+    """
+    plazas = [f for h in hojas if h['departamento'] for f in h['filas']]
+    en_hoja = lambda nombre: sum(len(h['filas']) for h in hojas
+                                 if h['departamento'] is None and h['nombre'] == nombre)
+    return (
+        [('Plazas aprobadas', sum(f['aprobada'] for f in plazas)),
+         ('Cubiertas', sum(not f['fuera'] and not f['vacante'] for f in plazas)),
+         ('Vacantes', sum(f['vacante'] for f in plazas))],
+        [('Adiestrados', en_hoja(HOJA_ADIESTRADOS)),
+         ('Contratados', en_hoja(HOJA_CONTRATADOS)),
+         ('Fuera de la plantilla aprobada', sum(f['fuera'] for f in plazas))],
+    )

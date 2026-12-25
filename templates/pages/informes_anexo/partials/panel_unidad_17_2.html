@@ -16,7 +16,7 @@
     {% if hoja.departamento %}
         <div class="anx-tree-depto">
             <i class="bx bx-folder-open me-1"></i>{{ hoja.nombre }}
-            <span class="anx-tab-cifra">{{ hoja.filas|length }} plazas</span>
+            <span class="anx-tab-cifra">{{ hoja.filas|length }} plaza{{ hoja.filas|length|pluralize }}</span>
         </div>
     {% else %}
         {% comment %} Las tres especiales se marcan en naranja: no son un departamento

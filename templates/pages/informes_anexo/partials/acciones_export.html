@@ -25,7 +25,7 @@
        href="{% url url_propio %}?{{ request.GET.urlencode }}"
        data-filtros-activos="{% if hay_filtros_activos %}1{% else %}0{% endif %}"
        data-bs-toggle="tooltip" data-bs-placement="bottom"
-       title="Descarga solo el {{ nombre_propio }}: portada, resumen y una hoja por unidad.">
+       title="Descarga solo el {{ nombre_propio }}: {% if sin_combinado %}portada y una hoja por departamento.{% else %}portada, resumen y una hoja por unidad.{% endif %}">
         <i class="bx bx-file"></i>
         <span>Solo {{ nombre_propio }}</span>
     </a>
