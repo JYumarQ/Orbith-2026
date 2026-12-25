@@ -51,6 +51,9 @@ CHANGELOG = [
             ("corregido", "Gestor de Plantilla: ya se puede registrar una unidad; antes Guardar seguía bloqueado aunque se eligiera el tipo."),
             ("corregido", "Gestor de Plantilla: un Orden de Prioridad ocupado avisa y, al guardar, pregunta si se quiere intercalar y mover los siguientes."),
             ("mejorado", "Gestor de Plantilla: los errores de unidades y cargos se explican debajo de cada campo."),
+            ("corregido", "Filtro de unidades: al quitar una con su ×, la lista queda abierta y las cifras se actualizan al hacer clic afuera; antes seguían las anteriores."),
+            ("corregido", "Dashboard: las ventanas Unidades, Departamentos y Plazas, y su Excel, salen con cada unidad principal seguida de sus subunidades."),
+            ("corregido", "Dashboard: el DPS ya no cuenta la fila Total, y al Observador no le salen Recordatorios ni Advertencias, que siempre estaban vacíos."),
         ],
     },
     {

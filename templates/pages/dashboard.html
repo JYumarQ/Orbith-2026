@@ -177,7 +177,7 @@
     </div>
 
     <div class="row g-3 mb-3">
-        <div class="col-12 col-lg-4">
+        <div class="col-12{% if ver_avisos %} col-lg-4{% endif %}">
             <div class="card h-100 shadow border-0 animate__animated animate__fadeInUp" style="min-height: 280px;">
                 <div class="card-header bg-label-primary d-flex align-items-center"><i class="bx bx-cake fs-4 text-primary me-2"></i><span class="fw-bold">Cumpleaños</span></div>
                 <div class="card-body p-0">
@@ -253,6 +253,7 @@
                 </div>
             </div>
         </div>
+        {% if ver_avisos %}
         <div class="col-12 col-lg-4">
           <div class="card h-100 shadow border-0 animate__animated animate__fadeInUp" style="min-height: 280px;">
               <div class="card-header bg-label-danger d-flex align-items-center flex-wrap gap-2">
@@ -314,6 +315,7 @@
                 </ul>
             </div>
         </div>
+        {% endif %}
     </div>
 
     <div class="row g-3 mb-3">

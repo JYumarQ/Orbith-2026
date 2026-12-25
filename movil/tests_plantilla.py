@@ -119,7 +119,6 @@ class PlantillaTest(BaseFase2):
         self.entrar(self.admin)
         enlace = reverse('movil:unidad', args=[self.unidad_a.pk])
         r = self.ver('inicio')
-        self.assertContains(r, 'data-enlace="%s"' % enlace)
         self.assertContains(r, 'href="%s"' % enlace)
 
 

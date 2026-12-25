@@ -127,6 +127,10 @@
                 quitar.title = 'Quitar ' + op.etiqueta;
                 quitar.addEventListener('click', function (e) {
                     e.stopPropagation();
+                    // Con la lista cerrada se abre (25-12-2026): el aviso del cambio sale
+                    // al cerrarla, así que sin esto las cifras no se recargaban. Se abre
+                    // ANTES de desmarcar, para recordar la selección de partida.
+                    if (!raiz.classList.contains('open')) abrir();
                     op.el.selected = false;
                     pintar();
                 });

@@ -21,7 +21,7 @@ from datetime import datetime
 import json
 
 from . import cifras
-from .filtros import _filtrar_por_uo, resolver_filtros
+from .filtros import _filtrar_por_uo, posiciones_de_unidades, resolver_filtros
 from informe_inteligente.motor import EdadExacta
 from notificaciones.filtros import filtrar_advertencias, filtrar_recordatorios
 from notificaciones.models import Notificacion
@@ -496,7 +496,7 @@ def datos_plazas(request):
     plazas aprobadas, ocupadas y vacantes, con el mismo alcance de unidades que la
     Dashboard. `vista`: vacantes / llenas / inactivos (sin plazas aprobadas, como
     los llama el Gestor) / todas. `q` busca por el nombre del cargo."""
-    uo_ids, _ = resolver_filtros(request)
+    uo_ids, contexto_filtros = resolver_filtros(request)
     vista = request.GET.get('vista') if request.GET.get('vista') in dict(VISTAS_PLAZAS) else 'vacantes'
     q = (request.GET.get('q') or '').strip()
 
@@ -512,8 +512,11 @@ def datos_plazas(request):
         cargos = cargos.filter(activo=False)
     if q:
         cargos = cargos.filter(ncargo__descripcion__icontains=q)
-    cargos = list(cargos.order_by('departamento__unidad_organizativa__orden_informe',
-                                  'departamento__orden_informe', 'orden_informe'))
+    posicion = posiciones_de_unidades(contexto_filtros)
+    cargos = sorted(
+        cargos.order_by('departamento__orden_informe', 'departamento__descripcion', 'orden_informe', 'pk'),
+        key=lambda c: posicion.get(c.departamento.unidad_organizativa_id if c.departamento else None,
+                                   len(posicion)))
     for cargo in cargos:
         cargo.vacantes = max((cargo.cant_aprobada or 0) - (cargo.cant_cubierta or 0), 0)
     return cargos, vista, q
@@ -776,6 +779,11 @@ class DashboardView(TemplateView):
         pre_jubilacion.sort(key=lambda x: x['edad'], reverse=True)
         recontratados.sort(key=lambda x: x['edad'], reverse=True)
         jubilados_recontratados.sort(key=lambda x: (x['edad'] is None, x['edad']), reverse=True)
+
+        # Recordatorios y Advertencias no salen al Observador (25-12-2026): siempre le
+        # venían vacías y su «Ver más» lleva a una pantalla cerrada a su rol.
+        from usuarios.mixins import puede_editar
+        context['ver_avisos'] = puede_editar(self.request.user)
 
         # Recordatorios: mismos datos que la pestaña Notificaciones → Recordatorios
         # (sub "Sistema", `filtrar_recordatorios`, que ya calcula prioridad/color y

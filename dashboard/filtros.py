@@ -52,6 +52,13 @@ def departamentos_visibles(usuario, unidades_qs=None):
     ).select_related('unidad_organizativa')
 
 
+def posiciones_de_unidades(contexto):
+    """`{id de unidad: posición}` con el orden del propio filtro (cada principal seguida
+    de sus subunidades). `orden_informe` solo no sirve: empieza de nuevo en cada principal.
+    `contexto` es el que devuelve `resolver_filtros`; no hace consultas nuevas."""
+    return {u.pk: i for i, u in enumerate(contexto['filtro_uo_opciones'])}
+
+
 def resolver_filtros(request):
     """Lee `?uo=` de la querystring y lo valida contra el alcance real del
     usuario. Devuelve `(uo_ids, contexto)`.

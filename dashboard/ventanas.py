@@ -27,7 +27,7 @@ from django.urls import reverse
 from contratos.models import CAlta, CBaja
 from strorganizativa.models import CargoPlantilla, Departamento, UnidadOrganizativa
 
-from .filtros import _filtrar_por_uo, resolver_filtros, unidades_visibles
+from .filtros import _filtrar_por_uo, posiciones_de_unidades, resolver_filtros, unidades_visibles
 
 #: Filas por página en las listas largas (decisión del 24-10-2026). El Excel
 #: saca SIEMPRE todas.
@@ -482,12 +482,12 @@ def ventana_causa(request):
 
 def _unidades_de(request):
     """Las unidades que cuenta la tarjeta: las elegidas o, sin elegir, todas las que
-    el usuario puede ver (mismo criterio que `uo_count`)."""
-    uo_ids, _ = resolver_filtros(request)
+    el usuario puede ver (mismo criterio que `uo_count`), y la posición de cada una en el orden del filtro."""
+    uo_ids, contexto = resolver_filtros(request)
     visibles = unidades_visibles(request.user)
     if uo_ids:
         visibles = visibles.filter(pk__in=uo_ids)
-    return visibles
+    return visibles, posiciones_de_unidades(contexto)
 
 
 def _cifras_de_plazas(cargos):
@@ -517,7 +517,8 @@ def _trabajadores_por(campo):
 
 
 def ventana_unidades(request):
-    unidades = list(_unidades_de(request).order_by('orden_informe', 'descripcion'))
+    unidades, posicion = _unidades_de(request)
+    unidades = sorted(unidades, key=lambda u: posicion.get(u.pk, len(posicion)))
     cargos = {}
     for cargo in CargoPlantilla.objects.filter(
             departamento__unidad_organizativa__in=unidades).select_related('departamento'):
@@ -536,11 +537,11 @@ def ventana_unidades(request):
 
 
 def ventana_departamentos(request):
-    unidades = _unidades_de(request)
+    unidades, posicion = _unidades_de(request)
     departamentos = list(Departamento.objects.filter(unidad_organizativa__in=unidades)
                          .select_related('unidad_organizativa')
-                         .order_by('unidad_organizativa__orden_informe', 'unidad_organizativa__descripcion',
-                                   'orden_informe', 'descripcion'))
+                         .order_by('orden_informe', 'descripcion'))
+    departamentos.sort(key=lambda d: posicion.get(d.unidad_organizativa_id, len(posicion)))
     cargos = {}
     for cargo in CargoPlantilla.objects.filter(departamento__in=departamentos):
         cargos.setdefault(cargo.departamento_id, []).append(cargo)
@@ -755,7 +756,9 @@ def ventana_html(request, clave):
     tablas = []
     for tabla in ventana.tablas:
         pagina = Paginator(tabla.filas, FILAS_POR_PAGINA).get_page(request.GET.get('page'))
-        tablas.append({'tabla': tabla, 'pagina': pagina, 'total': len(tabla.filas)})
+        tablas.append({'tabla': tabla, 'pagina': pagina,
+                       # La fila «Total» del DPS no es un registro.
+                       'total': sum(1 for fila in tabla.filas if not fila.get('es_total'))})
     contexto = {
         'clave': clave, 'ventana': ventana, 'tablas': tablas, 'q': q,
         'url_tabla': reverse('dashboard_ventana', args=[clave]) + '?' + _sin(request, 'page', 'q', 'solo_tabla'),
